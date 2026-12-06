@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESIEA 4A · Examens</title>
+<link rel="stylesheet" href="/plateforme/jeu/jeu.css">
+<style>
+  .intro{color:var(--gris);margin:4px 2px 14px;max-width:70ch}
+  .matieres{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+  .matiere{display:flex;flex-direction:column;gap:8px;border-top:6px solid var(--c)}
+  .matiere .tete{display:flex;gap:10px;align-items:center}
+  .matiere h2{margin:0}
+  .matiere .cours{color:var(--gris);font-size:14px;margin:0}
+  .etat{display:inline-block;font-size:12.5px;font-weight:800;border-radius:99px;padding:1px 10px;background:var(--doux);color:var(--gris)}
+  .etat.en-cours{background:var(--vert-f);color:var(--vert)}
+  .chapitres{margin:0;padding-left:20px;color:var(--encre);font-size:14px;columns:2;column-gap:18px}
+  .chapitres li{break-inside:avoid;margin:1px 0}
+  .barre{height:10px;border-radius:99px;background:var(--doux);border:1.5px solid var(--trait);overflow:hidden}
+  .barre i{display:block;height:100%;background:var(--c)}
+  .matiere .actions{margin-top:auto;display:flex;gap:10px;align-items:center}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="logo"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M3 11 15 4l12 7-12 7z" fill="#2554c7" stroke="#1b2440" stroke-width="2" stroke-linejoin="round"/><path d="M8 14v6c0 2 3.5 4 7 4s7-2 7-4v-6" fill="#bfe3ff" stroke="#1b2440" stroke-width="2"/></svg>ESIEA 4A · Examens</span>
+    <a class="btn" href="/projets/esiea-4a-examen/cours/">Campus</a>
+    <div class="xp" title="Expérience gagnée, toutes matières"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 1 4 14h6l-1 9 11-15h-7z" fill="#f59e0b"/></svg><span id="xp">0 XP</span></div>
+  </header>
+  <p class="intro">Une matière par cours, un monde par chapitre. Dans chaque niveau, lis « Le cours », puis réponds : le jeu remplace les diapos.</p>
+  <main class="matieres" id="matieres"></main>
+</div>
+<script>
+/* Chaque matiere.js appelle JEU.matiere({...}) : ici, on se contente de les ranger dans une liste. */
+const LISTE = [];
+window.JEU = { matiere: c => LISTE.push(c) };
+</script>
+<!-- Une ligne par matière (dossier matieres/<id>/). -->
+<script src="reseau/matiere.js"></script>
+<script src="analyse-de-probabilite-de-donnees/matiere.js"></script>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let xpTotal = 0;
+document.getElementById('matieres').innerHTML = LISTE.map(m => {
+  let sauve = {}; try { sauve = JSON.parse(localStorage.getItem(m.cle)) || {}; } catch {}
+  const ids = m.mondes.flatMap(w => (w.niveaux || []).map((_, j) => `${w.id}-n${j + 1}`));
+  const finis = ids.filter(k => sauve[k]).length, et = ids.reduce((s, k) => s + (sauve[k]?.etoiles || 0), 0);
+  const xp = Object.values(sauve).reduce((s, n) => s + (n.xp || 0), 0); xpTotal += xp;
+  const pct = ids.length ? Math.round(100 * finis / ids.length) : 0;
+  return `<section class="bloc matiere" style="--c:${m.couleur}">
+    <div class="tete">${m.logo || ''}<div><h2>${esc(m.titre)}</h2><p class="cours">${esc(m.cours)}${m.code ? ' · ' + esc(m.code) : ''}${m.prof ? ' · ' + esc(m.prof) : ''}</p></div></div>
+    <div><span class="etat ${m.etat === 'en cours' ? 'en-cours' : ''}">${esc(m.etat)}</span></div>
+    <ol class="chapitres">${m.mondes.map(w => `<li>${esc(w.nom)}</li>`).join('')}</ol>
+    ${ids.length ? `<p class="bilan"><span>${finis} / ${ids.length} niveaux</span><span>★ ${et} / ${ids.length * 3}</span><span>${xp} XP</span></p><div class="barre" aria-label="${pct} % des niveaux terminés"><i style="width:${pct}%"></i></div>`
+      : '<p class="bilan"><span>Niveaux à construire</span></p>'}
+    <div class="actions"><a class="btn ${ids.length ? 'go' : ''}" href="${m.id}/">${ids.length ? (finis ? 'Continuer' : 'Commencer') : 'Voir la carte'}</a></div>
+  </section>`;
+}).join('');
+document.getElementById('xp').textContent = xpTotal + ' XP';
+</script>
+</body>
+</html>

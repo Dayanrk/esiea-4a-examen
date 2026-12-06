@@ -1,0 +1,20 @@
+{
+  "titre": "ESIEA 4A examen",
+  "description": "Réviser les examens de 4A à l’ESIEA en jouant : une matière par cours, un monde par chapitre, chaque notion enseignée avant sa question.",
+  "etat": "en cours",
+  "debut": "2026-12-05",
+  "fin": "",
+  "progression": "2 matières : Réseau jouable (18 niveaux), APD à construire (9 mondes)",
+  "nb_cours_prevu": null,
+  "lecon_du_jour": {
+    "titre": "Choisir une matière",
+    "file": "matieres/"
+  },
+  "liens": {
+    "matieres": "matieres/",
+    "cours": "cours/",
+    "roadmap": "cours/lire.html?f=../ROADMAP.md",
+    "suivi": "cours/lire.html?f=../SUIVI.md",
+    "qcm": "qcm/"
+  }
+}
