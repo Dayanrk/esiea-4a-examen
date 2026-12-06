@@ -13,7 +13,9 @@ Pas besoin d'avoir lu le cours : chaque niveau t'explique une notion (« Le cour
 
 Il faut **Python 3**. Il est déjà installé sur Mac ; sur Windows, installe-le depuis [python.org](https://www.python.org/downloads/).
 
-1. Ouvre un terminal **dans le dossier qui contient `plateforme` et `projets`** (le dossier que tu as reçu).
+0. Récupère le dossier : sur la page GitHub, bouton vert **Code** → **Download ZIP**, puis dézippe-le
+   (ou `git clone https://github.com/Dayanrk/esiea-4a-examen.git`).
+1. Ouvre un terminal **dans le dossier qui contient `plateforme` et `projets`** (le dossier dézippé).
    - Mac : clic droit sur le dossier → *Services* → *Nouveau terminal au dossier*.
    - Windows : ouvre le dossier dans l'Explorateur, tape `cmd` dans la barre d'adresse, puis Entrée.
 2. Lance le serveur :
