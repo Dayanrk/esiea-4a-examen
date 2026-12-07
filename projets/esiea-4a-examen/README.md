@@ -4,7 +4,7 @@ Trois jeux pour réviser, un par matière :
 
 | Jeu | Matière | Contenu |
 |---|---|---|
-| **Mission Réseau** | Réseaux Informatiques 2 (INF4032) | 4 mondes, 18 niveaux |
+| **Mission Réseau** | Réseaux Informatiques 2 (INF4032) | 4 mondes, 18 niveaux, et un examen final de 100 questions au format de l'examen (examen blanc, entraînement par monde, erreurs à revoir) |
 | **Mission Probas** | Analyse probabiliste des données (APD) | 10 mondes, 44 niveaux : bases de R, probabilités, tests d'hypothèses, réseau bayésien, et un monde « L'examen » |
 | **Mission Optimum** | Numerical in Python (MAT4052) | 7 mondes, 37 niveaux : optimisation, programmation linéaire, simplexe, deux phases et dualité, dérivées, descente de gradient, Newton |
 
