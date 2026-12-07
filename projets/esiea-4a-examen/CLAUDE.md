@@ -23,6 +23,12 @@ Règles propres au projet (complètent `campus/CLAUDE.md`).
   à l'écran** (encadré « Le cours », champ `lecon` + `source` : la diapo ; scène animée), puis vérifiée par une
   question à laquelle on peut répondre avec ce qui vient d'être montré ou un niveau précédent. Jamais de question sur
   une notion pas encore expliquée. Tout ce qui est à savoir dans les supports doit apparaître dans le jeu.
+- **Le cours est interactif** (Dayan, 2026-12-06) : avant chaque question, 2 à 4 écrans (champ `cours` de l'étape)
+  où Dayan **agit** sur la scène (bouton qui lance l'animation, bascule entre deux cas, clic sur un objet), avec un
+  carnet qui se remplit à droite. Un encadré de texte seul (`lecon`) ne suffit plus, et une notion expliquée seulement
+  après la réponse (dans l'explication ou le panneau) compte comme non enseignée. API en tête de `moteur.js`.
+  Format validé par Dayan le 2026-12-06 (prototype : Réseau `m3-n1`, étape 3), à appliquer à toutes les matières.
+  Le cours montre la règle sur un exemple, la question l'applique à un autre cas : elle ne recopie pas le cours.
 - Contenu, exemples, adresses et chiffres **du prof**, vérifiés sur la source. Une erreur dans les supports se
   signale dans l'explication de l'étape et à Dayan.
 - 1re étape = la mission avec l'énoncé complet ; une notion par étape ; chaque mauvaise réponse a son explication ;

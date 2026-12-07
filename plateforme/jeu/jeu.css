@@ -86,6 +86,20 @@ code,.mono{font-family:var(--mono)}
 .lecon-t span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--gris);margin-left:6px}
 .lecon ul{margin:4px 0;padding-left:20px} .lecon li{margin:2px 0}
 .lecon table.t{width:100%}
+/* « Le cours » interactif : consigne, bascule, bouton, ce qu'on a compris */
+.lecon.interactif{padding-bottom:10px}
+.faire{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-weight:700;margin:10px 0 4px}
+.faire::before{content:'À toi';font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;background:var(--monde,var(--paquet));color:#fff;border-radius:8px;padding:2px 8px}
+.faire.ok::before{content:'✓ Fait';background:var(--vert)}
+.faire span{font-weight:600;color:var(--gris)}
+.bascule{display:inline-flex;flex-wrap:wrap;border:2px solid var(--encre);border-radius:14px;overflow:hidden;margin:4px 0;max-width:100%}
+.bascule button{min-height:44px;padding:8px 16px;border:0;border-right:2px solid var(--encre);background:#fff;font-weight:700}
+.bascule button:last-child{border-right:0}
+.bascule button:hover:not([aria-pressed="true"]){background:var(--doux)}
+.bascule button[aria-pressed="true"]{background:var(--monde,var(--paquet));color:#fff}
+.bascule button.vu:not([aria-pressed="true"])::after{content:' ✓';color:var(--vert)}
+.bouton-cours{border-color:var(--monde,var(--paquet));box-shadow:0 4px 0 var(--monde,var(--paquet))}
+.apres{border-top:2px dashed var(--trait);margin-top:8px;padding-top:6px;animation:flash 1.1s ease-out}
 .def{background:var(--doux);border-radius:10px;padding:6px 10px;margin:6px 0}
 .cle{background:#fffbea;border:2px dashed #e7c66b;border-radius:12px;padding:8px 12px;margin:8px 0}
 table.t{border-collapse:collapse;margin:8px 0;font-size:14px;width:auto}

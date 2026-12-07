@@ -21,7 +21,8 @@
  *     panneau(r, S) { return html },  // panneau de droite, recalculé à chaque étape (une étape peut avoir le sien)
  *     etapes: [{
  *       titre, texte,                 // texte : html, ou fonction r => html
- *       lecon, source,                // « Le cours » : ce qu'il faut savoir AVANT la question (html | r => html), et la diapo
+ *       cours: [{ … }, …],            // « Le cours » interactif : 2 à 4 écrans joués AVANT la question (voir plus bas)
+ *       lecon, source,                // ancien « Le cours » en texte seul (html | r => html), et la diapo
  *       q: { p: 'question', o: [['réponse', juste, 'explication', cléScène?], …], colonne: true },
  *       q: { p: 'question', saisie: { reponses: ['…'], verifier: v => true | 'indice', aide: 'exemple', ex: 'explication' } },
  *       scene(S, r) {…},              // état dynamique de l'étape, dessiné dans S.dyn (vidé avant chaque appel) ; peut être async
@@ -37,6 +38,23 @@
  * Règle (Dayan, 2026-12-04) : le jeu remplace les diapos. Une question ne porte que sur ce qui a déjà été enseigné,
  *   dans la « lecon » de l'étape ou plus tôt. Jamais de question sur une notion pas encore expliquée.
  * Option avec cléScène : cliquer l'élément de la scène qui porte data-k="cléScène" vaut ce choix.
+ *
+ * « Le cours » interactif (Dayan, 2026-12-06) : chaque question est précédée d'écrans où l'on AGIT sur la scène.
+ *   cours: [{
+ *     texte,                          // ce qu'on enseigne (html | c => html)
+ *     faire: 'consigne',              // ce que l'élève doit faire (« Fais passer un paquet. »)
+ *     action: { bouton: 'Libellé' }   // un bouton lance l'animation de la scène ; fait quand elle est finie
+ *           | { bascule: ['Cas A', 'Cas B'] }   // boutons à bascule ; fait quand tous les cas ont été vus
+ *           | { clic: 'clé' | ['clé', …] },     // cliquer ces éléments data-k de la scène ; fait quand tous l'ont été
+ *                                     // sans action : écran de lecture, fait d'emblée
+ *     apres,                          // ce qu'on comprend APRÈS l'action (html | c => html | [html par cas de bascule])
+ *     scene(S, c) {…},                // dessin de l'écran ; c = { i, fait, choix, vus, dernier, anim } ; peut être async
+ *     panneau(c, S), panneauTitre,    // facultatifs : le carnet qui se remplit à droite
+ *     source                          // diapo, sinon celle de l'étape
+ *   }, …]
+ *   c.anim vaut true quand l'élève vient d'agir (et à l'entrée d'un écran sans action) : animer ; sinon poser l'état.
+ *   Le bouton « Continuer » reste grisé tant que l'action n'est pas faite ; après le dernier écran vient la question.
+ *   « Précédent » revient d'écran en écran ; « Revoir le cours » rejoue la séquence depuis le début.
  */
 'use strict';
 const JEU = (() => {
@@ -219,26 +237,114 @@ function lancer(id) {
   S.dyn = s.querySelector('.dyn');
   S.etat = {}; FICHES = {}; POS = {};
   try { NIV.init?.(S); } catch (e) { console.error(e); }
-  pas = 0; rep = {}; faux = {}; xpRun = 0; gainEtape = {}; enregistre = false;
-  afficher(null);
+  pas = 0; rep = {}; faux = {}; xpRun = 0; gainEtape = {}; enregistre = false; coursVu = new Set();
+  entrerEtape();
+  afficher(cpas !== null ? 'entree' : null);
 }
+
+/* ---------------- « Le cours » interactif : les écrans joués avant la question ---------------- */
+// cpas : écran du cours affiché (null = on est sur la question) ; cfait : l'action de l'écran est faite
+let cpas = null, cfait = false, cchoix = null, cvus = new Set(), cdernier = null, canime = false, coursVu = new Set();
+const ecran = () => NIV.etapes[pas].cours[cpas];
+const cibles = a => a?.clic ? [].concat(a.clic).map(String) : [];
+const val = (v, x) => typeof v === 'function' ? v(x) : v;
+function ecranNeuf() { cfait = !ecran().action; cchoix = null; cvus = new Set(); cdernier = null; canime = false; }
+function ecranFini() {
+  const a = ecran().action; cfait = true; canime = false; cdernier = null;
+  if (a?.bascule) { cvus = new Set(a.bascule.map((_, i) => i)); cchoix = a.bascule.length - 1; }
+  else { cvus = new Set(cibles(a)); cchoix = null; }
+}
+/* en arrivant sur une étape (en avançant) : son cours d'abord, s'il n'a pas déjà été suivi dans cette partie */
+function entrerEtape() { cpas = NIV.etapes[pas].cours?.length && !coursVu.has(pas) ? 0 : null; if (cpas !== null) ecranNeuf(); }
+const etatCours = anim => ({ i: cpas, fait: cfait, choix: cchoix, vus: cvus, dernier: cdernier, anim });
+
+function nettoyerScene() {
+  S.dyn.innerHTML = '';
+  $('fiche').hidden = true;
+  const s = svg();
+  s.querySelectorAll('.halo').forEach(h => h.setAttribute('opacity', '0'));
+  s.querySelectorAll('.cible').forEach(c => { c.classList.remove('cible'); if (!FICHES[c.dataset.k]) { c.removeAttribute('tabindex'); c.removeAttribute('role'); } });
+}
+const barreEtapes = () => { $('etapes').innerHTML = NIV.etapes.map((_, i) => `<i class="${i < pas ? 'fait' : i === pas ? 'ici' : ''}"></i>`).join(''); };
+
+function dialogueCours() {
+  const e = NIV.etapes[pas], E = ecran(), a = E.action, n = e.cours.length, c = etatCours(false), src = E.source || e.source;
+  let h = `<p class="sous">Étape ${pas + 1} sur ${NIV.etapes.length}</p><h2>${e.titre}</h2>
+    <section class="lecon interactif" aria-label="Le cours"><p class="lecon-t">Le cours · ${cpas + 1} / ${n}${src ? ` <span>${src}</span>` : ''}</p>${val(E.texte, c) || ''}`;
+  if (E.faire) {
+    const total = a?.bascule ? a.bascule.length : cibles(a).length;
+    h += `<p class="faire ${cfait ? 'ok' : ''}">${E.faire}${!cfait && total > 1 ? ` <span>(${cvus.size} / ${total})</span>` : ''}</p>`;
+  }
+  if (a?.bascule) h += `<div class="bascule" role="group">${a.bascule.map((o, i) => `<button data-bascule="${i}" aria-pressed="${cchoix === i}" class="${cvus.has(i) ? 'vu' : ''}">${o}</button>`).join('')}</div>`;
+  if (a?.bouton) h += `<p><button class="btn bouton-cours" data-action ${canime ? 'disabled' : ''}>${canime && !cfait ? 'Regarde…' : cfait ? 'Rejouer' : a.bouton}</button></p>`;
+  const montrer = a?.bascule ? cchoix != null : cfait;
+  const apres = montrer && (Array.isArray(E.apres) ? E.apres[cchoix] : val(E.apres, c));
+  if (apres) h += `<div class="apres">${apres}</div>`;
+  $('dialogue').innerHTML = h + '</section>';
+  $('prec').disabled = pas === 0 && cpas === 0;
+  $('revoir').hidden = true; $('revoir-cours').hidden = true;
+  $('suiv').textContent = cpas < n - 1 ? 'Continuer' : e.q ? 'À la question' : 'Continuer';
+  $('suiv').disabled = !cfait;
+}
+function panneauCours(c) {
+  const e = NIV.etapes[pas], E = ecran();
+  $('pan-titre').textContent = E.panneauTitre || e.panneauTitre || NIV.panneauTitre || '';
+  let ph = '';
+  try { ph = E.panneau ? E.panneau(c, S) : NIV.panneau ? NIV.panneau({ i: pas, repondu: false, anim: false, faux: new Set() }, S) : ''; } catch (err) { console.error(err); }
+  $('pan').innerHTML = ph || '';
+  $('pan').parentElement.hidden = !(E.panneau || NIV.panneau);
+}
+function afficherCours(ev) {
+  const E = ecran(), a = E.action;
+  gen++;
+  nettoyerScene();
+  barreEtapes();
+  const anim = ev === 'action' || (ev === 'entree' && !a);
+  if (ev === 'action' && a?.bouton) canime = true;
+  const c = etatCours(anim);
+  dialogueCours();
+  panneauCours(c);
+  const g0 = gen;
+  let p;
+  try { p = E.scene?.(S, c); } catch (err) { if (err !== ANNULE) console.error(err); }
+  // le bouton n'est « fait » qu'une fois l'animation terminée
+  Promise.resolve(p).then(() => {
+    if (g0 !== gen || !canime) return;
+    canime = false; cfait = true;
+    dialogueCours(); panneauCours(etatCours(false));
+  }, err => { if (err !== ANNULE) console.error(err); });
+  const s = svg();
+  cibles(a).filter(k => !cvus.has(k)).forEach(k => s.querySelectorAll(`[data-k="${k}"]`).forEach(el => { el.classList.add('cible'); el.setAttribute('tabindex', '0'); el.setAttribute('role', 'button'); }));
+}
+function basculer(i) {
+  const a = cpas !== null && ecran().action; if (!a?.bascule) return;
+  cchoix = i; cvus.add(i); cfait = cfait || cvus.size === a.bascule.length;
+  afficherCours('action');
+}
+function agirCours() { if (cpas === null || canime || !ecran().action?.bouton) return; afficherCours('action'); }
+/* clic sur la scène pendant le cours : vrai si le clic était attendu */
+function cliquerCours(k) {
+  const a = cpas !== null && ecran().action; if (!a?.clic || !cibles(a).includes(k)) return false;
+  cvus.add(k); cdernier = k; cfait = cfait || cibles(a).every(x => cvus.has(x));
+  afficherCours('action');
+  return true;
+}
+function revoirCours() { if (!NIV.etapes[pas].cours?.length) return; cpas = 0; ecranNeuf(); afficherCours('entree'); }
 
 const fautes = () => Object.values(faux).reduce((s, x) => s + x.size, 0);
 const etoilesDe = n => n === 0 ? 3 : n <= 2 ? 2 : 1;
 const suivantDe = id => ordre.slice(ordre.indexOf(id) + 1).find(k => NIVEAUX[k]);
 
 function afficher(ev) {
+  if (cpas !== null) return afficherCours(ev);
   const e = NIV.etapes[pas], repondu = pas in rep;
   gen++;
-  S.dyn.innerHTML = '';
-  $('fiche').hidden = true;
+  nettoyerScene();
   const s = svg();
-  s.querySelectorAll('.halo').forEach(h => h.setAttribute('opacity', '0'));
-  s.querySelectorAll('.cible').forEach(c => { c.classList.remove('cible'); if (!FICHES[c.dataset.k]) { c.removeAttribute('tabindex'); c.removeAttribute('role'); } });
   const anim = ev === 'revoir' || ev === 'reponse' || (ev === 'entree' && !e.q);
   const r = { i: pas, repondu, anim, faux: faux[pas] || new Set() };
 
-  $('etapes').innerHTML = NIV.etapes.map((_, i) => `<i class="${i < pas ? 'fait' : i === pas ? 'ici' : ''}"></i>`).join('');
+  barreEtapes();
   const texte = typeof e.texte === 'function' ? e.texte(r) : (e.texte || '');
   let h = `<p class="sous">Étape ${pas + 1} sur ${NIV.etapes.length}</p><h2>${e.titre}</h2><div>${texte}</div>`;
   const lecon = typeof e.lecon === 'function' ? e.lecon(r) : e.lecon;
@@ -279,8 +385,9 @@ function afficher(ev) {
   try { ph = pan ? pan(r, S) : ''; } catch (err) { console.error(err); }
   $('pan').innerHTML = ph || '';
   $('pan').parentElement.hidden = !pan;
-  $('prec').disabled = pas === 0;
+  $('prec').disabled = pas === 0 && !e.cours?.length;
   $('revoir').hidden = !(e.anim && (!e.q || repondu));
+  $('revoir-cours').hidden = !e.cours?.length;
   const suiv = e.fin ? suivantDe(nid) : null;
   $('suiv').textContent = e.fin ? (suiv ? 'Niveau suivant' : 'Retour à la carte') : 'Continuer';
   $('suiv').disabled = !!e.q && !repondu;
@@ -313,10 +420,23 @@ function verifierSaisie(v) {
 
 function suivant() {
   if ($('suiv').disabled) return;
+  if (cpas !== null) {   // dans le cours : écran suivant, puis la question
+    if (cpas < NIV.etapes[pas].cours.length - 1) { cpas++; ecranNeuf(); return afficherCours('entree'); }
+    coursVu.add(pas); cpas = null; return afficher('entree');
+  }
   if (NIV.etapes[pas].fin) { const s = suivantDe(nid); location.hash = s ? s : 'carte'; return; }
-  pas++; afficher('entree');
+  pas++; entrerEtape(); afficher('entree');
 }
-function precedent() { if (pas > 0) { pas--; afficher(null); } }
+function precedent() {
+  if (cpas !== null) {   // dans le cours : écran précédent, puis la question de l'étape d'avant
+    if (cpas > 0) { cpas--; ecranFini(); return afficherCours(null); }
+    if (pas > 0) { pas--; cpas = null; afficher(null); }
+    return;
+  }
+  const n = NIV.etapes[pas].cours?.length;
+  if (n) { cpas = n - 1; ecranFini(); return afficherCours(null); }   // de la question au dernier écran du cours
+  if (pas > 0) { pas--; afficher(null); }
+}
 
 /* ---------------- Carte ---------------- */
 let mondeChoisi = 0;
@@ -395,7 +515,7 @@ const COQUE = `<div class="app">
     <div class="bas" id="bas">
       <section class="bloc" aria-live="polite">
         <div id="dialogue"></div>
-        <div class="controles"><button class="btn" id="prec">Précédent</button><button class="btn" id="revoir">Revoir l'animation</button><button class="btn go" id="suiv">Continuer</button></div>
+        <div class="controles"><button class="btn" id="prec">Précédent</button><button class="btn" id="revoir">Revoir l'animation</button><button class="btn" id="revoir-cours" hidden>Revoir le cours</button><button class="btn go" id="suiv">Continuer</button></div>
       </section>
       <aside class="bloc"><h2 id="pan-titre"></h2><div id="pan"></div></aside>
     </div>
@@ -414,12 +534,15 @@ function demarrer() {
   $('b-carte').onclick = () => { location.hash = MONDES[mondeChoisi].id; };
   $('dialogue').addEventListener('click', e => {
     const b = e.target.closest('[data-o]'); if (b) return repondre(+b.dataset.o);
+    const bb = e.target.closest('[data-bascule]'); if (bb) return basculer(+bb.dataset.bascule);
+    if (e.target.closest('[data-action]')) return agirCours();
     if (e.target.closest('[data-rejouer]')) lancer(nid);
   });
   $('dialogue').addEventListener('submit', e => { e.preventDefault(); verifierSaisie($('saisie').value); });
   const clicScene = el => {
     const g = el.closest('[data-k]'); if (!g) return;
-    const k = g.dataset.k, q = NIV?.etapes[pas]?.q;
+    const k = g.dataset.k, q = cpas === null ? NIV?.etapes[pas]?.q : null;
+    if (cliquerCours(k)) return;
     if (q?.o && !(pas in rep)) { const i = q.o.findIndex(o => o[3] != null && String(o[3]) === k); if (i >= 0) return repondre(i); }
     if (FICHES[k]) S.fiche(FICHES[k]);
   };
@@ -428,6 +551,7 @@ function demarrer() {
   $('fiche').addEventListener('click', e => { if (e.target.closest('button')) $('fiche').hidden = true; });
   $('suiv').onclick = suivant; $('prec').onclick = precedent;
   $('revoir').onclick = () => afficher('revoir');
+  $('revoir-cours').onclick = revoirCours;
   addEventListener('keydown', e => {
     if ($('vue-niveau').hidden || e.target.closest('input,textarea')) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); suivant(); }
