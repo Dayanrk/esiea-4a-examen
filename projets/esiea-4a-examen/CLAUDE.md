@@ -15,6 +15,11 @@ Règles propres au projet (complètent `campus/CLAUDE.md`).
   `mondes/` (un fichier par monde), et ses propres `CLAUDE.md` (source, règles), `ROADMAP.md`, `SUIVI.md`.
 - Le moteur est commun au campus : `/plateforme/jeu/moteur.js` et `jeu.css`. On le modifie là, jamais dans une matière.
   L'API (matière, niveau, étape, `lecon`) est documentée en tête de `moteur.js`.
+- **Examen final** (Dayan, 2026-12-07) : une île « Examen final » au bout de la carte, avec des questions au format de
+  l'examen réel (Moodle : cases à cocher, choix unique, menus à associer, phrase à compléter, réponse à écrire).
+  Banque dans `matieres/<id>/examen/<monde>.js`, moteur `/plateforme/jeu/examen.js` (format en tête). Chaque question
+  cite sa diapo et le niveau du jeu qui enseigne la notion (lien dans la correction) : jamais de question d'examen sur
+  une notion absente du jeu. Sauvegarde à part : clé `<cle>-examen`.
 - Ajouter une matière : demander à Dayan les supports du cours (PDF, notebooks), créer `matieres/<id>/` sur le modèle
   de `reseau/`, ajouter sa ligne dans `matieres/index.html`, la ligne du tableau dans `README.md` et dans `ROADMAP.md`.
 

@@ -7,7 +7,9 @@
  *   matiere.js   → JEU.matiere({ id, titre, cours, code, prof, couleur, cle (clé localStorage), etat, logo (svg),
  *                    retour: { texte, href }, chemin (path svg de la carte, facultatif),
  *                    mondes: [{ id: 'm1', nom, chap, c (couleur), x, y (facultatifs), phare, niveaux: [[titre, notions], …] }],
- *                    decors: [svg d'île, …] (facultatif) })
+ *                    decors: [svg d'île, …] (facultatif),
+ *                    examen: { nom, chap, c, x, y } (facultatif : île de l'examen final au bout de la carte,
+ *                      avec /plateforme/jeu/examen.js chargé juste après moteur.js et les banques examen/<monde>.js) })
  *
  * Un niveau s'écrit dans mondes/<monde>.js :
  *
@@ -65,6 +67,11 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 
 /* ---------------- Matière : configuration donnée par matieres/<id>/matiere.js ---------------- */
 let CONF = null, MONDES = [], DECORS = [], ordre = [], CLE = '', SAUVE = {};
+let EXAM = null;           // module de l'examen final (examen.js), branché par JEU.brancherExamen
+const brancherExamen = m => { EXAM = m; };
+const avecExamen = () => !!(EXAM && CONF?.examen);
+/* île de l'examen : une coupe et une copie cochée */
+const decorExamen = c => `<path d="M-30 -52h44v14a22 22 0 0 1-44 0z" fill="#fbbf24" stroke="#92400e" stroke-width="2.5"/><path d="M-30 -46h-9a9 9 0 0 0 9 15M14 -46h9a9 9 0 0 1-9 15" fill="none" stroke="#92400e" stroke-width="2.5"/><rect x="-13" y="-16" width="10" height="12" fill="#f59e0b" stroke="#92400e" stroke-width="2"/><rect x="-25" y="-5" width="34" height="9" rx="2" fill="#78350f"/><g transform="translate(36 -20) rotate(8)"><rect x="-15" y="-20" width="30" height="38" rx="3" fill="#fff" stroke="${c}" stroke-width="2.5"/><path d="M-9 -9l3 3 6-6M-9 3l3 3 6-6" stroke="#157347" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M4 -7h6M4 5h6" stroke="${c}" stroke-width="2" opacity=".5"/></g>`;
 /* décor par défaut d'une île : un livre ouvert, à la couleur du monde */
 const decorLivre = c => `<path d="M-40 -30q20 -10 40 0v40q-20 -10 -40 0z" fill="#fff" stroke="${c}" stroke-width="3"/><path d="M40 -30q-20 -10 -40 0v40q20 -10 40 0z" fill="#fff" stroke="${c}" stroke-width="3"/><path d="M-32 -18q12 -5 24 0M-32 -8q12 -5 24 0M8 -18q12 -5 24 0M8 -8q12 -5 24 0" stroke="${c}" stroke-width="2" fill="none" opacity=".6"/>`;
 /* place les îles sans x, y : 3 par rangée (4 s'il n'y a que 4 mondes), en serpentin ; renvoie la hauteur de la carte */
@@ -451,11 +458,18 @@ function courbe(pts) {
   return d;
 }
 function dessinerCarte() {
-  const chemin = CONF.chemin || courbe(MONDES.map(m => [m.x, m.y + 15]));
+  const X = avecExamen() ? CONF.examen : null;
+  const chemin = CONF.chemin || courbe(MONDES.map(m => [m.x, m.y + 15]).concat(X ? [[X.x, X.y + 15]] : []));
   $('carte').setAttribute('viewBox', `0 0 900 ${hauteurCarte}`);
-  $('carte').setAttribute('aria-label', `Carte des mondes de ${CONF.titre}, un par chapitre`);
+  $('carte').setAttribute('aria-label', `Carte des mondes de ${CONF.titre}, un par chapitre${X ? ', puis l\'examen final' : ''}`);
+  const ileExamen = X ? `<g class="monde examen" data-i="examen" tabindex="0" role="button" aria-pressed="${mondeChoisi === 'examen'}" aria-label="${esc(X.nom || 'Examen final')}" transform="translate(${X.x} ${X.y})">
+      <ellipse class="anneau" cy="12" rx="104" ry="46" fill="none" stroke="${X.c || '#1b2440'}" stroke-width="4" stroke-dasharray="10 8"/>
+      <g class="ile"><ellipse cy="22" rx="90" ry="34" fill="#c9a36b"/><ellipse cy="9" rx="90" ry="34" fill="#fde68a"/>${decorExamen(X.c || '#1b2440')}</g>
+      ${txt(0, 82, esc(X.nom || 'Examen final'), 'font-size="19" font-weight="800" fill="#1b2440"')}
+      ${txt(0, 102, esc(X.chap || ''), 'font-size="13.5" fill="#55607a"')}
+      ${txt(0, 121, esc(EXAM.resume?.() || ''), `font-size="13" font-weight="800" fill="${X.c || '#1b2440'}"`)}</g>` : '';
   $('carte').innerHTML =
-    `<path d="${chemin}" fill="none" stroke="#9db0d8" stroke-width="12" stroke-linecap="round"/><path d="${chemin}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="2 12" stroke-linecap="round"/>` +
+    `<path d="${chemin}" fill="none" stroke="#9db0d8" stroke-width="12" stroke-linecap="round"/><path d="${chemin}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="2 12" stroke-linecap="round"/>` + ileExamen +
     MONDES.map((m, i) => {
       const ids = (m.niveaux || []).map((_, j) => `${m.id}-n${j + 1}`), et = ids.reduce((s, k) => s + (SAUVE[k]?.etoiles || 0), 0);
       return `<g class="monde" data-i="${i}" tabindex="0" role="button" aria-pressed="${i === mondeChoisi}" aria-label="Monde ${i + 1} : ${m.nom}" transform="translate(${m.x} ${m.y})">
@@ -465,6 +479,7 @@ function dessinerCarte() {
       ${txt(0, 102, m.chap, 'font-size="13.5" fill="#55607a"')}
       ${txt(0, 121, ids.length ? `★ ${et} / ${ids.length * 3}` : 'bientôt', `font-size="13" font-weight="800" fill="${m.c}"`)}</g>`;
     }).join('');
+  if (mondeChoisi === 'examen' && X) { $('carte-panneau').innerHTML = EXAM.panneau(); return; }
   const m = MONDES[mondeChoisi], ids = (m.niveaux || []).map((_, j) => `${m.id}-n${j + 1}`);
   if (!ids.length) { $('carte-panneau').innerHTML = `<h2 style="color:${m.c}">Monde ${mondeChoisi + 1} · ${m.nom}</h2><p class="sous">${m.phare || ''}</p><p>Les niveaux de ce monde sont en construction.</p>`; return; }
   const finis = ids.filter(k => SAUVE[k]).length, et = ids.reduce((s, k) => s + (SAUVE[k]?.etoiles || 0), 0);
@@ -478,7 +493,7 @@ function dessinerCarte() {
     }).join('')}</ul>`;
 }
 function choisirMonde(i, focus) {
-  mondeChoisi = i; history.replaceState(null, '', '#' + MONDES[i].id); dessinerCarte();
+  mondeChoisi = i; history.replaceState(null, '', '#' + (i === 'examen' ? 'examen' : MONDES[i].id)); dessinerCarte();
   if (focus) $('carte').querySelector(`[data-i="${i}"]`)?.focus();
 }
 
@@ -486,10 +501,14 @@ function choisirMonde(i, focus) {
 function route() {
   const h = location.hash.slice(1);
   const niv = /^m\d+-n\d+$/.test(h) && NIVEAUX[h];
-  $('vue-carte').hidden = !!niv; $('vue-niveau').hidden = !niv;
-  $('b-carte').classList.toggle('on', !niv);
+  const exa = avecExamen() && /^examen-/.test(h);
+  $('vue-carte').hidden = !!(niv || exa); $('vue-niveau').hidden = !niv; $('vue-examen').hidden = !exa;
+  $('b-carte').classList.toggle('on', !niv && !exa);
+  gen++;   // arrête l'animation d'un niveau quitté
   if (niv) { lancer(h); scrollTo(0, 0); return; }
+  if (exa) { mondeChoisi = 'examen'; EXAM.ouvrir(h.slice(7)); scrollTo(0, 0); return; }
   document.title = CONF.titre;
+  if (h === 'examen' && avecExamen()) mondeChoisi = 'examen';
   const m = MONDES.findIndex(x => x.id === (h.match(/^m\d+/) || [])[0]);
   if (m >= 0) mondeChoisi = m;
   dessinerCarte();
@@ -520,6 +539,7 @@ const COQUE = `<div class="app">
       <aside class="bloc"><h2 id="pan-titre"></h2><div id="pan"></div></aside>
     </div>
   </main>
+  <main id="vue-examen" hidden></main>
 </div>`;
 
 function demarrer() {
@@ -529,9 +549,10 @@ function demarrer() {
   $('titre-jeu').textContent = CONF.titre;
   const r = CONF.retour || { texte: 'Campus', href: '/' };
   $('retour').textContent = r.texte; $('retour').href = r.href;
-  $('carte').addEventListener('click', e => { const g = e.target.closest('.monde'); if (g) choisirMonde(+g.dataset.i); });
-  $('carte').addEventListener('keydown', e => { const g = e.target.closest('.monde'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choisirMonde(+g.dataset.i, true); } });
-  $('b-carte').onclick = () => { location.hash = MONDES[mondeChoisi].id; };
+  const ile = g => g.dataset.i === 'examen' ? 'examen' : +g.dataset.i;
+  $('carte').addEventListener('click', e => { const g = e.target.closest('.monde'); if (g) choisirMonde(ile(g)); });
+  $('carte').addEventListener('keydown', e => { const g = e.target.closest('.monde'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choisirMonde(ile(g), true); } });
+  $('b-carte').onclick = () => { location.hash = mondeChoisi === 'examen' ? 'examen' : MONDES[mondeChoisi].id; };
   $('dialogue').addEventListener('click', e => {
     const b = e.target.closest('[data-o]'); if (b) return repondre(+b.dataset.o);
     const bb = e.target.closest('[data-bascule]'); if (bb) return basculer(+bb.dataset.bascule);
@@ -558,8 +579,10 @@ function demarrer() {
     if (e.key === 'ArrowLeft') { e.preventDefault(); precedent(); }
   });
   addEventListener('hashchange', route);
+  EXAM?.demarrer?.();
   majXP(); route();
 }
 
-return { matiere, niveau, css, demarrer, D, H, S, NIVEAUX, ANNULE, get MONDES() { return MONDES; }, get CONF() { return CONF; } };
+return { matiere, niveau, css, demarrer, brancherExamen, D, H, S, NIVEAUX, ANNULE,
+  get MONDES() { return MONDES; }, get CONF() { return CONF; }, get CLE() { return CLE; }, get SAUVE() { return SAUVE; } };
 })();

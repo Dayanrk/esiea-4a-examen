@@ -1,11 +1,12 @@
 # Réviser les examens ESIEA 4A en jouant
 
-Deux jeux pour réviser, un par matière :
+Trois jeux pour réviser, un par matière :
 
 | Jeu | Matière | Contenu |
 |---|---|---|
 | **Mission Réseau** | Réseaux Informatiques 2 (INF4032) | 4 mondes, 18 niveaux |
 | **Mission Probas** | Analyse probabiliste des données (APD) | 10 mondes, 44 niveaux : bases de R, probabilités, tests d'hypothèses, réseau bayésien, et un monde « L'examen » |
+| **Mission Optimum** | Numerical in Python (MAT4052) | 7 mondes, 37 niveaux : optimisation, programmation linéaire, simplexe, deux phases et dualité, dérivées, descente de gradient, Newton |
 
 Pas besoin d'avoir lu le cours : chaque niveau t'explique une notion (« Le cours »), puis te pose une question dessus.
 

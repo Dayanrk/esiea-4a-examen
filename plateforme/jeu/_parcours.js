@@ -50,14 +50,25 @@
   };
 
 
-  /* __chevauche() : paires de textes de la scène qui se recouvrent (marge de 2 px) ; vide si tout est lisible */
+  /* __chevauche() : paires de textes visibles de la scène qui se recouvrent (marge de 2 px) ; vide si tout est lisible.
+     Un texte caché par une forme opaque peinte après lui (encadré du cours posé sur la scène) ne compte pas. */
   window.__chevauche = function () {
-    const cache = e => { for (; e && e.id !== 'scene'; e = e.parentElement) { const s = getComputedStyle(e); if (s.opacity === '0' || s.visibility === 'hidden' || s.display === 'none') return true; } return false; };
-    const t = [...document.querySelectorAll('#scene text')].filter(e => e.textContent.trim() && !cache(e))
-      .map(e => ({ e, r: e.getBoundingClientRect() })).filter(o => o.r.width > 0);
+    const sc = document.getElementById('scene');
+    const opac = e => { let o = 1; for (; e && e !== sc; e = e.parentElement) { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden') return 0; o *= +s.opacity; } return o; };
+    const alpha = c => { if (!c || c === 'none' || c === 'transparent' || c.startsWith('url')) return c?.startsWith('url') ? 1 : 0; const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return 1; const v = m[1].split(/[ ,\/]+/).filter(Boolean); return v.length > 3 ? +v[3] : 1; };
+    /* formes opaques : peintes après un texte, elles le cachent si elles couvrent son centre */
+    const formes = [...sc.querySelectorAll('rect, path, circle, ellipse, polygon, image')].map(e => {
+      const s = getComputedStyle(e), a = e.tagName === 'image' ? 1 : alpha(s.fill) * +s.fillOpacity;
+      return { e, r: e.getBoundingClientRect(), o: a * opac(e) };
+    }).filter(f => f.o >= 0.6 && f.r.width > 0);
+    const cache = (e, r) => { const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+      return formes.some(f => (e.compareDocumentPosition(f.e) & Node.DOCUMENT_POSITION_FOLLOWING) && !f.e.contains(e) && f.r.left <= x && x <= f.r.right && f.r.top <= y && y <= f.r.bottom); };
+    const t = [...sc.querySelectorAll('text')].filter(e => e.textContent.trim() && opac(e) > 0.05)
+      .map(e => ({ e, r: e.getBoundingClientRect() })).filter(o => o.r.width > 0 && !cache(o.e, o.r));
     const out = [];
     for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) {
       const a = t[i].r, b = t[j].r;
+      if (t[i].e.textContent === t[j].e.textContent && Math.abs(a.left - b.left) < 1.5 && Math.abs(a.top - b.top) < 1.5) continue; /* même texte dessiné deux fois au même endroit : invisible */
       if (a.left < b.right - 2 && b.left < a.right - 2 && a.top < b.bottom - 2 && b.top < a.bottom - 2) out.push(`« ${t[i].e.textContent.trim()} » × « ${t[j].e.textContent.trim()} »`);
     }
     return out;

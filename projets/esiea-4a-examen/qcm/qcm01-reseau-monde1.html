@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QCM Réseau — Monde 1 : La Livraison</title>
+<link rel="stylesheet" href="katex/katex.min.css">
+<script src="katex/katex.min.js"></script>
+<script src="katex/auto-render.min.js"></script>
+<style>
+  :root {
+    --bg: #f7f5ee; --card: #ffffff; --text: #1d2a3a; --muted: #566677;
+    --accent: #1f5fbf; --ok: #1f8a4c; --ko: #c93c3c; --border: #cfd6df;
+  }
+  :root[data-theme="dark"] {
+    --bg: #12151a; --card: #1b2027; --text: #e8ecf1; --muted: #9aa5b1;
+    --accent: #6c9cff; --ok: #3ccf7a; --ko: #ff6b6b; --border: #2b323b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .q { background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px; margin-bottom: 16px; }
+  .q h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  .q .num { color: var(--muted); font-weight: 400; margin-right: 6px; }
+  .q .niv { display: block; color: var(--muted); font-size: .8rem; font-weight: 600; letter-spacing: .02em; margin-bottom: 4px; }
+  .choices { display: grid; gap: 8px; }
+  button.choice { text-align: left; padding: 10px 14px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; }
+  button.choice:hover:not(:disabled) { border-color: var(--accent); }
+  button.choice:disabled { cursor: default; opacity: .85; }
+  button.choice.ok { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+  button.choice.ko { border-color: var(--ko); background: color-mix(in srgb, var(--ko) 12%, transparent); }
+  .expl { margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid var(--accent);
+    color: var(--muted); font-size: .95rem; display: none; }
+  .expl.show { display: block; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em;
+    background: color-mix(in srgb, var(--text) 8%, transparent); padding: 1px 5px; border-radius: 4px; }
+  #score { position: sticky; bottom: 0; background: var(--card); border-top: 1px solid var(--border);
+    padding: 12px 16px; margin: 24px -16px 0; text-align: center; font-weight: 600; }
+  #score .pct { color: var(--accent); }
+  #bilan { display: block; font-weight: 400; color: var(--muted); font-size: .92rem; margin-top: 4px; }
+  .katex-display { margin: 10px 0; overflow-x: auto; overflow-y: hidden; font-weight: 400; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">QCM Réseau — Monde 1 : La Livraison</h1>
+  <p class="sub">40 questions sur les 7 niveaux du monde 1 (chapitre 1 : rappels et couche transport, diapos du cours de Y. Fakih).
+    Une seule réponse par question, correction immédiate. L'ordre des réponses change à chaque chargement.
+    À la fin, la page dit quels niveaux rejouer. Note ton score dans SUIVI.md.</p>
+  <div id="quiz"></div>
+  <div id="score">Score : <span class="pct">0 / 0</span><span id="bilan"></span></div>
+</main>
+<script>
+// QCM tiré de qcm/_template.html. `answer` = index de la bonne réponse dans `choices` (avant mélange),
+// `niv` = niveau du monde 1 de Mission Réseau. Contenu vérifié sur le jeu (mondes/monde1*.js) et sur les diapos du chapitre 1.
+const NIVEAUX = { 1: "Les enveloppes", 2: "Le switch apprend", 3: "Qui a cette IP ?", 4: "Passer la frontière",
+  5: "La poignée de main", 6: "Colis perdu !", 7: "TCP ou UDP ?" };
+const QUESTIONS = [
+  // ---- Niveau 1 · Les enveloppes ----
+  { niv: 1,
+    q: "Une imprimante partagée reçoit, par le réseau, les documents à imprimer de tout le bureau. Dans le vocabulaire du cours, c'est…",
+    choices: ["Un dispositif intermédiaire, car elle sert plusieurs PC", "Un dispositif terminal, car le message s'y arrête",
+      "Un média guidé, car elle est reliée par un câble", "Un logiciel réseau, comme le serveur Web"],
+    answer: 1,
+    expl: "Le message naît ou arrive dans un dispositif terminal : PC, serveur, imprimante. Un dispositif intermédiaire relaie le message (switch, routeur, hub) : servir plusieurs PC ne suffit pas." },
+  { niv: 1,
+    q: "Quelle couche du modèle OSI découpe les données en segments à l'envoi et les réassemble à l'arrivée ?",
+    choices: ["Couche 3 · Réseau", "Couche 5 · Session", "Couche 2 · Liaison de données", "Couche 4 · Transport"],
+    answer: 3,
+    expl: "La couche Transport : connexion de bout en bout, contrôle de flux, segmentation et réassemblage. La couche Réseau gère les adresses IP et le routage ; la couche Session gère les sessions de communication." },
+  { niv: 1,
+    q: "Une couche OSI gère les sessions de communication de bout en bout, sans découper les données ni s'occuper du chiffrement. Laquelle ?",
+    choices: ["Session (5)", "Transport (4)", "Présentation (6)", "Application (7)"],
+    answer: 0,
+    expl: "Session : communication de bout en bout, gestion des sessions. Transport est aussi « de bout en bout », mais c'est elle qui découpe en segments. Présentation convertit, chiffre et compresse." },
+  { niv: 1,
+    q: "Dans le modèle TCP/IP classique à 4 couches, la couche Accès réseau regroupe quelles couches OSI ?",
+    choices: ["Réseau et Liaison de données", "Liaison de données et Physique", "Physique seulement", "Transport et Réseau"],
+    answer: 1,
+    expl: "TCP/IP classique : Application (OSI 7, 6, 5), Transport (4), Internet (3), Accès réseau (2 et 1). Le modèle à 5 couches coupe justement l'accès réseau en liaison de données et physique." },
+  { niv: 1,
+    q: "Chez le destinataire, quel en-tête est lu et retiré en premier ?",
+    choices: ["Celui du segment (les ports)", "Celui du paquet (les adresses IP)", "Celui des données de l'application", "Celui de la trame (les adresses MAC)"],
+    answer: 3,
+    expl: "La désencapsulation remonte la pile, dans l'ordre inverse de l'encapsulation : trame (couche 2), puis paquet (3), puis segment (4). Le dernier en-tête ajouté à l'envoi est le premier retiré." },
+  { niv: 1,
+    q: "Un paquet IPv4 transporte un message DNS envoyé en UDP. Que vaut son champ Protocole ?",
+    choices: ["53", "6", "17", "1"],
+    answer: 2,
+    expl: "Le champ Protocole dit ce que transporte le paquet : 1 = ICMP, 6 = TCP, 17 = UDP. 53 est le port du DNS : il est écrit dans le datagramme UDP, pas dans l'en-tête IP." },
+  { niv: 1,
+    q: "Un paquet part avec un TTL de 3. Il doit traverser 4 routeurs pour arriver. Que se passe-t-il ?",
+    choices: ["Il arrive avec un TTL de 0", "Il est rejeté par le 4ᵉ routeur", "Il est rejeté par le 3ᵉ routeur", "Il arrive normalement : le TTL ne sert qu'en cas de boucle"],
+    answer: 2,
+    expl: "Chaque routeur retire 1 : 3 → 2 (1ᵉʳ routeur), → 1 (2ᵉ), → 0 (3ᵉ). Le TTL tombe à 0 au 3ᵉ routeur, qui rejette le paquet : il n'atteint jamais le 4ᵉ." },
+  { niv: 1,
+    q: "Quelle affirmation sur l'en-tête IPv4 est juste ?",
+    choices: ["Le champ Services différenciés (DS) limite la durée de vie du paquet", "L'adresse IP source est toujours une adresse unicast",
+      "Le champ Version vaut 0110 pour un paquet IPv4", "Le champ Protocole vaut 80 quand le paquet transporte du Web"],
+    answer: 1,
+    expl: "La source est toujours une adresse unicast. DS règle la priorité (la durée de vie, c'est le TTL) ; Version vaut 0100, soit 4, pour IPv4 ; 80 est un numéro de port, pas un protocole." },
+  { niv: 1,
+    q: "Quel champ de la trame Ethernet permet au récepteur de détecter qu'elle a été abîmée pendant le voyage ?",
+    choices: ["Le préambule", "La FCS (Frame Check Sequence)", "Le SFD (Start Frame Delimiter)", "Le champ Longueur / Type"],
+    answer: 1,
+    expl: "La FCS, à la fin de la trame, est un CRC de 4 octets : le récepteur refait le calcul et compare. Le préambule sert à se synchroniser, le SFD annonce le début de la trame." },
+  { niv: 1,
+    q: "Une trame Ethernet mesure 1 600 octets (préambule non compté). Que se passe-t-il ?",
+    choices: ["C'est un fragment de collision : le récepteur l'abandonne", "C'est une trame normale : le récepteur l'accepte",
+      "C'est une trame jumbo (baby giant) : le récepteur l'abandonne", "C'est une trame jumbo : le récepteur l'accepte, elle porte juste plus de données"],
+    answer: 2,
+    expl: "Une trame va de 64 à 1 518 octets. Au-dessus de 1 518 : trame jumbo (baby giant) ; en dessous de 64 : fragment de collision (avorton). Hors de ces limites, le récepteur abandonne la trame." },
+
+  // ---- Niveau 2 · Le switch apprend ----
+  { niv: 2,
+    q: "PC-A, PC-B et PC-C sont branchés sur le même boîtier. PC-A envoie une trame à PC-B. Si le boîtier est un switch, il connaît déjà le port de PC-B. Que fait chaque boîtier ?",
+    choices: ["Hub et switch l'envoient seulement vers PC-B ; le switch est juste plus rapide", "Le hub l'envoie vers PC-B et PC-C ; le switch seulement vers PC-B",
+      "Le hub l'envoie seulement vers PC-B ; le switch vers tout le monde, pour apprendre", "Les deux l'envoient vers PC-B et PC-C"],
+    answer: 1,
+    expl: "Le hub (couche 1) ne lit aucune adresse : il répète sur tous les ports sauf celui d'arrivée. Le switch (couche 2) lit l'@MAC de destination et, si elle est dans sa table, n'envoie que sur le bon port." },
+  { niv: 2,
+    q: "Table du switch vide. PC-X (MAC 1111.1111.1111), sur le port 4, envoie une trame à PC-Y (MAC 2222.2222.2222), sur le port 7. Que contient la table juste après ?",
+    choices: ["1111.1111.1111 → port 4 et 2222.2222.2222 → port 7", "2222.2222.2222 → port 7",
+      "Rien : le switch attend la réponse de PC-Y pour apprendre", "1111.1111.1111 → port 4"],
+    answer: 3,
+    expl: "Le switch apprend avec l'@MAC source et le port d'arrivée : PC-X est derrière le port 4. Rien dans cette trame ne lui dit où est PC-Y : il l'apprendra quand PC-Y enverra à son tour." },
+  { niv: 2,
+    q: "Même situation : le switch a 8 ports, tous occupés, et ne connaît pas encore 2222.2222.2222. Sur combien de ports la trame ressort-elle ?",
+    choices: ["1, le port 7", "7", "8", "0 : la trame est jetée"],
+    answer: 1,
+    expl: "Destination inconnue : le switch inonde (flooding) tous les ports sauf celui d'arrivée, soit 8 − 1 = 7. On ne renvoie jamais une trame vers son port d'arrivée." },
+  { niv: 2,
+    q: "Une trame arrive avec une @MAC source déjà présente dans la table, sur le même port. Que fait le switch de cette ligne ?",
+    choices: ["Il la supprime puis la réécrit", "Il ajoute une deuxième ligne pour cette adresse",
+      "Il relance sa minuterie de rafraîchissement", "Rien : il ne regarde plus la source d'une adresse connue"],
+    answer: 2,
+    expl: "Source déjà connue : le switch met à jour la minuterie de rafraîchissement (refresh timer). La ligne reste en vie tant que la machine se manifeste. Une @MAC n'a qu'une seule ligne." },
+  { niv: 2,
+    q: "Pourquoi l'adresse FFFF.FFFF.FFFF n'apparaît-elle jamais dans la table d'adresses MAC d'un switch ?",
+    choices: ["Parce que le switch rejette les trames de diffusion", "Parce qu'elle n'est jamais une @MAC source",
+      "Parce qu'elle est effacée à chaque expiration de minuterie", "Parce qu'elle est réservée aux routeurs"],
+    answer: 1,
+    expl: "Le switch n'apprend que des @MAC source, et aucune carte réseau ne porte FFFF.FFFF.FFFF : c'est seulement une destination, la diffusion. Le switch la reconnaît et l'envoie sur tous les ports sauf celui d'arrivée." },
+
+  // ---- Niveau 3 · Qui a cette IP ? (ARP) ----
+  { niv: 3,
+    q: "PC-A envoie une requête ARP. Que valent le champ @MAC cible de la requête et l'@MAC de destination de la trame qui la transporte ?",
+    choices: ["MAC cible FFFF.FFFF.FFFF ; trame vers 0000.0000.0000", "MAC cible 0000.0000.0000 ; trame vers la MAC de la passerelle",
+      "MAC cible FFFF.FFFF.FFFF ; trame vers FFFF.FFFF.FFFF", "MAC cible 0000.0000.0000 ; trame vers FFFF.FFFF.FFFF"],
+    answer: 3,
+    expl: "La MAC cible est inconnue (c'est la question posée) : on la laisse à 0000.0000.0000. La trame, elle, part en diffusion vers FFFF.FFFF.FFFF pour que tout le réseau local entende la question." },
+  { niv: 3,
+    q: "La passerelle R (10.10.10.1) reçoit la requête ARP de PC-A, qui cherche 10.10.10.30. Que fait R ?",
+    choices: ["Il la rejette sans répondre", "Il la transmet sur ses autres interfaces pour trouver la cible",
+      "Il répond avec sa propre MAC, puisqu'il est la passerelle", "Il répond que l'adresse lui est inconnue"],
+    answer: 0,
+    expl: "L'IP cible n'est pas la sienne : il se tait. ARP ne prévoit pas de réponse négative, et un routeur ne transmet jamais une diffusion à ses autres interfaces." },
+  { niv: 3,
+    q: "PC-C a reconnu son IP dans la requête ARP de PC-A. Comment part sa réponse ?",
+    choices: ["En diffusion, pour que tout le réseau mette à jour sa table", "En unicast, vers la MAC de PC-A",
+      "En diffusion, car PC-C ne connaît pas encore la MAC de PC-A", "En unicast, vers la MAC de la passerelle"],
+    answer: 1,
+    expl: "La requête contenait l'IP et la MAC de PC-A : PC-C les connaît donc et répond directement, en unicast. La diffusion ne sert qu'à trouver un inconnu." },
+  { niv: 3,
+    q: "Après un échange ARP complet (requête de PC-A, réponse de PC-C), quelles tables ARP contiennent une nouvelle ligne ?",
+    choices: ["Seulement celle de PC-A", "Celles de toutes les machines qui ont reçu la diffusion",
+      "Celles de PC-A et de PC-C", "Seulement celle de PC-C"],
+    answer: 2,
+    expl: "PC-C note PC-A dès la requête (elle contient son IP et sa MAC) ; PC-A note PC-C à la réponse. Les autres machines comparent l'IP cible à la leur et rejettent la requête." },
+  { niv: 3,
+    q: "PC-A (10.10.10.10, passerelle 10.10.10.1) veut envoyer un paquet à 30.30.30.30. Sa table ARP est vide. Quelle IP cible met-il dans sa requête ARP ?",
+    choices: ["30.30.30.30", "10.10.10.10, la sienne",
+      "Aucune : pour une destination distante, la trame part directement vers FFFF.FFFF.FFFF", "10.10.10.1"],
+    answer: 3,
+    expl: "Destination distante : la trame doit aller à la passerelle par défaut, donc PC-A cherche la MAC de 10.10.10.1. Une requête ARP est une diffusion : elle ne traverserait pas le routeur jusqu'à 30.30.30.30." },
+
+  // ---- Niveau 4 · Passer la frontière ----
+  { niv: 4,
+    q: "PC-A envoie un paquet à PC-D, sur un autre réseau, à travers le routeur R1. Sur le réseau de PC-A, quelles destinations portent la trame et le paquet ?",
+    choices: ["MAC de PC-D ; IP de PC-D", "MAC de R1 ; IP de R1", "MAC de PC-D ; IP de R1", "MAC de R1 ; IP de PC-D"],
+    answer: 3,
+    expl: "L'IP désigne le destinataire final pour tout le trajet : PC-D. La MAC ne vaut que sur le réseau local : la trame va à la passerelle, R1, qui fera la suite." },
+  { niv: 4,
+    q: "Entre le départ de PC-A et l'arrivée chez PC-D (un routeur entre eux), qu'est-ce qui change dans le paquet IP ?",
+    choices: ["L'IP source, remplacée par celle du routeur", "Le TTL, diminué de 1",
+      "L'IP de destination, remplacée par celle de la passerelle", "Rien du tout : le routeur ne touche pas au paquet"],
+    answer: 1,
+    expl: "Les IP source et destination restent celles de PC-A et PC-D. Le routeur fabrique une nouvelle trame (nouvelles MAC) et retire 1 au TTL du paquet." },
+  { niv: 4,
+    q: "Sur le chemin entre PC-A et R1, la trame traverse un switch. Que modifie le switch ?",
+    choices: ["L'@MAC source, remplacée par la sienne", "L'@MAC de destination, remplacée par celle du port de sortie",
+      "Le TTL, diminué de 1", "Rien : il ne modifie pas la trame"],
+    answer: 3,
+    expl: "Un switch lit l'@MAC de destination pour choisir le port, mais ne modifie rien. C'est le routeur qui fabrique une nouvelle trame et décrémente le TTL." },
+  { niv: 4,
+    q: "Table de routage de R1 : 10.10.10.0/24 → G0/0/0 ; 20.20.20.0/24 → G0/0/1. Un paquet pour 10.10.10.55 arrive par G0/0/1. Par où ressort-il ?",
+    choices: ["G0/0/1, l'interface par laquelle il est arrivé", "G0/0/0", "Par les deux interfaces", "Nulle part : 10.10.10.55 n'est pas écrit dans la table"],
+    answer: 1,
+    expl: "La table liste des réseaux, pas des machines : 10.10.10.55 appartient à 10.10.10.0/24, qui sort par G0/0/0. L'interface d'arrivée ne compte pas." },
+
+  // ---- Niveau 5 · La poignée de main (TCP) ----
+  { niv: 5,
+    q: "Poignée de main TCP : le client choisit Seq = 300, le serveur choisit 800. Que contient le SYN-ACK du serveur ?",
+    choices: ["Seq = 301, Ack = 800", "Seq = 800, Ack = 300", "Seq = 800, Ack = 301", "Seq = 300, Ack = 801"],
+    answer: 2,
+    expl: "Le serveur annonce son propre numéro de départ (Seq = 800) et acquitte le SYN du client : Ack = prochain octet attendu = 300 + 1 = 301." },
+  { niv: 5,
+    q: "Suite : quels numéros porte le 3ᵉ segment, l'ACK du client ?",
+    choices: ["Seq = 301, Ack = 801", "Seq = 300, Ack = 801", "Seq = 801, Ack = 301", "Seq = 301, Ack = 800"],
+    answer: 0,
+    expl: "Le client continue sa propre numérotation (301, ce que le serveur attend) et acquitte le SYN du serveur : 800 + 1 = 801." },
+  { niv: 5,
+    q: "Selon le cours, combien de segments faut-il pour fermer proprement une conversation TCP ?",
+    choices: ["3, comme l'ouverture : FIN, FIN-ACK, ACK", "2 : un FIN et un ACK ferment les deux sens",
+      "4 : FIN puis ACK dans un sens, FIN puis ACK dans l'autre", "1 : un RST suffit"],
+    answer: 2,
+    expl: "Chaque sens de la conversation se ferme séparément : FIN, ACK, FIN, ACK. La fin peut être lancée par le client ou par le serveur. RST, lui, coupe brutalement en cas d'erreur." },
+  { niv: 5,
+    q: "Une connexion TCP doit être interrompue à cause d'une erreur ou d'un délai dépassé. Quel indicateur (flag) est utilisé ?",
+    choices: ["FIN", "RST", "SYN", "ACK"],
+    answer: 1,
+    expl: "RST réinitialise la connexion en cas d'erreur ou de dépassement de délai. FIN, lui, ferme proprement quand l'expéditeur n'a plus de données à envoyer." },
+  { niv: 5,
+    q: "Quel champ de l'en-tête TCP sert à remettre les données dans l'ordre à l'arrivée ?",
+    choices: ["Le numéro d'accusé de réception", "La taille de fenêtre", "Le port source", "Le numéro de séquence"],
+    answer: 3,
+    expl: "Le numéro de séquence (32 bits) sert au réassemblage. Le numéro d'accusé annonce le prochain octet attendu ; la fenêtre dit combien d'octets le récepteur peut accepter." },
+
+  // ---- Niveau 6 · Colis perdu ! ----
+  { niv: 6,
+    q: "PC-B a reçu les segments 1, 2, 3, 6 et 7 d'un fichier de 7 segments (on compte en segments, comme sur le schéma du cours). Sans accusé sélectif, quel ACK envoie-t-il ?",
+    choices: ["ACK 8", "ACK 4", "ACK 6", "ACK 3"],
+    answer: 1,
+    expl: "L'ACK annonce le prochain segment attendu et ne saute pas de trou : B a tout jusqu'au 3 et attend le 4." },
+  { niv: 6,
+    q: "Même situation. Que renvoie PC-A s'il reçoit seulement « ACK 4 » ? Et s'il reçoit « ACK 4, SACK 6-7 » ?",
+    choices: ["4 et 5 dans les deux cas", "4 à 7, puis 4 et 5 seulement", "4 à 7 dans les deux cas", "Tout depuis le 1, puis 4 et 5 seulement"],
+    answer: 1,
+    expl: "Avec ACK 4 seul, A ne sait pas que 6 et 7 sont arrivés : il renvoie tout depuis le 4 (6 et 7 arrivent en double). Avec SACK 6-7, il le sait : il ne renvoie que les trous, 4 et 5." },
+  { niv: 6,
+    q: "PC-B a annoncé une MSS de 1 460 octets. PC-A doit envoyer 4 000 octets de données. Combien de segments au minimum ?",
+    choices: ["1, si la fenêtre est assez grande", "2", "4", "3"],
+    answer: 3,
+    expl: "La MSS est le maximum de données par segment : 1 460 + 1 460 = 2 920, moins que 4 000, donc un 3ᵉ segment de 1 080 octets. La fenêtre dit combien envoyer sans attendre d'accusé, pas la taille d'un segment." },
+  { niv: 6,
+    q: "PC-A reçoit « ACK 5 001, fenêtre 3 000 ». Jusqu'à quel octet peut-il envoyer sans attendre d'autre accusé ?",
+    choices: ["8 001", "3 000", "8 000", "5 000"],
+    answer: 2,
+    expl: "ACK 5 001 veut dire : octets 1 à 5 000 reçus. La fenêtre autorise 3 000 octets de plus : 5 000 + 3 000 = 8 000." },
+  { niv: 6,
+    q: "PC-A envoie un segment. Ni accusé ni message ne revient. Qu'est-ce qui déclenche la retransmission ?",
+    choices: ["L'expiration du minuteur lancé à l'envoi", "Un message de PC-B signalant le segment manquant",
+      "Un message du routeur qui a perdu le segment", "Un ACK de PC-B qui saute ce numéro"],
+    answer: 0,
+    expl: "À chaque envoi, TCP lance un minuteur ; sans accusé dans le délai, il retransmet. B ne peut pas signaler un segment qu'il n'a jamais vu, et les routeurs ne suivent pas TCP, qui fonctionne de bout en bout." },
+  { niv: 6,
+    q: "Des pertes répétées font penser que le réseau est encombré. En plus de retransmettre, que fait TCP ?",
+    choices: ["Il augmente la MSS pour envoyer moins de segments", "Il réduit la quantité de données envoyées avant d'attendre un accusé",
+      "Il demande au récepteur d'agrandir sa fenêtre", "Il passe en UDP, qui n'attend pas les accusés"],
+    answer: 1,
+    expl: "C'est la prévention des encombrements (congestion avoidance) : envoyer moins à la fois aide le réseau à se désengorger. Envoyer plus, ou plus gros, aggraverait l'encombrement." },
+
+  // ---- Niveau 7 · TCP ou UDP ? ----
+  { niv: 7,
+    q: "Deux onglets du même navigateur ouvrent le même site HTTPS. Qu'est-ce qui permet à ton PC de rendre chaque réponse au bon onglet ?",
+    choices: ["Le port de destination 443", "L'adresse IP source", "L'adresse MAC du serveur", "Le port source, différent pour chaque conversation"],
+    answer: 3,
+    expl: "Même PC, même serveur, même port 443 : seul le port source diffère (par exemple 50000 et 60000). La réponse revient sur ce port, donc dans le bon onglet." },
+  { niv: 7,
+    q: "Le port 8080 appartient à quel groupe de ports de l'IANA ?",
+    choices: ["Ports réservés (bien connus)", "Ports inscrits", "Ports dynamiques (éphémères)", "Aucun : il est hors de la plage des ports"],
+    answer: 1,
+    expl: "Réservés : 0 à 1023 ; inscrits : 1024 à 49151 ; dynamiques : 49152 à 65535. 8080 est entre 1024 et 49151." },
+  { niv: 7,
+    q: "Quel couple application / port / transport est juste ?",
+    choices: ["SSH : port 23, TCP", "DNS : port 53, UDP et TCP", "Serveur DHCP : port 68, UDP", "HTTPS : port 80, TCP"],
+    answer: 1,
+    expl: "Les ports du cours : SSH 22 (TCP), Telnet 23 (TCP), DNS 53 (UDP et TCP), serveur DHCP 67 et client DHCP 68 (UDP), HTTP 80 et HTTPS 443 (TCP)." },
+  { niv: 7,
+    q: "Lequel de ces champs existe dans l'en-tête UDP ?",
+    choices: ["Numéro de séquence", "Taille de fenêtre", "Numéro d'accusé de réception", "Longueur"],
+    answer: 3,
+    expl: "L'en-tête UDP fait 8 octets : port source, port destination, longueur, somme de contrôle. Sans connexion ni accusé, UDP n'a ni numéro de séquence, ni accusé, ni fenêtre." },
+  { niv: 7,
+    q: "Laquelle de ces applications utilise UDP ?",
+    choices: ["FTP", "SMTP", "TFTP", "SSH"],
+    answer: 2,
+    expl: "TFTP, comme le DNS, le DHCP, le SNMP et la VoIP, utilise UDP. FTP, SMTP, SSH et HTTP(S) utilisent TCP : chaque octet doit arriver." }
+];
+
+const quiz = document.getElementById("quiz");
+const scoreEl = document.querySelector("#score .pct");
+const bilanEl = document.getElementById("bilan");
+let answered = 0, correct = 0;
+const erreurs = {};   // niveau → nombre d'erreurs
+const formules = el => renderMathInElement(el, { delimiters: [
+  { left: "\\[", right: "\\]", display: true }, { left: "\\(", right: "\\)", display: false } ], throwOnError: false });
+// mélange des réponses (Fisher-Yates) : la bonne réponse n'est jamais au même endroit
+const melange = a => { const t = a.map((x, i) => [x, i]);
+  for (let i = t.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [t[i], t[j]] = [t[j], t[i]]; }
+  return t; };
+
+QUESTIONS.forEach((item, i) => {
+  const card = document.createElement("section");
+  card.className = "q";
+  card.innerHTML = `<h2><span class="niv">Niveau ${item.niv} · ${NIVEAUX[item.niv]}</span><span class="num">${i + 1}.</span>${item.q}</h2>
+    <div class="choices"></div><p class="expl"></p>`;
+  const choices = card.querySelector(".choices");
+  const expl = card.querySelector(".expl");
+  melange(item.choices).forEach(([text, j]) => {
+    const b = document.createElement("button");
+    b.className = "choice"; b.type = "button"; b.textContent = text; b.dataset.j = j;
+    b.addEventListener("click", () => {
+      [...choices.children].forEach(c => c.disabled = true);
+      if (j === item.answer) { b.classList.add("ok"); correct++; }
+      else { b.classList.add("ko"); choices.querySelector(`[data-j="${item.answer}"]`).classList.add("ok"); erreurs[item.niv] = (erreurs[item.niv] || 0) + 1; }
+      answered++;
+      expl.textContent = item.expl; expl.classList.add("show"); formules(expl);
+      const pct = Math.round(100 * correct / QUESTIONS.length);
+      scoreEl.textContent = `${correct} / ${QUESTIONS.length}` +
+        (answered === QUESTIONS.length ? ` (${pct} %) — ${pct >= 70 ? "validé ✔" : "à revoir avant d'avancer"}` : "");
+      if (answered === QUESTIONS.length) {
+        const a = Object.keys(erreurs).sort((x, y) => erreurs[y] - erreurs[x]);
+        bilanEl.textContent = a.length ? "À rejouer : " + a.map(n => `niveau ${n} « ${NIVEAUX[n]} » (${erreurs[n]} erreur${erreurs[n] > 1 ? "s" : ""})`).join(", ")
+          : "Aucune erreur : le monde 1 est acquis.";
+      }
+    });
+    choices.appendChild(b);
+  });
+  quiz.appendChild(card);
+});
+scoreEl.textContent = `0 / ${QUESTIONS.length}`;
+formules(quiz);
+</script>
+</body>
+</html>

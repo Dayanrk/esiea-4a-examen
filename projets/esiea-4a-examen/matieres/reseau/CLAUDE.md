@@ -8,6 +8,10 @@ Règles propres à la matière. Elles complètent `esiea-4a-examen/CLAUDE.md` (r
 - **Fichiers** : `index.html`, `matiere.js` (4 mondes, clé de sauvegarde `mission-reseau-v1`), un fichier par monde dans
   `mondes/` : `monde1.js` (niveaux 1 à 4), `monde1-transport.js` (5 à 7), `monde2.js`, `monde3.js`, `monde4.js`.
   Un monde ajoute ses styles avec `JEU.css(...)`.
+- **Examen final** (2026-12-07) : `examen/m1.js` … `m4.js`, 100 questions au format de l'examen réel (Moodle) :
+  30 (chap. 1), 30 (chap. 2), 15 (chap. 3), 25 (chap. 4). Île « Examen final » après le monde 4 ; `#examen-blanc`,
+  `#examen-m1` …, `#examen-erreurs`. Chaque question : sa diapo et le niveau qui enseigne la notion. Vérifier :
+  `node plateforme/jeu/_examen-verif.js projets/esiea-4a-examen/matieres/reseau` (depuis `campus`).
 - Adresse : `http://localhost:8001/projets/esiea-4a-examen/matieres/reseau/` ; un niveau : `#m2-n3` (monde 2, niveau 3).
 - **État du format** (2026-12-06) : toutes les étapes à question ont un **cours interactif** (`cours`, voir
   `esiea-4a-examen/CLAUDE.md`) : 2 à 4 écrans où Dayan agit, carnet à droite, diapo citée. Le texte de la question
@@ -29,9 +33,13 @@ Règles propres à la matière. Elles complètent `esiea-4a-examen/CLAUDE.md` (r
   2/15/22 » au lieu de 2/17/22 ; « Referrer » (diapos 40-42) contre « Referer » (diapo 29) ; diapo 93, bit Z nommé
   « AA (Authentificated Answer) », confondu avec le drapeau AA ; « .micorsoft » (DNS récursif) ; « dÚfaut » dans la
   capture nslookup (encodage).
+  Relevées le 2026-12-07 (banque d'examen) : chap. 1 diapo 82, Longueur UDP = « longueur de l'en-tête » (c'est tout le
+  datagramme, RFC 768 ; corrigé dans le jeu) ; chap. 3 diapos 19-29, colonne « D(V) – P(W) » au lieu de D(W) ;
+  chap. 4 diapo 26 « 73.2.2.35 » au lieu de 73.8.2.35, diapo 54 ULA « fc00::/10 » au lieu de fc00::/7 et LLA
+  « …:7g8h » (g, h non hexadécimaux), diapo 87 PC-B « ::1120 » au lieu de ::120, diapo 91 « IPv4 » au lieu d'IPv6.
 - Le chapitre 2 se termine par un projet chat (diapo 112) : exercice de Dayan, Claude ne le code pas.
 - **Tests** : `/plateforme/jeu/_parcours.js` (`__parcours(reps)` joue un niveau entier et signale blocages, écrans
   sans état final, chevauchements ; `__aller(titre, écran, reps)` ouvre un écran). Le panneau du navigateur intégré,
   caché, ralentit les minuteries : lancer plutôt un Chrome sans interface (`--headless=new --remote-debugging-port`)
   avec un profil à part, ce qui laisse aussi la sauvegarde de Dayan intacte.
-- Le chapitre 3 demande de programmer Dijkstra (diapo 21) : c'est l'exercice de Dayan, Claude ne le code pas.
+- Le chapitre 3 demande de programmer Dijkstra (diapos 40-42) : c'est l'exercice de Dayan, Claude ne le code pas.

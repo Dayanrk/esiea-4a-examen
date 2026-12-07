@@ -23,10 +23,16 @@ Rythme et date d'examen : à fixer avec Dayan.
 2. Le plus court chemin — algorithme de Dijkstra
 3. Quelle route croire ? — métrique, distance administrative
 
-Exercice du cours (diapo 21) : programmer Dijkstra soi-même, après le niveau 2.
+Exercice du cours (diapos 40-42) : programmer Dijkstra soi-même, après le niveau 2.
 
 ## Monde 4 · La Douane — chapitre 4 (NAT et IPv6)
 1. Un seul passeport — NAT, PAT (surcharge)
 2. Portes ouvertes — NAT statique, NAT dynamique, PAT statique
 3. L'adresse géante — écrire et compresser une adresse IPv6
 4. Nouveaux voisins — SLAAC, EUI-64, ICMPv6, découverte de voisins
+
+## Examen final — après le monde 4
+100 questions au format de l'examen (cases à cocher, choix unique, menus à associer, phrase à compléter, réponse
+à écrire) : [île Examen final](/projets/esiea-4a-examen/matieres/reseau/#examen).
+- Entraînement par monde (correction après chaque question), dès qu'un monde est fini.
+- Examen blanc (les 100 mélangées, correction à la fin), puis « Mes erreurs » jusqu'à ne plus en avoir.

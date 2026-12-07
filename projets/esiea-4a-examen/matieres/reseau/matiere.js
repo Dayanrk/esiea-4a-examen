@@ -10,7 +10,9 @@ JEU.matiere({
   cle: 'mission-reseau-v1',
   etat: 'en cours',
   retour: { texte: 'Matières', href: '/projets/esiea-4a-examen/matieres/' },
-  chemin: 'M120 215 C200 230 250 100 340 130 S470 250 560 225 S700 100 780 135',
+  chemin: 'M120 215 C200 230 250 100 340 130 S470 250 560 225 S700 100 780 135 C920 175 910 305 780 360',
+  hauteurCarte: 480,
+  examen: { nom: 'Examen final', chap: 'Questions type examen', c: '#1b2440', x: 780, y: 345 },
   logo: '<svg width="34" height="26" viewBox="0 0 34 26" aria-hidden="true"><rect x="1" y="1" width="32" height="24" rx="5" fill="#ffb454" stroke="#1b2440" stroke-width="2"/><path d="M3 4l14 10L31 4" fill="none" stroke="#1b2440" stroke-width="2"/></svg>',
   mondes: [
    {id:'m1', nom:'La Livraison', chap:'Chap. 1 · Rappels et couche transport', c:'#b45309', x:120, y:200,

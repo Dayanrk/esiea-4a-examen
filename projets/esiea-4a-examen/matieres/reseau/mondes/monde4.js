@@ -1224,7 +1224,7 @@ JEU.niveau('m4-n3', {
       } },
     { titre: 'Une adresse locale unique',
       cours: [
-        { source: 'diapos 49 et 51',
+        { source: 'diapos 52 et 53',
           texte: H.def('Adresse locale unique (ULA, Unique Local Address) :', 'dans fc00::/7, par exemple fd12:3456:789a::1. Elle circule dans tout le site, mais n’est pas routée sur Internet.') +
             'Avant de lui trouver son équivalent IPv4, revois ceux des types que tu connais.',
           faire: 'Trouve l’équivalent IPv4 de chaque type.',
@@ -1800,7 +1800,7 @@ JEU.niveau('m4-n4', {
       } },
     { titre: 'Unique ?',
       cours: [
-        { source: 'diapos 91 et 92',
+        { source: 'diapo 85',
           texte: 'Un <b>Neighbor Solicitation</b> (NS, message ICMPv6) demande « qui a cette adresse ? » : l’adresse cherchée est la <b>cible</b>. Seul l’appareil qui la possède répond, par un <b>Neighbor Advertisement</b> (NA). Exemple de la diapo 92 : R1 cherche 2001:db8:acad:1::10.',
           faire: 'Envoie le NS de R1.',
           action: { bouton: 'Envoyer le NS' },
@@ -1809,7 +1809,7 @@ JEU.niveau('m4-n4', {
           panneau: c => H.env('appli', 'ICMPv6 · NS', 'envoyé par R1', H.champ('Adresse cible', '2001:db8:acad:1::10'))
             + (c.fait ? H.env('appli', 'ICMPv6 · NA', 'réponse de PC2', H.champ('Adresse cible', '2001:db8:acad:1::10') + H.champ('MAC', 'celle de PC2', 'new')) : ''),
           panneauTitre: 'Messages' },
-        { source: 'diapo 53',
+        { source: 'diapo 51',
           texte: 'Quelle adresse <b>source</b> met un appareil qui n’a pas encore le droit d’utiliser la sienne ? L’<b>adresse non spécifiée</b>, <code>::</code> (128 bits à 0).',
           faire: 'Compare les deux cas.',
           action: { bascule: SOURCES.map(s => s[0]) },
@@ -1912,7 +1912,7 @@ JEU.niveau('m4-n4', {
           scene: trame88,
           panneau: c => H.table(['Cache de voisins de PC-C', ''], [['Adresse', c.vus.has('ip') ? '<code>2001:db8:acad:1::110</code>' : '?'], ['MAC', c.vus.has('mac') ? '<code>00-0A</code>' : '?']]),
           panneauTitre: 'Ton carnet' },
-        { source: 'diapo 92',
+        { source: 'diapo 85',
           texte: 'Retour à l’exemple de R1, qui cherchait 2001:db8:acad:1::10. PC2 a reçu le NS : il connaît donc déjà R1.',
           faire: 'Regarde la réponse de PC2.',
           action: { bouton: 'Voir le NA' },

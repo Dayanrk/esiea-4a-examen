@@ -310,7 +310,7 @@ JEU.niveau('m1-n5', {
       scene(S) { axes(S); etats(S, 'CLOSED', 'LISTEN'); S.halo('C', 'S'); } },
     { titre: "L'en-tête TCP (header)",
       cours: [
-        { source: 'diapo 71',
+        { source: 'diapo 72',
           texte: 'Un segment TCP ajoute <b>20 octets</b> (160 bits) d’en-tête devant les données de l’application, rangés 32 bits par ligne. Commençons par les deux premières lignes et la troisième.',
           faire: 'Clique sur les quatre champs du haut.',
           action: { clic: ['psrc', 'pdst', 'seq', 'ack'] },
@@ -318,7 +318,7 @@ JEU.niveau('m1-n5', {
           scene: champsEx5(['psrc', 'pdst', 'seq', 'ack']),
           panneau: c => carnetT('', ['psrc', 'pdst', 'seq', 'ack'].filter(k => c.vus.has(k)).map(k => CHAMPS5[k])),
           panneauTitre: 'L’en-tête TCP' },
-        { source: 'diapos 71-73',
+        { source: 'diapos 72-74',
           texte: 'Il reste six champs.',
           faire: 'Clique sur les six autres champs.',
           action: { clic: ['lg', 'res', 'ctl', 'fen', 'chk', 'urg'] },
@@ -1331,7 +1331,7 @@ function perteEx7(S, c) {
   else S.dessine(badge(300, 300, 'aucun accusé, aucun renvoi', '#d7f3ef', TEAL, { taille: 13, mono: false }));
 }
 const CHAMPS_UDP = [['uSrc', 'Port source (16)', 0, 0, 'identifie l’application source, par son numéro de port.'], ['uDst', 'Port destination (16)', 1, 0, 'identifie l’application de destination.'],
-  ['uLg', 'Longueur (16)', 0, 1, 'la longueur de l’en-tête du datagramme UDP.'], ['uChk', 'Somme de contrôle (16)', 1, 1, 'vérifie les erreurs de l’en-tête et des données du datagramme.']];
+  ['uLg', 'Longueur (16)', 0, 1, 'la longueur du datagramme UDP entier, en-tête (8 octets) et données compris. (La diapo 82 dit « longueur de l’en-tête » : c’est une erreur, voir la norme UDP, RFC 768.)'], ['uChk', 'Somme de contrôle (16)', 1, 1, 'vérifie les erreurs de l’en-tête et des données du datagramme.']];
 function enteteUdpEx7(S, c) {
   const x0 = 200, W = 500, h = 46;
   S.dessine(T(450, 70, 'En-tête UDP (diapo 82)', 'font-size="16" font-weight="800" fill="#0b4f49"'));
@@ -1605,7 +1605,7 @@ JEU.niveau('m1-n7', {
           scene: enteteUdpEx7,
           panneau: c => carnetT('', CHAMPS_UDP.filter(x => c.vus.has(x[0])).map(x => [x[1], x[4]])),
           panneauTitre: 'L’en-tête UDP' },
-        { source: 'diapos 71 et 82',
+        { source: 'diapos 72 et 82',
           texte: 'Compare la surcharge des deux en-têtes.',
           faire: 'Compare.',
           action: { bouton: 'Comparer' },
