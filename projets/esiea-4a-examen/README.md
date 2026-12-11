@@ -4,9 +4,9 @@ Trois jeux pour réviser, un par matière :
 
 | Jeu | Matière | Contenu |
 |---|---|---|
-| **Mission Réseau** | Réseaux Informatiques 2 (INF4032) | 4 mondes, 18 niveaux, et un examen final de 100 questions au format de l'examen (examen blanc, entraînement par monde, erreurs à revoir) |
-| **Mission Probas** | Analyse probabiliste des données (APD) | 10 mondes, 44 niveaux : bases de R, probabilités, tests d'hypothèses, réseau bayésien, et un monde « L'examen » |
-| **Mission Optimum** | Numerical in Python (MAT4052) | 7 mondes, 37 niveaux : optimisation, programmation linéaire, simplexe, deux phases et dualité, dérivées, descente de gradient, Newton |
+| **Réseaux Informatiques 2** | Réseaux Informatiques 2 (INF4032) | pas un jeu : tout le cours (4 chapitres) sur une seule page à lire, en détail, avec les exemples et les chiffres du prof et les exercices corrigés |
+| **Mission Probas** | Analyse probabiliste des données (APD) | 13 mondes, 54 niveaux, avec un vrai R dans la page : bases de R, lois, probabilités, tests d'hypothèses, tests multiples, réseau bayésien, et un monde « L'examen » ; le code se choisit dans des menus et tourne pour de vrai |
+| **Numerical in Python** | Numerical in Python (MAT4052) | pas un jeu : tout le cours sur une seule page théorique (optimisation, programmation linéaire, simplexe, deux phases et dualité, dérivées, gradient, Newton), avec démonstrations et fiche de révision |
 
 Pas besoin d'avoir lu le cours : chaque niveau t'explique une notion (« Le cours »), puis te pose une question dessus.
 
@@ -38,8 +38,10 @@ Ouvrir directement les fichiers `index.html` (double-clic) ne marche pas : il fa
 
 - Joue les mondes dans l'ordre, niveau par niveau, depuis la carte.
 - À chaque étape : lis **« Le cours »**, regarde l'animation, puis réponds. Une mauvaise réponse t'explique pourquoi.
-- Parfois, on répond en **cliquant dans l'image**, ou en **tapant au clavier** un nombre ou du code R (`t.test(x, mu = 10)`).
-  Les espaces, les guillemets et l'ordre des arguments n'ont pas d'importance.
+- Parfois, on répond en **cliquant dans l'image**, ou en **tapant au clavier** un nombre.
+- Dans **Mission Probas**, un vrai R tourne dans la page : le code se complète avec des **menus déroulants**, « ▶ Exécuter »
+  le lance pour de vrai, « Vérifier » compte. Les lignes pâles sont déjà écrites (du R que tu connais déjà). Il faut
+  **internet la première fois** : R se télécharge (quelques dizaines de secondes, le badge « R prêt » s'allume).
 - **Flèches ← →** pour avancer ou revenir ; « Revoir l'animation » rejoue la scène.
 - **Étoiles** : 3 sans faute, 2 avec une ou deux erreurs, 1 au-delà. Tu peux rejouer un niveau.
 - Ta progression est gardée **dans ton navigateur** : reviens avec le même navigateur et la même adresse.
@@ -50,8 +52,8 @@ Ouvrir directement les fichiers `index.html` (double-clic) ne marche pas : il fa
   doit afficher `plateforme` et `projets`.
 - **« Address already in use »** : le port 8001 est pris. Remplace `8001` par `8002` dans la commande et dans l'adresse.
 - **`python3` ou `py` introuvable** : essaie `python -m http.server 8001`, sinon installe Python.
-- Le bouton **« Campus »** et le lien vers l'arbre de décision (monde 5 de Mission Probas) ne marchent que sur
-  l'ordinateur de Dayan : ignore-les.
+- **« R ne se charge pas »** (Mission Probas) : vérifie ta connexion internet, puis recharge la page.
+- Le bouton **« Campus »** ne marche que sur l'ordinateur de Dayan : ignore-le.
 
 ---
 

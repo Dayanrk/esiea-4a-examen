@@ -55,6 +55,12 @@
  *     source                          // diapo, sinon celle de l'étape
  *   }, …]
  *   c.anim vaut true quand l'élève vient d'agir (et à l'entrée d'un écran sans action) : animer ; sinon poser l'état.
+ *
+ * R dans le navigateur (facultatif) : charger /plateforme/jeu/r.js juste après ce fichier et mettre r: {…} dans
+ *   JEU.matiere. Deux ajouts, documentés en tête de r.js :
+ *     q: { p, r: { depart, choix, … } }                     // code à trous : un menu par ___, exécuté par R puis vérifié
+ *     action: { r: 'code R', choix, valeurs }               // écran du cours : le code tourne pour de vrai
+ *   r.R (question) et c.R (cours) : les valeurs lues dans R après la dernière exécution, pour la scène.
  *   Le bouton « Continuer » reste grisé tant que l'action n'est pas faite ; après le dernier écran vient la question.
  *   « Précédent » revient d'écran en écran ; « Revoir le cours » rejoue la séquence depuis le début.
  */
@@ -69,6 +75,10 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 let CONF = null, MONDES = [], DECORS = [], ordre = [], CLE = '', SAUVE = {};
 let EXAM = null;           // module de l'examen final (examen.js), branché par JEU.brancherExamen
 const brancherExamen = m => { EXAM = m; };
+let RM = null;             // module R (r.js), branché par JEU.brancherR
+const brancherR = m => { RM = m; };
+const cleQ = () => `${nid}:${pas}`, cleC = () => `${nid}:${pas}:${cpas}`;
+const valeursR = cle => RM?.MEM[cle]?.valeurs || {};
 const avecExamen = () => !!(EXAM && CONF?.examen);
 /* île de l'examen : une coupe et une copie cochée */
 const decorExamen = c => `<path d="M-30 -52h44v14a22 22 0 0 1-44 0z" fill="#fbbf24" stroke="#92400e" stroke-width="2.5"/><path d="M-30 -46h-9a9 9 0 0 0 9 15M14 -46h9a9 9 0 0 1-9 15" fill="none" stroke="#92400e" stroke-width="2.5"/><rect x="-13" y="-16" width="10" height="12" fill="#f59e0b" stroke="#92400e" stroke-width="2"/><rect x="-25" y="-5" width="34" height="9" rx="2" fill="#78350f"/><g transform="translate(36 -20) rotate(8)"><rect x="-15" y="-20" width="30" height="38" rx="3" fill="#fff" stroke="${c}" stroke-width="2.5"/><path d="M-9 -9l3 3 6-6M-9 3l3 3 6-6" stroke="#157347" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M4 -7h6M4 5h6" stroke="${c}" stroke-width="2" opacity=".5"/></g>`;
@@ -245,6 +255,7 @@ function lancer(id) {
   S.etat = {}; FICHES = {}; POS = {};
   try { NIV.init?.(S); } catch (e) { console.error(e); }
   pas = 0; rep = {}; faux = {}; xpRun = 0; gainEtape = {}; enregistre = false; coursVu = new Set();
+  RM?.ouvrirNiveau(id, NIV);
   entrerEtape();
   afficher(cpas !== null ? 'entree' : null);
 }
@@ -255,7 +266,7 @@ let cpas = null, cfait = false, cchoix = null, cvus = new Set(), cdernier = null
 const ecran = () => NIV.etapes[pas].cours[cpas];
 const cibles = a => a?.clic ? [].concat(a.clic).map(String) : [];
 const val = (v, x) => typeof v === 'function' ? v(x) : v;
-function ecranNeuf() { cfait = !ecran().action; cchoix = null; cvus = new Set(); cdernier = null; canime = false; }
+function ecranNeuf() { const a = ecran().action; cfait = !a || !!(a.r && RM?.MEM[cleC()]?.ok); cchoix = null; cvus = new Set(); cdernier = null; canime = false; }
 function ecranFini() {
   const a = ecran().action; cfait = true; canime = false; cdernier = null;
   if (a?.bascule) { cvus = new Set(a.bascule.map((_, i) => i)); cchoix = a.bascule.length - 1; }
@@ -263,7 +274,7 @@ function ecranFini() {
 }
 /* en arrivant sur une étape (en avançant) : son cours d'abord, s'il n'a pas déjà été suivi dans cette partie */
 function entrerEtape() { cpas = NIV.etapes[pas].cours?.length && !coursVu.has(pas) ? 0 : null; if (cpas !== null) ecranNeuf(); }
-const etatCours = anim => ({ i: cpas, fait: cfait, choix: cchoix, vus: cvus, dernier: cdernier, anim });
+const etatCours = anim => ({ i: cpas, fait: cfait, choix: cchoix, vus: cvus, dernier: cdernier, anim, R: valeursR(cleC()) });
 
 function nettoyerScene() {
   S.dyn.innerHTML = '';
@@ -284,10 +295,13 @@ function dialogueCours() {
   }
   if (a?.bascule) h += `<div class="bascule" role="group">${a.bascule.map((o, i) => `<button data-bascule="${i}" aria-pressed="${cchoix === i}" class="${cvus.has(i) ? 'vu' : ''}">${o}</button>`).join('')}</div>`;
   if (a?.bouton) h += `<p><button class="btn bouton-cours" data-action ${canime ? 'disabled' : ''}>${canime && !cfait ? 'Regarde…' : cfait ? 'Rejouer' : a.bouton}</button></p>`;
+  if (a?.r) h += RM ? RM.cours(a, cleC(), { fait: cfait }) : '<p class="retour ko">Cet écran a besoin de R : la page doit charger /plateforme/jeu/r.js.</p>';
   const montrer = a?.bascule ? cchoix != null : cfait;
   const apres = montrer && (Array.isArray(E.apres) ? E.apres[cchoix] : val(E.apres, c));
   if (apres) h += `<div class="apres">${apres}</div>`;
   $('dialogue').innerHTML = h + '</section>';
+  if (a?.r && RM) RM.monter($('dialogue'), { depart: a.r, choix: a.choix, valeurs: a.valeurs || [],
+    apresExec: res => { if (!res.ok) return; RM.MEM[cleC()].ok = true; const neuf = !cfait; cfait = true; if (neuf) afficherCours('action'); else redessinerScene(); } });
   $('prec').disabled = pas === 0 && cpas === 0;
   $('revoir').hidden = true; $('revoir-cours').hidden = true;
   $('suiv').textContent = cpas < n - 1 ? 'Continuer' : e.q ? 'À la question' : 'Continuer';
@@ -349,7 +363,7 @@ function afficher(ev) {
   nettoyerScene();
   const s = svg();
   const anim = ev === 'revoir' || ev === 'reponse' || (ev === 'entree' && !e.q);
-  const r = { i: pas, repondu, anim, faux: faux[pas] || new Set() };
+  const r = { i: pas, repondu, anim, faux: faux[pas] || new Set(), R: valeursR(cleQ()) };
 
   barreEtapes();
   const texte = typeof e.texte === 'function' ? e.texte(r) : (e.texte || '');
@@ -359,7 +373,9 @@ function afficher(ev) {
   if (e.q) {
     const q = e.q;
     h += `<p><b>${q.p}</b></p>`;
-    if (q.saisie) {
+    if (q.r) {
+      h += RM ? RM.question(q.r, cleQ(), { repondu, valeur: rep[pas], gain: gainEtape[pas] }) : '<p class="retour ko">Cette question a besoin de R : la page doit charger /plateforme/jeu/r.js.</p>';
+    } else if (q.saisie) {
       const z = q.saisie;
       h += `<form class="saisie" id="f-saisie"><input id="saisie" autocomplete="off" spellcheck="false" aria-label="Ta réponse" placeholder="${esc(z.aide || '')}" ${repondu ? `disabled value="${esc(rep[pas])}"` : ''}><button class="btn" ${repondu ? 'disabled' : ''}>Vérifier</button></form>`;
       if (repondu) h += `<div class="retour ok"><b>Juste.</b> ${z.ex || ''}${gainEtape[pas] ? `<span class="gain">+${gainEtape[pas]} XP</span>` : ''}</div>`;
@@ -386,6 +402,11 @@ function afficher(ev) {
       <div class="controles" style="margin-top:4px"><button class="btn" data-rejouer>Rejouer</button>${suiv ? `<a class="btn" href="#${suiv.split('-')[0]}">Carte</a>` : ''}</div>`;
   }
   $('dialogue').innerHTML = h;
+  if (e.q?.r && RM) RM.monter($('dialogue'), { q: e.q.r, depart: e.q.r.depart, valeurs: e.q.r.valeurs || [],
+    juste: v => { gagner(v); afficher('reponse'); },
+    faux: k => { (faux[pas] ??= new Set()).add(k); },
+    redessiner: () => afficher(null),
+    apresExec: () => redessinerScene() });
   const pan = e.panneau || NIV.panneau;
   $('pan-titre').textContent = e.panneauTitre || NIV.panneauTitre || '';
   let ph = '';
@@ -405,6 +426,18 @@ function afficher(ev) {
   if (e.q?.o && !repondu) e.q.o.forEach(o => { if (o[3] != null) s.querySelectorAll(`[data-k="${o[3]}"]`).forEach(c => { c.classList.add('cible'); c.setAttribute('tabindex', '0'); c.setAttribute('role', 'button'); }); });
 }
 
+/* après une exécution R : la scène seule est redessinée (le dialogue et l'éditeur restent), animée */
+function redessinerScene() {
+  if (!NIV) return;
+  gen++;
+  S.dyn.innerHTML = '';
+  let p;
+  try {
+    if (cpas !== null) p = ecran().scene?.(S, etatCours(true));
+    else p = NIV.etapes[pas].scene?.(S, { i: pas, repondu: pas in rep, anim: true, faux: faux[pas] || new Set(), R: valeursR(cleQ()) });
+  } catch (err) { if (err !== ANNULE) console.error(err); }
+  Promise.resolve(p).catch(err => { if (err !== ANNULE) console.error(err); });
+}
 function repondre(i) {
   const e = NIV.etapes[pas]; if (!e.q || pas in rep) return;
   const o = e.q.o[i]; if (!o || faux[pas]?.has(i)) return;
@@ -580,9 +613,10 @@ function demarrer() {
   });
   addEventListener('hashchange', route);
   EXAM?.demarrer?.();
+  RM?.demarrer?.();
   majXP(); route();
 }
 
-return { matiere, niveau, css, demarrer, brancherExamen, D, H, S, NIVEAUX, ANNULE,
+return { matiere, niveau, css, demarrer, brancherExamen, brancherR, D, H, S, NIVEAUX, ANNULE,
   get MONDES() { return MONDES; }, get CONF() { return CONF; }, get CLE() { return CLE; }, get SAUVE() { return SAUVE; } };
 })();

@@ -1,4 +1,4 @@
-# Suivi — Numerical in Python (Mission Optimum)
+# Suivi — Numerical in Python
 
 ## 2026-12-07
 - Demande de Dayan : nouvelle matière « Numerical in Python », un cours en jeu tiré des 3 PDF du prof, sans sortir de
@@ -15,3 +15,22 @@
   la lecture : Cours 1 diapo 67 (durées incohérentes), Cours 2 diapos 39, 43, 57, 60, 63, Cours 3 diapos 17, 22, 26
   (447 itérations non reproduites), 33.
 - À demander à Dayan : format et date de l'examen, énoncés des exercices Moodle.
+
+## 2026-12-11
+- Demande de Dayan : refaire la matière **moins interactive, plus théorique**, pour comprendre la théorie, bien
+  structurée, **sur une seule page**. Le jeu *Mission Optimum* est retiré (copie dans `~/.Trash/numerical-jeu-2026-12-11/`,
+  sauvegarde `mission-optimum-v1` non touchée).
+- Écrit : `index.html`, 6 parties + carte du cours + fiche de révision ; définitions et théorèmes encadrés,
+  démonstrations pas à pas (simplexe, dualité faible et forte, conditions d'optimalité, Newton, pas optimal),
+  tous les tableaux du simplexe et des deux phases refaits, 15 figures générées en Python (`src/figures.py`).
+- Tous les chiffres revérifiés en Python (fractions exactes pour les tableaux) ; 2 nouvelles erreurs des supports
+  (∩ / ∪ dans l'exemple non linéaire, borne de convergence du pas optimal).
+- Vérifié dans le navigateur : 1030 formules KaTeX sans erreur, 15 figures, liens du sommaire, mobile.
+- À demander à Dayan : format et date de l'examen, énoncés des exercices Moodle.
+- Section transport (2.1) réécrite pas à pas (Dayan ne comprenait pas la mise en équations) + exemple de plan réalisable
+  (11 808). En chat : méthode des 4 questions pour modéliser.
+- Dayan, découragé, n'a que 4 h. Périmètre de l'examen appris : exercices du simplexe à la descente de gradient, questions
+  de cours avant. Écrit `fiche.html` (fiche méthodes, 14 recettes avec exemples du cours, chiffres revérifiés).
+- Dayan « ne comprend vraiment rien » au simplexe : écrit `simplexe.html` (le simplexe depuis zéro, sur les yaourts,
+  chemin (0,0) → (0,300) → (100,300) → (300,200), tableaux revérifiés en fractions). Expliqué aussi en chat : programme
+  linéaire, idée du simplexe. Suite possible dans le même style : deux phases, dual, gradient et Newton.

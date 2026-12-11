@@ -1,1425 +1,872 @@
-/* Monde 9 · Réseau bayésien — cours 9 : tables de probabilités et inférence. Niveaux m9-n1 à m9-n5.
-   Source : session4.ipynb de l'ancien dossier (~/Documents/Cours /Analyse de probabilite /), « Étape 3 : Apprentissage
-   d'un réseau bayésien », données Diabete_dataset.rds. Page de cours : projet campus, cours/09-reseau-bayesien.md (sections 1 à 9).
-   bnlearn et gRain ne sont pas installés : les sorties de gs, bn.fit, querygrain et map sont recopiées du notebook.
-   Contrôle en R de base (R 4.6.1, Rscript) : les six tables (table, prop.table), la marginale P(D = OUI) = 0,5026498,
-   P(D = OUI | C = OUI) = 0,797347, P(C = OUI | D = OUI, H = OUI) = 0,6132083 et le MAP (0,5582982) coïncident avec le
-   notebook ; P(C = OUI | D = OUI) = 0,7755358, P(S = OUI | D = OUI) = 0,8731692, P(S = OUI | D = OUI, H = OUI) = 0,6445068
-   ont été calculées par énumération des 64 combinaisons de la loi jointe factorisée.
-   Écarts du notebook : la cellule de l'exercice « cancer sachant diabétique » est vide (0,776 calculé ici) ; l'argument
-   nodes = de querygrain(…, type = 'joint') est laissé vide (complété par les quatre variables non observées). */
+/* Monde 9 · Variables qualitatives — deux variables qualitatives sont-elles liées ? Tableau de contingence, khi-deux, tests exacts.
+   Version 2 de la matière (Dayan, 2026-12-07) : le jeu se suffit à lui-même (aucun renvoi aux supports) et tout passe par R.
+   Modèle suivi : m5-n2 (mondes/monde5.js) : écrans du cours où le code tourne, questions à menus, panneau « Ton script ».
+
+   Source (lecture seule) : APD_S8_Association_variables_qualitatives (souris d'Essenberg : matrix, chisq.test, correct, $expected,
+   $residuals, $stdres, barplot + abline, fisher.test, barnard.test du paquet Barnard, Fisher-Freeman-Halton simulé sur yeux ×
+   cheveux, exercices : cas 1 rang × dispersion (exo1), cas 2 photographies (exo2), cas 3 laminoir (exo3), mosaicplot, vcd::assoc) ;
+   sessionChapitre3.ipynb (fonction indepTest à trous, diabete, diabeteDoui, diabeteDnon). Faits repris de ancien/mondes/monde6.js
+   et monde8.js, revérifiés.
+   Code du jeu : uniquement les lignes des notebooks (Dayan, 2026-12-08), contrôlé par _r-verif.js --source ; tab_souris est
+   défini dans une cellule brute de S8 (l'outil ne la lit pas) ; les deux lignes à trous de indepTest sont remplies par l'élève.
+   Niveaux : m9-n1 (tableau de contingence, matrix + rownames / colnames, marges, c_ij = m_i. m_.j / n sans code, chi_souris$expected) ;
+   m9-n2 (khi-deux d'indépendance : (I − 1)(J − 1) ddl, chisq.test, $expected, conditions n ≥ 50 et c_ij ≥ 5 ; cas 1 et 2) ;
+   m9-n3 (Yates, correct =, $residuals, $stdres, barplot et ±2, mosaicplot, vcd::assoc ; cas 1) ;
+   m9-n4 (fisher.test, barnard.test, Fisher-Freeman-Halton simulé avec set.seed, indepTest sur diabete, diabeteDoui, diabeteDnon).
+
+   Nombres vérifiés avec Rscript 4.6.1 (scripts du scratchpad et sorties de _r-verif.js --detail) :
+   souris 19 13 / 21 2, marges 32 / 23 et 40 / 15, n = 55 ; attendus 23,27 ; 8,727 ; 16,73 ; 6,273 ; X² sans Yates 6,8781
+   (p = 0,008726), avec Yates 5,3625 (p = 0,02057) ; $residuals −0,886 ; 1,446 ; 1,045 ; −1,706 ; $stdres ±2,6226 ;
+   fisher.test p = 0,01304 ; barnard.test (source) : score 2,62262, p = 0,0052676 (unilatéral), 0,00938447 (bilatéral).
+   exo1 : marges 497 / 400 / 453 et 1200 / 150, n = 1350 ; attendus 441,78 ; 355,56 ; 402,67 ; 55,22 ; 44,44 ; 50,33 ;
+   X-squared = 28.491, df = 2, p = 6,505e-07 ; qchisq(0,95 ; 2) = 5,991 ; $stdres 5,07 / −1,05 / −4,16 (et opposés).
+   exo2 : attendus 117,5 / 13,5 / 9 ; X-squared = 0.66194, p = 0,7182. exo3 : X-squared = 130.31, p = 5,045e-29.
+   yeux × cheveux (n = 120) : 6 attendus &lt; 5 ; set.seed(123) : fisher.test(simulate.p.value = TRUE, B = 500000) p = 0,000168 ;
+   chisq.test(simulate.p.value = TRUE) p = 0,0004998 ; sans simulation, fisher.test s'arrête (FEXACT error 6).
+   diabete : indepTest("S", "I", …) = 8,98304e-96 (tout), 0,9053318 (D = OUI), 0,1813274 (D = NON, Fisher).
+   souris : 16 tableaux de mêmes marges (n11 de 17 à 32), P(observé) = 0,007385524 ; non-diabétiques S × I : 1 / 304 / 59 / 4611,
+   attendu 3,678, fisher.test 0,1813274 (chisq.test 0,2382186) ; graine 1 : Fisher-Freeman-Halton simulé 0,000186 ;
+   diabeteDoui : n = 5025, plus petit attendu 99,48.
+
+   Erreurs des supports (le jeu donne directement le contenu juste, signalées dans le rapport) : cas 3, H1 écrite « indépendants »
+   (lire « associés ») ; « data: exo41 » / « exo47 » au lieu de exo1 / exo2 ; Fisher-Freeman-Halton : 0,000194 dans le texte,
+   0,000168 en sortie ; khi-deux simulé : 0,000500 dans le texte, 0,0009995 en sortie (la graine n'est pas refixée ; avec
+   set.seed(123) juste avant, R donne 0,0004998) ; cas 4 vide ; légende de la mosaïque : « rouge = valeur
+   absolue des résidus inférieure à 2 » (lire : résidu inférieur à −2) ; D(γ) : produit sur j = 1..h au lieu de 1..k (formule non reprise) ;
+   « il existe un total de 8,061168 × 10^283 tableaux » : c'est le dénominateur de P(γ) pour le tableau observé (Π n_ij! × n!, vérifié
+   dans R), pas le nombre de tableaux de mêmes marges (le jeu dit seulement « beaucoup trop de tableaux »).
+   Progression (PROGRESSION-R.md) : vecteurs, résumés, indices, tables, fonctions, si, boucles, apply, lois, p-valeur, test : acquis.
+   données (matrix, nrow, ncol, df[cond, ]) en rappel ; adéquation en rappel en m9-n1 puis acquise ; ordre des tests, Kolmogorov,
+   Shapiro acquis ; contingence nouvelle en m9-n1 ; indépendance en m9-n2 ; Yates en m9-n3 ; tests exacts en m9-n4. */
 (() => {
 const { D, H } = JEU;
-const txt = D.txt;
-const VIOLET = '#7c3aed', ORANGE = '#c2410c', TEAL = '#0e7490', ROSE = '#be185d', BLEU = '#2554c7', VERT = '#157347', ROUGE = '#b42318', ENCRE = '#1b2440', GRIS = '#9aa6bd';
-const vu = (r, k) => r.i > k || (r.i === k && r.repondu);
-const neuf = (r, k) => (r.i === k && r.repondu ? 'new' : '');
-const num3 = v => v.toFixed(3).replace('.', ',');
-
-JEU.css(`
-.m9-arc{cursor:pointer}
-.m9-arc.cible:hover{filter:drop-shadow(0 0 4px #f59e0b)}
-`);
-
-/* ---------------- Le réseau du diabète (S4, cellule 3 : gs avec whitelist S → C) ---------------- */
-const RN = 26;
-const P = { S: [300, 60], H: [560, 60], C: [140, 175], D: [430, 175], I: [430, 290], Hy: [690, 290] };
-const NOEUDS = ['S', 'H', 'C', 'D', 'I', 'Hy'];
-const ARCS = [['S', 'C'], ['S', 'D'], ['H', 'D'], ['D', 'I'], ['I', 'Hy']];
-const PARENTS = { S: [], H: [], C: ['S'], D: ['H', 'S'], I: ['D'], Hy: ['I'] };
-/* styles de nœud : [trait, fond] */
-const ST = { neutre: [ENCRE, '#fff'], actif: [VIOLET, '#ede4ff'], parent: [ORANGE, '#ffedd5'], enfant: [TEAL, '#cffafe'], copar: [ROSE, '#fce7f3'],
-  indep: [BLEU, '#dbe6ff'], gris: [GRIS, '#f1f4f9'], ok: [VERT, '#e3f6ec'], bloque: [ROUGE, '#fdebea'] };
-const pastille = (x, y, t, c = ENCRE) => { const w = String(t).length * 7 + 18;
-  return `<g><rect x="${x - w / 2}" y="${y - 11}" width="${w}" height="21" rx="10.5" fill="${c}"/>${txt(x, y + 4.5, t, 'font-size="12" font-weight="800" fill="#fff"')}</g>`; };
-const arcsVers = (n, c) => Object.fromEntries(PARENTS[n].map(p => [`${p}-${n}`, c]));
-const arcsCoul = (ks, c) => Object.fromEntries(ks.map(k => [k, c]));
-
-/* o : st {nœud: style}, obs [nœuds observés], obsTexte, arcs {'S-C': couleur}, k (nœuds cliquables), kArcs (arcs cliquables),
-   estompe, halo, notes {nœud: [texte, couleur, dy, dx]}, seuls (nœuds dessinés), nArcs, t (transform) */
-/* pastille « observé » : décalage par rapport au nœud, en haut à droite par défaut, ailleurs quand un arc passe là */
-const OBS = { C: [0, 42], D: [68, 0], I: [44, -27] };
-function reseau(o = {}) {
-  const seuls = o.seuls || NOEUDS, nArcs = o.nArcs ?? ARCS.length;
-  let h = '';
-  ARCS.slice(0, nArcs).forEach(([a, b]) => {
-    if (!seuls.includes(a) || !seuls.includes(b)) return;
-    const k = `${a}-${b}`, c = (o.arcs || {})[k];
-    const f = APD.arc(P[a], P[b], { oriente: true, r: RN, couleur: c || '#7c89a8', ep: c ? 5 : 3 });
-    h += o.kArcs ? `<g class="m9-arc" data-k="a-${k}"><path d="M${P[a][0]} ${P[a][1]}L${P[b][0]} ${P[b][1]}" stroke="#000" stroke-opacity="0" stroke-width="24"/>${f}</g>` : f;
-  });
-  seuls.forEach(n => {
-    const [x, y] = P[n], obs = (o.obs || []).includes(n), s = ST[(o.st || {})[n] || 'neutre'];
-    h += `<g opacity="${(o.estompe || []).includes(n) ? 0.25 : 1}">`
-      + ((o.halo || []).includes(n) ? `<circle cx="${x}" cy="${y}" r="${RN + 11}" fill="#ffd84d" opacity=".6"/>` : '')
-      + APD.noeud(x, y, n, { r: RN, couleur: obs ? ENCRE : s[0], fond: obs ? '#fde68a' : s[1], k: o.k ? n : undefined, taille: 16 })
-      + (obs ? pastille(x + (OBS[n] || [34])[0], y + (OBS[n] || [34, -27])[1], (o.obsTexte || {})[n] || 'observé', ENCRE) : '') + '</g>';
-  });
-  Object.entries(o.notes || {}).forEach(([n, [t, c, dy, dx]]) => { const [x, y] = P[n]; h += pastille(x + (dx ?? 0), y + (dy ?? 42), t, c); });
-  return `<g${o.t ? ` transform="${o.t}"` : ''}>${h}</g>`;
+const VERT = '#15803d', ROUGE = '#b42318', BLEU = '#2554c7', GRIS = '#55607a', ENCRE = '#1b2440', VIOLET = '#7c3aed', ORANGE = '#c2410c';
+const virg = (v, d = 3) => String(Math.round(v * 10 ** d) / 10 ** d).replace('.', ',');
+const fait = (r, k) => r.i > k || (r.i === k && r.repondu);
+function script(S, r) {
+  const lignes = S.filter(([k]) => fait(r, k)).map(([, l]) => l);
+  const neuves = S.filter(([k]) => r.i === k && r.repondu).length;
+  return H.code(lignes, neuves ? lignes.length - 1 : -1);
 }
 
-/* ---------------- Les tables (bn.fit, S4 cellule 10 ; recalculées avec prop.table en R de base) ---------------- */
-const TAB = {
-  S: { titre: 'P(S)', cw: 64, cols: ['OUI', 'NON'], lignes: [['', '0,4694', '0,5306']] },
-  H: { titre: 'P(H)', cw: 64, cols: ['OUI', 'NON'], lignes: [['', '0,0547', '0,9453']] },
-  C: { titre: 'P(C | S)', lab: true, cols: ['S=OUI', 'S=NON'], lignes: [['C=OUI', '0,866', '0,156'], ['C=NON', '0,134', '0,844']] },
-  D: { titre: 'P(D | H, S)', lab: true, cw: 56, groupes: ['S=OUI', 'S=NON'], cols: ['H=OUI', 'H=NON', 'H=OUI', 'H=NON'],
-    lignes: [['D=OUI', '0,939', '0,935', '0,458', '0,101'], ['D=NON', '0,061', '0,065', '0,542', '0,899']] },
-  I: { titre: 'P(I | D)', lab: true, cols: ['D=OUI', 'D=NON'], lignes: [['I=OUI', '0,156', '0,012'], ['I=NON', '0,844', '0,988']] },
-  Hy: { titre: 'P(Hy | I)', lab: true, cols: ['I=OUI', 'I=NON'], lignes: [['Hy=OUI', '0,559', '0,152'], ['Hy=NON', '0,441', '0,848']] }
-};
-const TPOS = { S: [120, 30], H: [600, 30], C: [20, 222], D: [492, 128], I: [215, 258], Hy: [724, 258] };
-/* o : pos, echelle, col (colonne surlignée), ligne, ligneCouleur, cel [ligne, colonne], vide, cache [[l, c]], kCol, couleur */
-function mini(n, o = {}) {
-  const t = TAB[n], lw = t.lab ? 52 : 0, cw = t.cw || 52, w = lw + t.cols.length * cw, hg = t.groupes ? 18 : 0;
-  const yc = 36 + hg, H0 = yc + t.lignes.length * 18, [px, py] = o.pos || TPOS[n], e = o.echelle || 1;
-  let h = `<rect x="0" y="0" width="${w}" height="${H0}" rx="6" fill="#fff" stroke="${o.couleur || '#c3cde0'}" stroke-width="${o.couleur ? 2.5 : 1.5}"/>`
-    + txt(w / 2, 13, t.titre, `font-size="12.5" font-weight="800" fill="${VIOLET}"`);
-  [].concat(o.col ?? []).forEach(c => { h += `<rect x="${lw + c * cw + 1}" y="${18 + hg}" width="${cw - 2}" height="${H0 - 19 - hg}" fill="#ffd84d" opacity=".5"/>`; });
-  if (o.ligne != null) h += `<rect x="1" y="${yc + o.ligne * 18}" width="${w - 2}" height="18" fill="${o.ligneCouleur || '#ffd84d'}" opacity=".5"/>`;
-  if (o.cel) h += `<rect x="${lw + o.cel[1] * cw + 1}" y="${yc + o.cel[0] * 18}" width="${cw - 2}" height="18" fill="#f59e0b" opacity=".6"/>`;
-  (t.groupes || []).forEach((g, j) => { h += txt(lw + cw * (2 * j + 1), 31, g, 'font-size="11.5" font-weight="800" fill="#33415f"'); });
-  t.cols.forEach((c, j) => { h += txt(lw + cw * j + cw / 2, 18 + hg + 13, c, 'font-size="11.5" font-weight="700" fill="#55607a"'); });
-  h += `<path d="M4 ${yc}H${w - 4}" stroke="#d6deee" stroke-width="1"/>`;
-  t.lignes.forEach((l, i) => {
-    const y = yc + i * 18 + 13;
-    if (lw) h += txt(lw / 2, y, l[0], 'font-size="11.5" font-weight="700" fill="#33415f"');
-    l.slice(1).forEach((v, j) => {
-      const cache = o.vide || (o.cache || []).some(([a, b]) => a === i && b === j);
-      h += txt(lw + cw * j + cw / 2, y, cache ? '?' : v, `font-size="12.5" font-weight="${cache ? 800 : 600}" fill="${cache ? GRIS : ENCRE}" ${D.MONO}`);
+/* ---------------- les tableaux (valeurs vérifiées dans R) ---------------- */
+const SOURIS = { lignes: ['Contrôle', 'Traitement'], cols: ['Présente', 'Absente'], tl: 'Groupe', tc: 'Tumeur', val: [[19, 13], [21, 2]],
+  att: [[23.27273, 8.727273], [16.72727, 6.272727]], ml: [32, 23], mc: [40, 15], n: 55 };
+const EXO1 = { lignes: ['Court', 'Moyen', 'Long'], cols: ['Faible', 'Importante'], tl: 'Rang', tc: 'Dispersion', val: [[470, 27], [350, 50], [380, 73]],
+  att: [[441.7778, 55.22222], [355.5556, 44.44444], [402.6667, 50.33333]], ml: [497, 400, 453], mc: [1200, 150], n: 1350,
+  stdres: [[5.07, -5.07], [-1.05, 1.05], [-4.16, 4.16]], resid: [[1.343, -3.798], [-0.295, 0.833], [-1.130, 3.195]] };
+const EXO2 = { lignes: ['A', 'B'], cols: ['S', 'SUE', 'SE'], tl: 'Procédé', tc: 'Catégorie', val: [[115, 15, 10], [120, 12, 8]],
+  att: [[117.5, 13.5, 9], [117.5, 13.5, 9]], ml: [140, 140], mc: [235, 27, 18], n: 280 };
+const EXO3 = { lignes: ['A', 'B'], cols: ['Satisfaisant', 'Médiocre', 'Défectueux'], tl: 'Type', tc: 'Catégorie', val: [[870, 98, 73], [122, 86, 10]],
+  att: [[820.2319, 152.1398, 68.62828], [171.7681, 31.86021, 14.37172]], ml: [1041, 218], mc: [992, 184, 83], n: 1259,
+  stdres: [[9.07, -11.42, 1.31], [-9.07, 11.42, -1.31]] };
+const YC = { lignes: ['Marron', 'Noisette', 'Vert', 'Bleu'], cols: ['Brun', 'Châtain', 'Roux', 'Blond'], tl: 'Yeux', tc: 'Cheveux',
+  val: [[14, 24, 5, 1], [3, 11, 3, 2], [1, 6, 3, 3], [4, 17, 4, 19]],
+  att: [[8.07, 21.27, 5.5, 9.17], [3.48, 9.18, 2.38, 3.96], [2.38, 6.28, 1.62, 2.71], [8.07, 21.27, 5.5, 9.17]], ml: [44, 19, 13, 44], mc: [22, 58, 15, 25], n: 120 };
+
+/* le code des tableaux, tel quel (S8 ; tab_souris est dans une cellule « raw » du notebook) */
+const R_SOURIS = 'tab_souris <- matrix(c(19, 13,\n                       21,  2),\n                     nrow = 2, byrow = TRUE,\n                     dimnames = list(\n'
+  + '                       Groupe = c("Contrôle", "Traitement"),\n                       Tumeur = c("Présente", "Absente")\n                     ))';
+const R_EXO1 = 'exo1 <- matrix(c(470,350,380,27,50,73),nrow=3)\nrownames(exo1) <- c("Court","Moyen","Long")\ncolnames(exo1) <- c("Faible","Importante")';
+const R_EXO2 = 'exo2 <- matrix(c(115,120,15,12,10,8),nrow=2)\nrownames(exo2) <- c("A","B")\ncolnames(exo2) <- c("S","SUE","SE")';
+const R_YC = 'tab_yeux_cheveux <- matrix(\n  c(14,24,5,1,\n     3,11,3,2,\n     1,6,3,3,\n     4,17,4,19),\n  nrow = 4, byrow = TRUE,\n  dimnames = list(\n'
+  + '    Yeux = c("Marron", "Noisette", "Vert", "Bleu"),\n    Cheveux = c("Brun", "Châtain", "Roux", "Blond")\n  )\n)';
+const R_DIAB = 'diabete <- readRDS(\'./Diabete_dataset.rds\')\ndiabeteDoui <- diabete[diabete$D == "OUI",]\ndiabeteDnon <- diabete[diabete$D == "NON",]';
+
+/* ---------------- dessin d'un tableau de contingence ----------------
+   o : x, y, cw (largeur d'une case), ch (hauteur), marges, att (afficher les attendus sous les observés), seulAtt,
+       focus [i, j], k (cases cliquables data-k="cij"), coul(i, j) → couleur de fond, titre, montre(i, j) → afficher la case */
+function tableau(T, o = {}) {
+  const I = T.lignes.length, J = T.cols.length, cw = o.cw || 120, ch = o.ch || (o.att ? 62 : 48), lw = o.lw || 130;
+  const x0 = o.x ?? (450 - (lw + J * cw + (o.marges ? cw : 0)) / 2), y0 = o.y ?? 70;
+  let s = '';
+  if (o.titre) s += D.txt(x0 + (lw + J * cw + (o.marges ? cw : 0)) / 2, y0 - 36, o.titre, `font-size="16" font-weight="800" fill="${ENCRE}"`);
+  s += D.txt(x0 + lw / 2, y0 - 8, `${T.tl} \\ ${T.tc}`, `font-size="13" font-weight="700" fill="${GRIS}"`);
+  T.cols.forEach((c, j) => { s += D.txt(x0 + lw + j * cw + cw / 2, y0 - 8, c, `font-size="15" font-weight="800" fill="${ENCRE}"`); });
+  if (o.marges) s += D.txt(x0 + lw + J * cw + cw / 2, y0 - 8, 'Total', `font-size="15" font-weight="800" fill="${GRIS}"`);
+  T.lignes.forEach((l, i) => {
+    const y = y0 + i * ch;
+    s += D.txt(x0 + lw - 12, y + ch / 2 + 6, l, `font-size="15" font-weight="800" fill="${ENCRE}" text-anchor="end"`);
+    T.cols.forEach((c, j) => {
+      const x = x0 + lw + j * cw, foc = o.focus && o.focus[0] === i && o.focus[1] === j, vis = !o.montre || o.montre(i, j);
+      const fond = o.coul ? o.coul(i, j) : (foc ? '#fef3c7' : '#fff');
+      s += `<g ${o.k ? `data-k="c${i + 1}${j + 1}" style="cursor:pointer"` : ''}><rect x="${x}" y="${y}" width="${cw}" height="${ch}" fill="${fond}" stroke="${foc ? ORANGE : '#94a3b8'}" stroke-width="${foc ? 4 : 1.5}"/>`;
+      if (vis && !o.seulAtt) s += D.txt(x + cw / 2, y + (o.att ? 27 : ch / 2 + 7), String(T.val[i][j]), `font-size="${o.att ? 19 : 20}" font-weight="800" fill="${ENCRE}"`);
+      if (vis && (o.att || o.seulAtt) && T.att) s += D.txt(x + cw / 2, y + (o.seulAtt ? ch / 2 + 7 : 50), virg(T.att[i][j], 2), `font-size="${o.seulAtt ? 19 : 15}" font-weight="800" fill="${VERT}"`);
+      s += '</g>';
     });
+    if (o.marges) s += `<rect x="${x0 + lw + J * cw}" y="${y}" width="${cw}" height="${ch}" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>` + D.txt(x0 + lw + J * cw + cw / 2, y + ch / 2 + 7, String(T.ml[i]), `font-size="18" font-weight="800" fill="${BLEU}"`);
   });
-  if (o.kCol) t.cols.forEach((_, j) => { h += `<g data-k="${n}-c${j}"><rect class="cadre" x="${lw + j * cw + 1}" y="18" width="${cw - 2}" height="${H0 - 19}" rx="4" fill="#fff" fill-opacity="0" stroke="none"/></g>`; });
-  return `<g transform="translate(${px} ${py})${e !== 1 ? ` scale(${e})` : ''}">${h}</g>`;
+  if (o.marges) {
+    const y = y0 + I * ch;
+    s += D.txt(x0 + lw - 12, y + ch / 2 + 6, 'Total', `font-size="15" font-weight="800" fill="${GRIS}" text-anchor="end"`);
+    T.cols.forEach((c, j) => { s += `<rect x="${x0 + lw + j * cw}" y="${y}" width="${cw}" height="${ch}" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>` + D.txt(x0 + lw + j * cw + cw / 2, y + ch / 2 + 7, String(T.mc[j]), `font-size="18" font-weight="800" fill="${BLEU}"`); });
+    s += `<rect x="${x0 + lw + J * cw}" y="${y}" width="${cw}" height="${ch}" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>` + D.txt(x0 + lw + J * cw + cw / 2, y + ch / 2 + 7, `n = ${T.n}`, `font-size="17" font-weight="800" fill="${ENCRE}"`);
+  }
+  return s;
 }
-async function poserTables(S, anim, ns = NOEUDS, opt = {}) {
-  const g = S.dessine('<g></g>');
-  for (const n of ns) { const t = S.ajoute(g, mini(n, opt[n] || {})); if (anim) await S.apparait(t, 260); }
-}
-/* encadré de calcul : lignes de texte */
-function boiteCalc(x, y, w, lignes, o = {}) {
-  const hh = 22 + lignes.length * 30;
-  return `<g><rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="14" fill="${o.fond || '#f7f3ff'}" stroke="${o.couleur || VIOLET}" stroke-width="2"/>`
-    + lignes.map((l, i) => txt(x + 18, y + 36 + i * 30, l, `text-anchor="start" font-size="${o.taille || 17}" font-weight="${i === lignes.length - 1 ? 800 : 600}" fill="${i === lignes.length - 1 ? VIOLET : ENCRE}"`)).join('') + '</g>';
-}
-/* tableau SVG : cols (1er = coin), lignes [étiquette, valeurs…] ; o.col : colonne de valeurs surlignée ; o.tot : dernière ligne en gras */
-function grille(x, y, cols, lignes, o = {}) {
-  const cw = o.cw || 140, ch = o.ch || 44, lw = o.lw || 120, W = lw + (cols.length - 1) * cw, HH = ch * (lignes.length + 1);
-  let h = `<rect x="${x}" y="${y}" width="${W}" height="${HH}" rx="12" fill="#fff" stroke="#c3cde0" stroke-width="2"/>`;
-  if (o.col != null) h += `<rect x="${x + lw + o.col * cw + 2}" y="${y + 2}" width="${cw - 4}" height="${HH - 4}" rx="10" fill="#ffd84d" opacity=".45"/>`;
-  h += `<path d="M${x + 6} ${y + ch}H${x + W - 6}" stroke="#c3cde0" stroke-width="2"/>`;
-  if (o.tot) h += `<path d="M${x + 6} ${y + ch * lignes.length}H${x + W - 6}" stroke="#c3cde0" stroke-width="1.5" stroke-dasharray="5 4"/>`;
-  cols.slice(1).forEach((c, j) => { h += txt(x + lw + j * cw + cw / 2, y + ch / 2 + 6, c, `font-size="${o.tailleEnt || 16}" font-weight="800" fill="${VIOLET}"`); });
-  lignes.forEach((l, i) => {
-    const yy = y + ch * (i + 1) + ch / 2 + 6, gras = o.tot && i === lignes.length - 1;
-    h += txt(x + lw / 2, yy, l[0], 'font-size="16" font-weight="800" fill="#33415f"');
-    l.slice(1).forEach((v, j) => { h += txt(x + lw + j * cw + cw / 2, yy, v, `font-size="18" font-weight="${gras ? 800 : 600}" fill="${ENCRE}" ${D.MONO}`); });
-  });
-  return `<g>${h}</g>`;
+async function montreTableau(S, T, o = {}) {
+  const g = S.dessine(`<g>${tableau(T, o)}${o.legende ? D.txt(450, 372, o.legende, `font-size="14" font-weight="700" fill="${GRIS}"`) : ''}</g>`);
+  if (o.anim) await S.apparait(g, 500);
+  return g;
 }
 
-/* =====================================================================
-   Niveau 1 · Graphe et tables — les deux éléments d'un réseau bayésien, parents / enfants / descendants, une table par
-   variable, P(A, B) = P(A) P(B | A), les trois cartes, la règle de la chaîne, le problème (2⁵ = 32), le DAG dans R.
-   S4, étape 3 (markdown 0, 4, 5 ; code 1 à 3). Chiffres vérifiés en R : 1/52 × 1/51 × 1/50 = 7,541478e-06 ;
-   0,4694 × 0,8655731 = 0,4063 (4 063 patients sur 10 000) ; 2^5 = 32.
-   ===================================================================== */
-async function construireGraphe(S, anim) {
-  const g = S.dessine('<g></g>');
-  if (!anim) { g.innerHTML = reseau(); return; }
-  for (let k = 1; k <= NOEUDS.length; k++) { g.innerHTML = reseau({ seuls: NOEUDS.slice(0, k), nArcs: 0 }); await S.pause(200); }
-  for (let k = 1; k <= ARCS.length; k++) { g.innerHTML = reseau({ nArcs: k }); await S.pause(320); }
+/* la loi du khi-deux sous H0 (ddl 1 ou 2), la statistique (flèche si elle sort du dessin), la p-valeur */
+async function khi2(S, o = {}) {
+  const ddl = o.ddl || 1, a = o.a || 12;
+  const R = APD.repere({ x: 60, y: 40, w: 780, h: 250, de: 0, a, ymax: 0.5, grad: Array.from({ length: a / 2 + 1 }, (_, i) => i * 2), titre: `valeurs de X² si H₀ est vraie (khi-deux à ${ddl} ddl)` });
+  const f = v => APD.loi.dchisq(Math.max(v, 0.04), ddl);
+  let h = R.svg;
+  if (o.crit != null) h += R.aire(f, o.crit, a, { couleur: ROUGE, opacite: 0.45 }) + R.marque(o.crit, { label: `valeur critique ${virg(o.crit, 2)}`, couleur: ROUGE, haut: 170 });
+  h += R.courbe(f, { couleur: VERT, ep: 3.5, de: 0.04 });
+  if (o.x2 != null) {
+    if (o.x2 <= a) h += `<path d="M${R.X(o.x2)} ${R.base}V${R.base - 220}" stroke="${ENCRE}" stroke-width="3.5"/>` + D.txt(R.X(o.x2) + 10, R.base - 226, `X² = ${virg(o.x2, 3)}`, `font-size="17" font-weight="800" fill="${ENCRE}" text-anchor="start"`);
+    else h += D.fleche(R.X(a - 2.2), R.base - 150, R.X(a) + 20, R.base - 150, { couleur: ENCRE, ep: 3.5 }) + D.txt(R.X(a - 2.2), R.base - 162, `X² = ${virg(o.x2, 2)} (loin à droite)`, `font-size="17" font-weight="800" fill="${ENCRE}"`);
+  }
+  if (o.p != null) h += D.txt(R.X(a * 0.62), R.base - 90, `p = ${o.ptxt || virg(o.p, 4)}`, `font-size="18" font-weight="800" fill="${VIOLET}"`);
+  const g = S.dessine(`<g>${h}</g>`);
+  if (o.anim) await S.apparait(g, 400);
 }
-/* une ligne = un événement et ce qui le conditionne : [événement, conditions, cache] */
-function escalier(lignes, o = {}) {
-  const x0 = o.x || 60, y0 = o.y || 60, pas = o.pas || 62, bw = o.bw || 70;
-  let h = '';
-  lignes.forEach(([e, conds, cache], i) => {
-    const y = y0 + i * pas;
-    h += `<rect x="${x0}" y="${y}" width="${bw}" height="40" rx="10" fill="#ede4ff" stroke="${VIOLET}" stroke-width="2"/>` + txt(x0 + bw / 2, y + 26, e, `font-size="17" font-weight="800" fill="${VIOLET}"`);
-    if (conds.length) h += txt(x0 + bw + 20, y + 28, '|', 'font-size="24" font-weight="700" fill="#55607a"');
-    conds.forEach((c, j) => {
-      const x = x0 + bw + 40 + j * (bw + 10);
-      h += `<rect x="${x}" y="${y}" width="${bw}" height="40" rx="10" fill="${cache ? '#f1f4f9' : '#fff'}" stroke="${cache ? GRIS : '#55607a'}" stroke-width="2" ${cache ? 'stroke-dasharray="5 4"' : ''}/>`
-        + txt(x + bw / 2, y + 26, cache ? '?' : c, 'font-size="16" font-weight="700" fill="#33415f"');
-    });
+
+/* console R dessinée, une ligne surlignée */
+function console9(S, lignes, ligne, taille = 15) {
+  S.dessine(APD.console({ x: 40, y: 16, w: 820, lignes, titre: 'Console R', taille }));
+  if (ligne != null) [].concat(ligne).forEach(l => S.dessine(`<rect x="52" y="${16 + 50 + l * 21 - 16}" width="796" height="22" rx="6" fill="#facc15" opacity=".35"/>`));
+}
+
+/* ====================================================================================================
+   Niveau 1 · Le tableau de contingence (S8 : introduction, notations m_ij, marges, c_ij ; exo1 du cas 1)
+   ==================================================================================================== */
+const PRELUDE1 = R_SOURIS + '\n' + R_EXO1;
+/* les proportions de tumeurs dans chaque groupe, observées ou sous indépendance */
+function proportions(S, indep) {
+  const base = 320, H0 = 230, xs = [300, 600], w = 130;
+  let s = `<path d="M180 ${base}H720" stroke="${GRIS}" stroke-width="2"/>`;
+  const p = indep ? [40 / 55, 40 / 55] : [19 / 32, 21 / 23], txt = indep ? ['72,7 %', '72,7 %'] : ['19/32 = 59,4 %', '21/23 = 91,3 %'];
+  xs.forEach((x, i) => {
+    const hP = p[i] * H0;
+    s += `<rect x="${x - w / 2}" y="${base - H0}" width="${w}" height="${H0}" fill="#e2e8f0" stroke="#94a3b8"/>`
+      + `<rect x="${x - w / 2}" y="${base - hP}" width="${w}" height="${hP}" fill="${indep ? '#bbf7d0' : '#fecaca'}" stroke="${indep ? VERT : ROUGE}" stroke-width="2"/>`
+      + D.txt(x, base - hP + 26, txt[i], `font-size="16" font-weight="800" fill="${indep ? VERT : ROUGE}"`)
+      + D.txt(x, base + 26, SOURIS.lignes[i], `font-size="16" font-weight="800" fill="${ENCRE}"`);
   });
-  return h;
+  s += `<path d="M180 ${base - 40 / 55 * H0}H720" stroke="${VERT}" stroke-width="2.5" stroke-dasharray="8 6"/>`
+    + D.txt(725, base - 40 / 55 * H0 + 5, 'tous : 40/55', `font-size="14" font-weight="800" fill="${VERT}" text-anchor="start"`)
+    + D.txt(450, 52, indep ? 'Sous indépendance : la même proportion de tumeurs dans les deux groupes' : 'Observé : proportion de souris avec une tumeur', `font-size="16" font-weight="800" fill="${ENCRE}"`);
+  S.dessine(`<g>${s}</g>`);
 }
-/* petits carrés : n cases, parLigne par ligne */
-function cases(x, y, n, parLigne, t, c, vus = n) {
-  let h = '';
-  for (let i = 0; i < n; i++) h += `<rect class="m9-case" x="${x + (i % parLigne) * (t + 6)}" y="${y + Math.floor(i / parLigne) * (t + 6)}" width="${t}" height="${t}" rx="5" fill="${c}" opacity="${i < vus ? 1 : 0}"/>`;
-  return h;
+/* l'ordre de remplissage de matrix : par ligne (byrow = TRUE) ou par colonne */
+function remplissage(S, parLigne) {
+  const x0 = 330, y0 = 110, c = 120, h = 70;
+  const v = parLigne ? [[19, 13], [21, 2]] : [[19, 21], [13, 2]], ordre = parLigne ? [[0, 0], [0, 1], [1, 0], [1, 1]] : [[0, 0], [1, 0], [0, 1], [1, 1]];
+  let s = D.txt(450, 60, `c(19, 13, 21, 2) rangé ${parLigne ? 'ligne par ligne (byrow = TRUE)' : 'colonne par colonne (par défaut)'}`, `font-size="16" font-weight="800" fill="${ENCRE}"`);
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) s += `<rect x="${x0 + j * c}" y="${y0 + i * h}" width="${c}" height="${h}" fill="#fff" stroke="#94a3b8" stroke-width="1.5"/>` + D.txt(x0 + j * c + c / 2, y0 + i * h + h / 2 + 8, String(v[i][j]), `font-size="22" font-weight="800" fill="${ENCRE}"`);
+  for (let k = 0; k < 3; k++) { const [i1, j1] = ordre[k], [i2, j2] = ordre[k + 1];
+    s += D.fleche(x0 + j1 * c + c / 2 + 18, y0 + i1 * h + h / 2 - 14, x0 + j2 * c + c / 2 - 18, y0 + i2 * h + h / 2 - 14, { couleur: ORANGE, ep: 2.5, pointille: true }); }
+  s += D.txt(450, 300, parLigne ? 'Juste : c\'est le tableau des souris.' : 'Faux pour les souris : 13 et 21 ont changé de place.', `font-size="16" font-weight="800" fill="${parLigne ? VERT : ROUGE}"`);
+  S.dessine(`<g>${s}</g>`);
 }
-function cartes(S, r) {
-  const C3 = [['D', true, '♥', 'A : dame de cœur', 'P(A) = 1/52', 'parmi 52 cartes'], ['R', false, '♣', 'B : roi de trèfle', 'P(B | A) = 1/51', 'parmi 51 cartes'],
-    ['A', false, '♠', 'C : as de pique', r.repondu ? 'P(C | A, B) = 1/50' : 'P(C | A, B) = ?', 'parmi 50 cartes']];
-  let h = '';
-  C3.forEach(([v, rouge, symbole, nom, p, reste], i) => {
-    const x = 170 + i * 280;
-    h += `<g transform="translate(${x} 120) scale(1.5)">${APD.carte(v, { rouge, symbole })}</g>`
-      + txt(x, 205, `Tirage ${i + 1}`, 'font-size="14" font-weight="700" fill="#55607a"') + txt(x, 230, nom, 'font-size="17" font-weight="800" fill="#1b2440"')
-      + txt(x, 254, reste, 'font-size="14" fill="#55607a"') + txt(x, 290, p, `font-size="19" font-weight="800" fill="${i === 2 && !r.repondu ? GRIS : VIOLET}"`);
-    if (i < 2) h += D.fleche(x + 60, 120, x + 220, 120, { couleur: '#9aa6bd', label: 'sans remise' });
-  });
-  if (r.repondu) h += `<rect x="150" y="320" width="600" height="50" rx="14" fill="#f7f3ff" stroke="${VIOLET}" stroke-width="2"/>`
-    + txt(450, 352, 'P(A, B, C) = 1/52 × 1/51 × 1/50 ≈ 7,5 × 10⁻⁶', `font-size="19" font-weight="800" fill="${VIOLET}"`);
-  return S.dessine(`<g>${h}</g>`);
-}
-function dossier1(r) {
-  let h = H.champ('Patients', '10 000') + H.champ('Variables', '6, valeurs OUI / NON') + H.champ('D', 'être diabétique') + H.champ('C', 'avoir un cancer')
-    + H.champ('H', 'un parent diabétique au moins') + H.champ('I', 'en rapport avec le type de diabète') + H.champ('S, Hy', 'non décrites dans le dossier');
-  let g = '';
-  if (vu(r, 1)) g += H.champ('Élément 1', 'le DAG', neuf(r, 1)) + H.champ('Élément 2', 'une table par variable', neuf(r, 1));
-  if (vu(r, 2)) g += H.champ('Parents de D', 'H et S', neuf(r, 2));
-  if (vu(r, 3)) g += H.champ('Descendants de D', 'I et Hy', neuf(r, 3));
-  if (vu(r, 4)) g += H.champ('Nœud sans parent', 'table P(S), P(H)', neuf(r, 4));
-  let c = '';
-  if (vu(r, 5)) c += H.champ('Deux événements', 'P(A, B) = P(A) P(B | A)', neuf(r, 5));
-  if (vu(r, 6)) c += H.champ('Trois cartes', '1/52 × 1/51 × 1/50', neuf(r, 6));
-  if (vu(r, 7)) c += H.champ('Règle de la chaîne', '∏ P(Aᵢ | A₁, …, Aᵢ₋₁)', neuf(r, 7));
-  if (vu(r, 8)) c += H.champ('Dernier facteur (6 variables)', '2⁵ = 32 cas', neuf(r, 8));
-  let rr = '';
-  if (vu(r, 9)) rr += H.champ('Apprendre le DAG', 'gs(diabete, whitelist = …)', neuf(r, 9));
-  if (vu(r, 10)) rr += H.champ('Arc imposé', 'S → C', neuf(r, 10));
-  return H.env('data', 'Les données', 'Diabete_dataset.rds', h) + (g ? H.env('paquet', 'Le réseau', 'graphe et tables', g) : '')
-    + (c ? H.env('trame', 'La loi jointe', 'règle de la chaîne', c) : '') + (rr ? H.env('segment', 'Dans R', 'bnlearn', rr) : '');
+
+const SCRIPT1 = [
+  [2, '# Exemple souris, exposition et tumeur'], [2, 'tab_souris <- matrix(c(19, 13, 21, 2), nrow = 2, byrow = TRUE,'], [2, '                     dimnames = list(Groupe = …, Tumeur = …))'],
+  [2, 'exo1 <- matrix(c(470,350,380,27,50,73),nrow=3)'], [2, 'rownames(exo1) <- c("Court","Moyen","Long")'], [2, 'colnames(exo1) <- c("Faible","Importante")'],
+  [3, 'sum(exo1)'],
+  [5, '# Effectifs attendus sous indépendance'], [5, 'chisq.test(exo1)$expected']
+];
+function panneau1(r) {
+  const nb = [H.champ('souris', '55 : 2 groupes × tumeur oui / non')];
+  if (fait(r, 3)) nb.push(H.champ('exo1', 'n = 1350 ; lignes 497 / 400 / 453, colonnes 1200 / 150', r.i === 3 ? 'new' : ''));
+  if (fait(r, 4)) nb.push(H.champ('attendu Traitement / Absente', '6,273', r.i === 4 ? 'new' : ''));
+  if (fait(r, 5)) nb.push(H.champ('attendus d\'exo1', '441,78 · 355,56 · 402,67 · 55,22 · 44,44 · 50,33', r.i === 5 ? 'new' : ''));
+  return script(SCRIPT1, r) + H.env('data', 'La question', 'Le groupe et la présence d\'une tumeur sont-ils liés ?', nb.join(''));
 }
 
 JEU.niveau('m9-n1', {
-  panneauTitre: 'Le dossier',
-  description: 'Le réseau du diabète : six nœuds, cinq arcs orientés, et une table de probabilités à côté de chaque nœud',
-  astuce: 'Lis « Le cours » avant de répondre. Quand la réponse est un nœud ou un arc, tu peux cliquer dessus. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier1,
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRELUDE1 },
+  description: 'Le tableau de contingence des 55 souris (groupe × tumeur), ses marges, puis le tableau qu\'on attendrait si les deux variables étaient indépendantes',
+  astuce: 'Noir : ce qu\'on a observé ; bleu : les totaux (marges) ; vert : ce qu\'on attendrait sous indépendance. Choisis le code dans les menus : il tourne pour de vrai.',
+  panneau: panneau1,
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Le cours 8 a dessiné, à partir de <b>10 000 patients</b>, un graphe qui relie six variables à deux valeurs (OUI / NON) :
-        <b>D</b> (être diabétique), <b>C</b> (avoir un cancer), <b>H</b> (avoir au moins un parent diabétique), et <b>I</b>, <b>Hy</b>, <b>S</b>, que le dossier ne décrit pas.
-        <p>Ta mission : faire de ce graphe une <b>machine à calculer des probabilités</b>, un <b>réseau bayésien</b>. Ce premier niveau montre de quoi il est fait,
-        et pourquoi on en a besoin : écrire la loi de six variables à la fois devient vite énorme.</p>`,
-      async scene(S, r) {
-        S.dessine(`<g><rect x="610" y="120" width="270" height="96" rx="16" fill="#f7f3ff" stroke="${VIOLET}" stroke-width="2"/>`
-          + txt(745, 150, '10 000 patients', 'font-size="18" font-weight="800" fill="#1b2440"') + txt(745, 176, '6 variables : OUI / NON', 'font-size="15" fill="#33415f"')
-          + txt(745, 200, 'le graphe du cours 8', 'font-size="15" fill="#33415f"') + '</g>');
-        await construireGraphe(S, r.anim);
-      } },
+      texte: `En 1952, on a exposé des souris à la fumée de cigarette (groupe <b>Traitement</b>) ou non (groupe <b>Contrôle</b>), puis compté celles qui ont développé une tumeur au poumon.
+        <p>Question : existe-t-il une <b>association</b> entre l'exposition à la fumée et l'apparition d'une tumeur ?</p>
+        <p>Les deux variables, Groupe et Tumeur, sont <b>qualitatives</b> : leurs valeurs sont des modalités (Contrôle / Traitement, Présente / Absente), pas des nombres.</p>
+        <p>Ta mission dans ce niveau : ranger ce tableau dans R, comprendre ses totaux, puis le tableau qu'on <b>attendrait</b> si les deux variables étaient indépendantes. Le test lui-même viendra au niveau suivant.</p>`,
+      scene: (S, r) => montreTableau(S, SOURIS, { anim: r.anim, titre: '55 souris' }) },
 
-    { titre: 'Les deux éléments', source: 'S4 · étape 3',
-      texte: 'Le cours commence par une définition. Tout le reste du chapitre s\'appuie dessus.',
-      lecon: H.def('Réseau bayésien :', 'il est composé de deux éléments :')
-        + '<ul><li>un <b>DAG</b> (graphe orienté sans cycle, en anglais <i>directed acyclic graph</i>) : chaque <b>nœud</b> représente une variable aléatoire, chaque <b>arc</b> (flèche) une dépendance ;</li>'
-        + '<li>des <b>tables de probabilités</b> associées à chaque variable aléatoire.</li></ul>'
-        + '<p>« Orienté » : chaque arc a un sens. « Sans cycle » : en suivant les flèches, on ne revient jamais au point de départ. Le DAG du diabète vient du cours 8 (tests d\'indépendance).</p>',
-      q: { p: 'Que faut-il ajouter au graphe du cours 8 pour en faire un réseau bayésien ?', colonne: true, o: [
-        ['Une table de probabilités pour chaque variable', true, 'Le DAG est le premier élément ; le second, ce sont les tables, une par nœud. Elles viennent de s\'afficher à côté des nœuds.'],
-        ['Des arcs non orientés', false, 'Au contraire : les arcs d\'un DAG sont orientés, ce sont des flèches. Ce qui manque, ce sont les tables de probabilités.'],
-        ['Un test du khi-deux par arc', false, 'Les tests ont servi à construire le graphe (cours 8). Le réseau bayésien ajoute au graphe des tables de probabilités, une par variable.']] },
-      async scene(S, r) { S.dessine(reseau()); if (r.repondu) await poserTables(S, r.anim); } },
+    { titre: 'Le tableau de contingence',
+      cours: [
+        { texte: '<p>Avec deux variables qualitatives, <b>les moyennes et les variances n\'existent plus</b> : on ne fait pas la moyenne de « Présente ». Le coefficient de corrélation linéaire non plus.</p>'
+            + '<p>Il ne reste qu\'une chose : la <b>loi conjointe</b> du couple, c\'est-à-dire le nombre d\'individus pour chaque combinaison de modalités. Ce tableau s\'appelle le <b>tableau de contingence</b> (en anglais <i>contingency table</i>).</p>'
+            + '<p>On note m<sub>i,j</sub> l\'effectif de la ligne i et de la colonne j.</p>',
+          faire: 'Clique les quatre cases.', action: { clic: ['c11', 'c12', 'c21', 'c22'] },
+          apres: '<p>m<sub>1,1</sub> = 19 souris Contrôle avec tumeur, m<sub>1,2</sub> = 13 sans ; m<sub>2,1</sub> = 21 souris Traitement avec tumeur, m<sub>2,2</sub> = 2 sans.</p>',
+          scene: (S, c) => { const d = c.dernier ? [+c.dernier[1] - 1, +c.dernier[2] - 1] : null; return montreTableau(S, SOURIS, { k: true, focus: d, legende: d ? `m${'₁₂'[d[0]]},${'₁₂'[d[1]]} = ${SOURIS.val[d[0]][d[1]]} souris ${SOURIS.lignes[d[0]]}, tumeur ${SOURIS.cols[d[1]].toLowerCase()}` : 'Clique une case' }); } }
+      ],
+      q: { p: 'Avec deux variables qualitatives, que peut-on encore étudier ?', colonne: true, o: [
+        ['Leur loi conjointe : les effectifs de chaque combinaison de modalités, rangés dans un tableau de contingence.', true, 'C\'est la seule information qui reste ; toute la suite du monde part de ce tableau.'],
+        ['La moyenne et la variance de la variable Tumeur.', false, 'Tumeur vaut « Présente » ou « Absente » : pas de moyenne ni de variance.'],
+        ['Le coefficient de corrélation linéaire entre Groupe et Tumeur.', false, 'Il suppose des variables quantitatives : il n\'a plus de sens ici.']] },
+      scene: (S) => montreTableau(S, SOURIS, {}) },
 
-    { titre: 'Parents et enfants', source: 'S4 · étape 3',
-      texte: 'Pour parler d\'un graphe, il faut trois mots. Les deux premiers d\'abord.',
-      lecon: H.def('Parent, enfant :', 'si X → Y, X est un <b>parent</b> de Y, et Y est un <b>enfant</b> de X.')
-        + '<p>Les parents d\'un nœud sont donc à l\'<b>origine</b> des flèches qui arrivent sur lui. Dans le réseau du diabète, deux flèches arrivent sur D. L\'une part de S : S est un parent de D.</p>',
-      q: { p: 'D a deux parents. L\'un est S. Clique sur l\'autre.', o: [
-        ['H', true, 'La flèche H → D fait de H un parent de D. Les parents de D sont H et S.', 'H'],
-        ['I', false, 'I est au bout de la flèche D → I : c\'est un enfant de D, pas un parent. Les parents sont à l\'origine des flèches qui arrivent sur D.', 'I'],
-        ['C', false, 'Aucune flèche ne va de C à D. C est un enfant de S (S → C).', 'C']] },
-      scene(S, r) {
-        S.dessine(reseau({ k: true, st: { D: 'actif', S: 'parent', ...(r.repondu ? { H: 'parent' } : {}) },
-          arcs: r.repondu ? arcsVers('D', ORANGE) : { 'S-D': ORANGE }, notes: { S: ['parent', ORANGE], ...(r.repondu ? { H: ['parent', ORANGE] } : {}) } }));
-      } },
+    { titre: 'Le tableau dans R : matrix',
+      cours: [
+        { texte: '<p>Un tableau de contingence se range dans une matrice : <code>matrix(valeurs, nrow = …)</code>. Par défaut, R remplit <b>colonne par colonne</b> ; avec <code>byrow = TRUE</code>, ligne par ligne. Pour nommer les lignes et les colonnes, <code>dimnames</code> reçoit une <b>liste</b> : un vecteur de noms par dimension, chacun avec le nom de sa variable.</p>',
+          faire: 'Exécute, puis passe byrow à FALSE et relance.', action: { r: R_SOURIS.replace('byrow = TRUE', 'byrow = ___') + '\ntab_souris', choix: [['TRUE', 'FALSE']], valeurs: ['tab_souris[1, 2]'] },
+          apres: '<p>On a écrit les nombres ligne par ligne (19, 13 puis 21, 2) : il faut <code>byrow = TRUE</code>. Sans, 13 et 21 changent de place. C\'est <code>tab_souris</code>, qui servira tout le monde.</p>',
+          scene: (S, c) => c.fait ? remplissage(S, (c.R['tab_souris[1, 2]'] ?? 13) === 13) : montreTableau(S, SOURIS, { titre: 'tab_souris' }) },
+        { texte: '<p>Autre façon de nommer : créer la matrice, puis lui donner ses noms de lignes avec <code>rownames</code> et de colonnes avec <code>colnames</code>. Voici le tableau d\'un industriel : le <b>rang</b> et la <b>dispersion</b> du calibre de 1350 pièces métalliques.</p>',
+          faire: 'Exécute.', action: { r: R_EXO1 + '\nexo1', lignes: 4 },
+          apres: '<p>Les six nombres arrivent colonne par colonne (Faible : 470, 350, 380 ; Importante : 27, 50, 73) : pas besoin de byrow.</p>',
+          scene: (S) => montreTableau(S, EXO1, { titre: 'exo1 : rang × dispersion' }) }
+      ],
+      q: { p: 'Range à nouveau le tableau de l\'industriel : 3 rangs (Court, Moyen, Long) en lignes, 2 dispersions (Faible, Importante) en colonnes.', r: {
+        depart: 'exo1 <- matrix(c(470,350,380,27,50,73),nrow=___)\nrownames(exo1) <- ___\ncolnames(exo1) <- ___\nexo1',
+        choix: [
+          ['3', ['2', 'Il y a 3 lignes (Court, Moyen, Long) : avec nrow = 2, R fait 2 lignes de 3 et refuse ensuite les 3 noms de lignes (« length of \'dimnames\' [1] not equal to array extent »).'], ['6', 'nrow est le nombre de LIGNES (3), pas le nombre de cases : R refuse ensuite les 3 noms de lignes.']],
+          ['c("Court","Moyen","Long")', ['c("Faible","Importante")', 'Les lignes sont les rangs : 2 noms pour 3 lignes, R refuse (« length of \'dimnames\' [1] not equal to array extent »).']],
+          ['c("Faible","Importante")', ['c("Court","Moyen","Long")', 'Les colonnes sont les dispersions : 3 noms pour 2 colonnes, R refuse (« length of \'dimnames\' [2] … »).']]
+        ],
+        indices: ['Combien de modalités pour le rang ? Ce sont les lignes.', 'rownames : les noms des lignes ; colnames : ceux des colonnes.'],
+        valeurs: ['exo1[1, 2]'],
+        ex: 'exo1 : 470, 350, 380 dans la colonne Faible, 27, 50, 73 dans Importante.' } },
+      scene: (S) => montreTableau(S, EXO1, { titre: 'exo1 : rang × dispersion' }) },
 
-    { titre: 'Les descendants', source: 'S4 · étape 3',
-      texte: 'Le troisième mot servira au niveau 2, dans la condition de Markov.',
-      lecon: H.def('Descendants de X :', 'ses enfants, les enfants de ses enfants, et ainsi de suite. On les trouve en <b>suivant les flèches</b> à partir de X.')
-        + '<p>Le seul enfant de D est I (D → I). Il faut ensuite regarder les enfants de I.</p>',
-      q: { p: 'Clique sur un descendant de D qui n\'est pas son enfant.', o: [
-        ['Hy', true, 'D → I → Hy : Hy est un enfant d\'un enfant de D, donc un descendant. Les descendants de D sont I et Hy.', 'Hy'],
-        ['I', false, 'I est bien un descendant de D, mais c\'est son enfant direct (D → I). La question demande un descendant plus lointain.', 'I'],
-        ['S', false, 'S est un parent de D : pour aller de D à S, il faudrait remonter la flèche S → D. Les descendants se trouvent en suivant les flèches.', 'S'],
-        ['C', false, 'Aucun chemin qui suit les flèches ne mène de D à C : C est un enfant de S.', 'C']] },
-      scene(S, r) {
-        S.dessine(reseau({ k: true, st: { D: 'actif', I: 'enfant', ...(r.repondu ? { Hy: 'enfant' } : {}) },
-          arcs: r.repondu ? { 'D-I': TEAL, 'I-Hy': TEAL } : { 'D-I': TEAL }, notes: { I: ['enfant', TEAL, 0, -68], ...(r.repondu ? { Hy: ['descendant', TEAL] } : {}) } }));
-      } },
+    { titre: 'Les marges',
+      cours: [
+        { texte: '<p>Les totaux du tableau s\'appellent les <b>marges</b> :</p>'
+            + H.table(['Notation', 'Sens'], [['m<sub>i,•</sub>', 'total de la ligne i (somme sur j)'], ['m<sub>•,j</sub>', 'total de la colonne j (somme sur i)'], ['n = m<sub>•,•</sub>', 'effectif total']])
+            + '<p>En R, <code>sum</code> sur le tableau donne l\'effectif total n.</p>',
+          faire: 'Affiche les marges des souris.', action: { bouton: 'Afficher les marges' },
+          apres: '<p>32 souris Contrôle, 23 Traitement ; 40 tumeurs, 15 sans ; n = 55.</p>',
+          scene: (S, c) => montreTableau(S, SOURIS, { marges: c.fait }) }
+      ],
+      q: { p: 'Combien de pièces l\'industriel a-t-il examinées ? Complète.', r: {
+        depart: '___(exo1)',
+        choix: [['sum', ['length', 'length compte les cases (6), pas les pièces.'], ['nrow', 'nrow compte les lignes (3), pas les pièces.']]],
+        indices: ['n est la somme de toutes les cases.', 'sum additionne.'],
+        valeurs: ['sum(exo1)'],
+        ex: 'n = 1350 pièces. Marges : lignes 497, 400, 453 ; colonnes 1200 et 150.' } },
+      scene: (S, r) => montreTableau(S, EXO1, { marges: r.repondu, titre: 'exo1' }) },
 
-    { titre: 'Une table par variable', source: 'S4 · étape 3',
-      texte: 'Voici le second élément du réseau, nœud par nœud.',
-      lecon: '<p>Chaque variable reçoit une table : ses probabilités <b>sachant ses parents</b>.</p><ul>'
-        + '<li>Nœud <b>sans parent</b> (S, H) : une seule ligne de probabilités, par exemple P(S = OUI) = 0,4694 et P(S = NON) = 0,5306.</li>'
-        + '<li>Nœud <b>avec parents</b> (C, D, I, Hy) : une <b>colonne par situation des parents</b>. Table de C : une colonne pour S = OUI, une pour S = NON.</li></ul>'
-        + '<p>Le niveau 3 montrera comment remplir ces tables à partir des 10 000 patients.</p>',
-      q: { p: 'Pourquoi la table de H ne dépend-elle d\'aucune autre variable ?', colonne: true, o: [
-        ['Parce que H n\'a pas de parent', true, 'Aucune flèche n\'arrive sur H : sa table donne juste P(H = OUI) et P(H = NON).'],
-        ['Parce que H n\'a pas d\'enfant', false, 'H a un enfant, D. Une table dépend des parents, pas des enfants : aucune flèche n\'arrive sur H.'],
-        ['Parce que H est indépendante de toutes les autres variables', false, 'Non : H a une flèche vers D. Sa table est simple parce qu\'aucune flèche n\'arrive sur H : elle n\'a pas de parent.']] },
-      async scene(S, r) {
-        S.dessine(reseau({ halo: r.repondu ? ['H'] : [] }));
-        await poserTables(S, false, NOEUDS, { H: r.repondu ? { couleur: VIOLET } : {} });
-      } },
+    { titre: 'L\'effectif attendu sous indépendance',
+      cours: [
+        { texte: '<p>Si Groupe et Tumeur étaient <b>indépendants</b>, être exposé ne changerait rien : la proportion de tumeurs serait la même dans les deux groupes.</p>',
+          faire: 'Compare.', action: { bascule: ['Observé', 'Sous indépendance'] },
+          apres: ['<p>Observé : 59,4 % de tumeurs chez les Contrôle, 91,3 % chez les Traitement.</p>',
+            '<p>Sous indépendance : 40 tumeurs sur 55 souris, soit 72,7 %, dans <b>chaque</b> groupe. Les 32 souris Contrôle auraient donc 32 × 40/55 tumeurs.</p>'],
+          scene: (S, c) => proportions(S, c.choix === 1) },
+        { texte: '<p>D\'où l\'<b>effectif attendu</b> (ou théorique) de la case (i, j), à marges fixées :</p>'
+            + APD.f(`c<sub>i,j</sub> = ${APD.frac('m<sub>i,•</sub> × m<sub>•,j</sub>', 'n')}`),
+          faire: 'Exécute : R calcule tous les effectifs attendus (le morceau $expected du test du khi-deux, qu\'on verra au niveau suivant).', action: { r: 'chi_souris <- chisq.test(tab_souris, correct = FALSE)\nchi_souris$expected', lignes: 2 },
+          apres: '<p>Case Contrôle / Présente : 32 × 40 / 55 = 23,27 tumeurs attendues ; on en a observé 19. Les autres : 8,73 ; 16,73 ; 6,27.</p>',
+          scene: (S, c) => montreTableau(S, SOURIS, { marges: true, focus: [0, 0], legende: c.fait ? 'case Contrôle / Présente : 19 observées, 23,27 attendues' : '' }) }
+      ],
+      q: { p: 'Calcule à la main l\'effectif attendu de la case <b>Traitement / Absente</b> (marges : ligne 23, colonne 15, n = 55).', colonne: true, o: [
+        ['23 × 15 / 55 = 6,27', true, 'Total de sa ligne × total de sa colonne, divisé par n : 6,27 souris attendues ; on en a observé 2.'],
+        ['2 × 15 / 55 = 0,55', false, '2 est l\'effectif OBSERVÉ de la case : l\'attendu se calcule avec les marges.'],
+        ['23 × 15 / 2 = 172,5', false, 'On divise par l\'effectif total n = 55 : 172,5 dépasse le nombre de souris.']] },
+      scene: (S, r) => montreTableau(S, SOURIS, { marges: true, focus: [1, 1], legende: r.repondu ? 'case Traitement / Absente : 2 observées, 6,27 attendues' : '' }) },
 
-    { titre: 'Deux événements', source: 'S4 · règle de la chaîne',
-      texte: 'Avec ces tables, on peut déjà calculer la probabilité de deux choses à la fois.',
-      lecon: '<p>Rappel du cours 2 : pour deux événements A et B,</p>' + APD.f('P(A, B) = P(A) × P(B | A)')
-        + '<p>La virgule se lit « et » : P(A, B) est la probabilité que A <b>et</b> B se réalisent ; on l\'appelle probabilité <b>jointe</b>. '
-        + 'Avec le réseau : P(S = OUI, C = OUI) = P(S = OUI) × P(C = OUI | S = OUI). Le premier nombre est dans la table de S, le second dans la table de C.</p>',
-      q: { p: 'Calcule P(S = OUI, C = OUI) = 0,4694 × 0,866.', saisie: {
-        verifier: APD.nombre(0.4065, 0.0015, 'Multiplie les deux nombres surlignés : 0,4694 × 0,866.'), aide: 'un nombre, par exemple 0,25', essai: '0,406',
-        ex: '0,4694 × 0,866 ≈ 0,406 : 40,6 % des patients ont S = OUI et C = OUI (en R : 4 063 patients sur 10 000).' } },
-      scene(S, r) {
-        S.dessine(reseau({ estompe: ['H', 'D', 'I', 'Hy'], st: { S: 'parent', C: 'actif' }, arcs: { 'S-C': ORANGE } }));
-        S.dessine(mini('S', { col: 0 }) + mini('C', { cel: [0, 0] }));
-        S.dessine(boiteCalc(515, 110, 360, ['P(S = OUI, C = OUI)', '= P(S = OUI) × P(C = OUI | S = OUI)', '= 0,4694 × 0,866', r.repondu ? '≈ 0,406' : '= ?'], { taille: 16 }));
-      } },
+    { titre: 'Tout le tableau attendu : $expected',
+      cours: [
+        { texte: '<p>Le tableau attendu garde les mêmes marges que l\'observé : seules les cases changent. Pour un tableau quelconque, R le donne avec <code>chisq.test(tableau)$expected</code>.</p>',
+          faire: 'Exécute.', action: { r: 'chi_souris <- chisq.test(tab_souris, correct = FALSE)\nchi_souris$expected', lignes: 2 },
+          apres: '<p>23,27 et 8,73 ; 16,73 et 6,27 : totaux 32, 23, 40 et 15, comme l\'observé.</p>',
+          scene: (S, c) => montreTableau(S, SOURIS, { att: c.fait, marges: true, legende: c.fait ? 'noir : observé · vert : attendu sous indépendance' : '' }) }
+      ],
+      q: { p: 'Affiche le tableau des effectifs attendus de l\'industriel (<code>exo1</code>).', r: {
+        depart: 'chisq.test(___)$___',
+        choix: [
+          ['exo1', ['exo2', 'exo2 est un autre tableau (des photographies), pas celui de l\'industriel.']],
+          ['expected', ['observed', '$observed redonne le tableau observé, exo1 lui-même.'], ['residuals', '$residuals contient des écarts (les résidus), pas les effectifs attendus.']]
+        ],
+        indices: ['chisq.test reçoit le tableau observé.', 'Attendu se dit expected en anglais.'],
+        valeurs: ['chisq.test(exo1)$expected[1, 1]'],
+        ex: '441,78 ; 355,56 ; 402,67 (Faible) et 55,22 ; 44,44 ; 50,33 (Importante).' } },
+      scene: (S, r) => montreTableau(S, EXO1, { att: r.repondu, titre: 'exo1', legende: r.repondu ? 'noir : observé · vert : attendu sous indépendance' : '' }) },
 
-    { titre: 'Trois cartes', source: 'S4 · règle de la chaîne',
-      texte: 'Et pour plus de deux événements ? Le notebook prend un paquet de cartes.',
-      lecon: '<p>Un paquet de 52 cartes, trois tirages <b>sans remise</b>. A : tirer la dame de cœur au 1er tirage. B : le roi de trèfle au 2e. C : l\'as de pique au 3e. '
-        + 'Chaque tirage se fait dans le paquet laissé par les précédents :</p>' + APD.f('P(A, B, C) = P(A) × P(B | A) × P(C | A, B)')
-        + '<p>P(A) = 1/52. Une fois A réalisé, il reste 51 cartes : P(B | A) = 1/51.</p>',
-      q: { p: 'Que vaut P(C | A, B) ?', o: [
-        ['1/50', true, 'Après deux tirages sans remise, il reste 50 cartes, dont l\'as de pique. Au total : 1/52 × 1/51 × 1/50 ≈ 7,5 × 10⁻⁶.'],
-        ['1/52', false, 'Ce serait vrai avec remise. Ici, les deux cartes tirées ne sont pas remises : il en reste 50.'],
-        ['1/51', false, 'C\'est le paquet du 2e tirage. Au 3e, deux cartes sont déjà sorties : il en reste 50.']] },
-      scene(S, r) { cartes(S, r); } },
-
-    { titre: 'La règle de la chaîne', source: 'S4 · règle de la chaîne',
-      texte: 'Les cartes donnent la forme générale : chaque facteur regarde tout ce qui s\'est passé avant.',
-      lecon: H.def('Règle de la chaîne :', 'une probabilité jointe se décompose en un produit de probabilités conditionnelles. Pour n réalisations A₁, …, Aₙ :')
-        + APD.f('P(A₁, …, Aₙ) = P(A₁) P(A₂ | A₁) ⋯ P(Aₙ | A₁, …, Aₙ₋₁)')
-        + APD.f('P(A₁, …, Aₙ) = ∏<sub>i=1</sub><sup>n</sup> P(Aᵢ | A₁ ∩ ⋯ ∩ Aᵢ₋₁)')
-        + '<p>Le symbole ∏ est un <b>produit</b>, comme Σ est une somme. Chaque facteur est la probabilité d\'un événement sachant <b>tous</b> ceux qui le précèdent.</p>',
-      q: { p: 'Pour quatre événements, quel est le dernier facteur ?', o: [
-        ['P(A₄ | A₁, A₂, A₃)', true, 'Le 4e événement est conditionné par les trois précédents, comme la 3e carte l\'était par les deux premières.'],
-        ['P(A₄ | A₃)', false, 'La règle de la chaîne conditionne par tous les événements précédents, pas seulement le dernier. (N\'en garder que certains, ce sera le rôle du graphe, au niveau 2.)'],
-        ['P(A₄)', false, 'Ce serait vrai seulement si A₄ était indépendant des trois autres. En général, il faut conditionner par A₁, A₂ et A₃.']] },
-      scene(S, r) {
-        S.dessine(`<g>${escalier([['A₁', []], ['A₂', ['A₁']], ['A₃', ['A₁', 'A₂']], ['A₄', ['A₁', 'A₂', 'A₃'], !r.repondu]], { x: 120, y: 40, pas: 64 })}`
-          + txt(560, 70, 'P(A₁)', 'text-anchor="start" font-size="17" fill="#33415f"') + txt(560, 134, 'P(A₂ | A₁)', 'text-anchor="start" font-size="17" fill="#33415f"')
-          + txt(560, 198, 'P(A₃ | A₁, A₂)', 'text-anchor="start" font-size="17" fill="#33415f"')
-          + txt(560, 262, r.repondu ? 'P(A₄ | A₁, A₂, A₃)' : '?', `text-anchor="start" font-size="17" font-weight="800" fill="${r.repondu ? VIOLET : GRIS}"`)
-          + txt(450, 345, 'chaque facteur : sachant tous les précédents ; la loi jointe est leur produit', 'font-size="16" font-weight="700" fill="#55607a"') + '</g>');
-      } },
-
-    { titre: 'Le problème', source: 'S4 · règle de la chaîne',
-      texte: 'La règle est exacte, mais regarde ce qu\'elle donne avec les six variables du diabète.',
-      lecon: '<p>Rangeons les variables dans l\'ordre S, H, C, D, I, Hy (en minuscules : les valeurs prises, OUI ou NON) :</p>'
-        + APD.f('P(s, h, c, d, i, hy) = P(s) P(h | s) P(c | s, h) P(d | s, h, c) P(i | s, h, c, d) P(hy | s, h, c, d, i)')
-        + '<p>Plus il y a d\'événements, plus l\'expression est longue. Le dernier facteur dépend des <b>cinq</b> autres variables : il faudrait une probabilité pour <b>chaque combinaison</b> de leurs valeurs.</p>',
-      q: { p: 'Cinq variables à deux valeurs : combien de combinaisons ?', saisie: {
-        verifier: APD.nombre(32, 0, 'Chaque variable double le nombre de cas : 2 × 2 × 2 × 2 × 2.'), aide: 'un nombre entier', essai: '32',
-        ex: '2⁵ = 32 combinaisons : la table du dernier facteur aurait 32 colonnes. Le niveau 2 montre comment le graphe réduit ce nombre.' } },
-      async scene(S, r) {
-        S.dessine(`<g>${txt(40, 32, 'Règle de la chaîne, ordre S, H, C, D, I, Hy', 'text-anchor="start" font-size="15" font-weight="800" fill="#55607a"')}`
-          + escalier([['s', []], ['h', ['s']], ['c', ['s', 'h']], ['d', ['s', 'h', 'c']], ['i', ['s', 'h', 'c', 'd']], ['hy', ['s', 'h', 'c', 'd', 'i']]], { x: 40, y: 48, pas: 56, bw: 50 })
-          + txt(745, 100, 'P(hy | s, h, c, d, i)', `font-size="17" font-weight="800" fill="${VIOLET}"`)
-          + txt(745, 124, 'une probabilité par combinaison', 'font-size="14" fill="#55607a"') + '</g>');
-        if (!r.repondu) { S.dessine(`<g><rect x="610" y="140" width="270" height="130" rx="12" fill="#f1f4f9" stroke="${GRIS}" stroke-width="2" stroke-dasharray="6 5"/>${txt(745, 220, '?', 'font-size="44" font-weight="800" fill="#9aa6bd"')}</g>`); return; }
-        const g = S.dessine(`<g>${cases(612, 140, 32, 8, 28, VIOLET, r.anim ? 0 : 32)}${txt(745, 300, '2⁵ = 32 colonnes', `font-size="18" font-weight="800" fill="${VIOLET}"`)}</g>`);
-        if (r.anim) { const cs = [...g.querySelectorAll('.m9-case')]; for (const c of cs) { await S.pause(35); c.setAttribute('opacity', 1); } }
-      } },
-
-    { titre: 'Le DAG dans R', source: 'S4 · étape 3, cellules 1 à 3',
-      texte: 'Le notebook commence par charger les packages et apprendre le graphe. Voici les lignes.',
-      lecon: '<p>Le DAG s\'apprend à partir des données avec l\'algorithme <b>Grow-Shrink</b>, la fonction <code>gs</code> du package <code>bnlearn</code> (cours 8). '
-        + 'L\'argument <code>whitelist</code> <b>impose</b> un arc, donné par un <code>data.frame</code> à deux colonnes : <code>from</code> (origine) et <code>to</code> (arrivée). Ici, l\'arc S → C.</p>'
-        + APD.r(['library(bnlearn)', 'library(gRain)', 'diabete <- readRDS("./Diabete_dataset.rds")', 'dag <- gs(diabete, whitelist = data.frame(from = "S", to = "C"))', 'plot(dag)'])
-        + '<p class="sous">bnlearn et gRain ne sont pas installés ici : le graphe affiché est celui que trace le notebook.</p>',
-      q: { p: 'Écris l\'appel qui apprend le DAG en imposant l\'arc S → C.', saisie: {
-        verifier: APD.codeR(['gs(diabete, whitelist = data.frame(from = "S", to = "C"))', 'gs(diabete, whitelist = data.frame("from" = "S", "to" = "C"))'],
-          'La forme : gs(données, whitelist = data.frame(from = …, to = …)).'),
-        aide: 'dag <- gs(…)', essai: 'gs(diabete, whitelist = data.frame(from = "S", to = "C"))',
-        ex: 'gs apprend le graphe à partir des 10 000 patients ; whitelist force l\'arc S → C. plot(dag) le dessine.' } },
-      async scene(S, r) {
-        await APD.taper(S, { x: 20, y: 40, w: 455, titre: 'Console R · notebook', lignes: ['> library(bnlearn)', '> library(gRain)', '> diabete <- readRDS("./Diabete_dataset.rds")',
-          '> dag <- gs(diabete,', '+   whitelist = data.frame(from = "S", to = "C"))', '> plot(dag)'] }, r.anim);
-        const g = S.dessine(`<g>${reseau({ t: 'translate(452 70) scale(.6)' })}${txt(700, 290, 'plot(dag)', `font-size="15" font-weight="800" fill="#55607a" ${D.MONO}`)}</g>`);
-        if (r.anim) await S.apparait(g, 400);
-      } },
-
-    { titre: 'Lire le graphe', source: 'S4 · étape 3, cellule 3',
-      texte: '<code>plot(dag)</code> dessine le graphe appris. C\'est le graphe de toute la suite du cours.',
-      lecon: '<p>On lit sur le graphe ses cinq arcs : <b>S → C</b>, <b>S → D</b>, <b>H → D</b>, <b>D → I</b>, <b>I → Hy</b>. '
-        + 'Au cours 8, les données ne savaient pas orienter le lien entre C et S : c\'est la connaissance du domaine qui choisit. Dans cet appel, l\'arc choisi est passé à <code>whitelist</code>.</p>',
-      q: { p: 'Clique sur l\'arc imposé par la whitelist.', o: [
-        ['S → C', true, 'whitelist = data.frame(from = "S", to = "C") : l\'arc part de S (from) et arrive sur C (to).', 'a-S-C'],
-        ['H → D', false, 'H → D vient des tests : c\'est une branche de la connexion convergente H → D ← S trouvée au cours 8.', 'a-H-D'],
-        ['I → Hy', false, 'L\'appel ne passe à whitelist que from = "S", to = "C" : I → Hy n\'est pas imposé.', 'a-I-Hy']] },
-      scene(S, r) {
-        S.dessine(reseau({ kArcs: true, arcs: r.repondu ? { 'S-C': VIOLET } : {} }));
-        if (r.repondu) S.dessine(pastille(165, 100, 'whitelist', VIOLET));
-      } },
+    { titre: 'Observé contre attendu',
+      cours: [
+        { texte: '<p>La méthode : comparer le tableau <b>observé</b> au tableau <b>attendu sous indépendance</b>. S\'ils étaient identiques, les variables seraient indépendantes ; s\'ils diffèrent, elles ne le sont pas.</p>'
+            + '<p>Mais en pratique, même avec des variables vraiment indépendantes, on n\'observe presque jamais exactement l\'attendu, pour deux raisons : on observe un <b>échantillon</b>, pas toute la population ; et il y a des <b>erreurs de mesure</b>.</p>',
+          faire: 'Compare les deux tableaux.', action: { bascule: ['Observé', 'Attendu'] },
+          apres: ['<p>Observé : 19 et 13, 21 et 2.</p>', '<p>Attendu : 23,27 et 8,73, 16,73 et 6,27. Mêmes totaux, cases différentes.</p>'],
+          scene: (S, c) => montreTableau(S, SOURIS, { marges: true, seulAtt: c.choix === 1, titre: c.choix === 1 ? 'Attendu sous indépendance' : 'Observé' }) }
+      ],
+      q: { p: 'Chez les souris exposées, 21 tumeurs observées pour 16,73 attendues. Que peut-on conclure à ce stade ?', colonne: true, o: [
+        ['Rien encore : même sous indépendance, l\'échantillonnage crée des écarts. Il faut un test pour savoir si celui-ci est trop grand.', true, 'C\'est le rôle du test du khi-deux d\'indépendance, au niveau suivant.'],
+        ['Les deux variables sont liées, puisque 21 est différent de 16,73.', false, 'Un écart existe presque toujours, même entre variables indépendantes : seul un test dit s\'il est significatif.'],
+        ['Les deux variables sont indépendantes, puisque les totaux sont les mêmes.', false, 'Les marges sont égales par construction : c\'est l\'intérieur du tableau qui compte.']] },
+      scene: (S) => montreTableau(S, SOURIS, { att: true, legende: 'noir : observé · vert : attendu sous indépendance' }) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu sais de quoi est fait un réseau bayésien, et pourquoi la règle de la chaîne seule ne suffit pas.'
-        + H.cle('un <b>réseau bayésien</b> = un <b>DAG</b> (chaque nœud une variable, chaque arc une dépendance) + une <b>table de probabilités par variable</b>, sachant ses <b>parents</b>. '
-          + 'X → Y : X est parent de Y, Y enfant de X ; les <b>descendants</b> se trouvent en suivant les flèches. '
-          + '<b>Règle de la chaîne</b> : P(A₁, …, Aₙ) = ∏ P(Aᵢ | A₁, …, Aᵢ₋₁), chaque facteur sachant tous les précédents ; avec six variables, le dernier facteur a 2⁵ = 32 cas. '
-          + 'Dans R : <code>dag &lt;- gs(diabete, whitelist = data.frame(from = "S", to = "C"))</code>.'),
-      async scene(S) { S.dessine(reseau()); await poserTables(S, false); } }
+      texte: 'Tu sais ranger un tableau de contingence dans R et obtenir le tableau attendu sous indépendance.'
+        + H.cle('<code>matrix(c(…), nrow = …, byrow = TRUE, dimnames = list(X = c(…), Y = c(…)))</code> (byrow = TRUE si les nombres sont donnés ligne par ligne), '
+          + 'ou <code>rownames(exo1) &lt;- …</code> et <code>colnames(exo1) &lt;- …</code> ; n = <code>sum(exo1)</code> ; '
+          + 'effectif attendu c<sub>i,j</sub> = m<sub>i,•</sub> × m<sub>•,j</sub> / n, toutes les cases avec <code>chisq.test(exo1)$expected</code>. '
+          + 'Observé ≠ attendu ne suffit pas : il faut un test.'),
+      scene: (S) => montreTableau(S, SOURIS, { att: true, marges: true }) }
   ]
 });
 
-/* =====================================================================
-   Niveau 2 · Les parents suffisent — condition de Markov locale, factorisation, les trois connexions, la loi jointe du
-   diabète terme par terme, 2² = 4 au lieu de 2⁵ = 32, exacte si le DAG est le bon, couverture de Markov.
-   S4, étape 3 (markdown 6, 7 et 8 : propriétés du DAG, exercices des connexions et de P(c, d, h, hy, i, s)).
-   ===================================================================== */
-/* règle de la chaîne (ordre S, H, C, D, I, Hy) : [nœud, valeur, conditionnement complet, parents gardés] */
-const CHAINE = [['S', 's', [], []], ['H', 'h', ['s'], []], ['C', 'c', ['s', 'h'], ['s']], ['D', 'd', ['s', 'h', 'c'], ['h', 's']],
-  ['I', 'i', ['s', 'h', 'c', 'd'], ['d']], ['Hy', 'hy', ['s', 'h', 'c', 'd', 'i'], ['i']]];
-function ligneChaine(i, barre, gris) {
-  const [n, v, cond, garde] = CHAINE[i], y = 76 + i * 50;
-  const c = cond.map(l => barre && !garde.includes(l) ? `<tspan fill="${ROUGE}" fill-opacity=".8" style="text-decoration:line-through">${l}</tspan>` : l).join(', ');
-  return `<g class="m9-ligne" opacity="${gris ? 0.35 : 1}"><text x="30" y="${y}" font-size="15" font-weight="800" fill="${VIOLET}">${n}</text>`
-    + `<text x="66" y="${y}" font-size="18" fill="${ENCRE}">P(${v}${cond.length ? ' | ' + c : ''})</text>`
-    + (barre ? `<text x="262" y="${y}" font-size="18" font-weight="800" fill="${VIOLET}">→ P(${v}${garde.length ? ' | ' + garde.join(', ') : ''})</text>` : '') + '</g>';
-}
-/* la loi jointe du diabète, terme par terme (page 9, section 3) */
-const TERMES = [['S', 'P(s)'], ['H', 'P(h)'], ['C', 'P(c | s)'], ['D', 'P(d | h, s)'], ['I', 'P(i | d)'], ['Hy', 'P(hy | i)']];
-function bande(nb, o = {}) {
-  return `<g><rect x="40" y="336" width="820" height="52" rx="14" fill="#f7f3ff" stroke="${VIOLET}" stroke-width="2"/>`
-    + `<text x="450" y="369" text-anchor="middle" font-size="19" font-weight="700" fill="${ENCRE}">P(c, d, h, hy, i, s) =`
-    + TERMES.map(([n, t], i) => `<tspan fill="${i === o.ici ? VIOLET : ENCRE}" font-weight="${i === o.ici ? 800 : 700}" fill-opacity="${i < nb ? 1 : 0}">${i === o.trou ? ` P(${t.slice(2, t.indexOf(' |'))} | ?)` : ' ' + t}</tspan>`).join('')
-    + '</text></g>';
-}
-async function construire(S, de, a, anim, o = {}) {
-  const g = S.dessine('<g></g>');
-  const etat = (k, ici) => {
-    const st = {};
-    if (ici != null) { const n = TERMES[ici][0]; st[n] = 'actif'; PARENTS[n].forEach(p => { st[p] = 'parent'; }); }
-    g.innerHTML = reseau({ st, arcs: ici != null ? arcsVers(TERMES[ici][0], ORANGE) : {} }) + bande(k, { ici, trou: k === o.trouA ? o.trou : undefined });
-  };
-  if (!anim) { etat(a, o.ici); return; }
-  etat(de, null);
-  for (let i = de; i < a; i++) { await S.pause(250); etat(i + 1, i); await S.pause(700); }
-  etat(a, o.ici);
-}
-/* les trois connexions du cours 8 */
-const CX = [
-  { nom: 'en série', ecrit: 'X → Y → Z', pos: { X: [-92, 0], Y: [0, 0], Z: [92, 0] }, arcs: [['X', 'Y'], ['Y', 'Z']], f: 'P(x) P(y | x) P(z | y)' },
-  { nom: 'divergente', ecrit: 'X ← Y → Z', pos: { X: [-78, 45], Y: [0, -45], Z: [78, 45] }, arcs: [['Y', 'X'], ['Y', 'Z']], f: 'P(y) P(x | y) P(z | y)' },
-  { nom: 'convergente', ecrit: 'X → Y ← Z', pos: { X: [-78, -45], Y: [0, 45], Z: [78, -45] }, arcs: [['X', 'Y'], ['Z', 'Y']], f: 'P(x) P(z) P(y | x, z)' }
+/* ====================================================================================================
+   Niveau 2 · Le khi-deux d'indépendance (S8 : statistique, (I − 1)(J − 1) ddl, conditions ; cas 1 exo1, cas 2 exo2)
+   ==================================================================================================== */
+const PRELUDE2 = [R_SOURIS, R_EXO1, R_EXO2, R_YC].join('\n');
+const V2 = { X2: 28.49105, p: 6.504991e-07, crit: 5.991465, p2: 0.7182272, X22: 0.66194 };
+const SORTIE_EXO1 = ['> chisq.test(exo1)', '', '        Pearson\'s Chi-squared test', '', 'data:  exo1', 'X-squared = 28.491, df = 2, p-value = 6.505e-07'];
+const choixTab = v => v === 1 ? SOURIS : v === 9 ? YC : v === 2 ? EXO2 : EXO1;
+
+const SCRIPT2 = [
+  [-1, '# Le tableau (déjà rangé)'], [-1, 'exo1 <- matrix(c(470,350,380,27,50,73),nrow=3)'],
+  [1, '# Test du khi-deux d\'indépendance'], [1, 'chi_souris <- chisq.test(tab_souris, correct = FALSE)'], [1, 'chi_souris'],
+  [3, 'chisq.test(exo1)'], [3, 'chisq.test(exo1)$p.value'], [3, 'chisq.test(exo1)$p.value <= .05'],
+  [4, '# Les conditions'], [4, 'sum(exo1)'], [4, 'all(chisq.test(exo1)$expected >= 5)'],
+  [5, 'chisq.test(exo2)']
 ];
-function connexions(o = {}) {
-  let h = '';
-  CX.forEach((c, i) => {
-    const cx = 150 + i * 300, cy = 165, act = i === o.actif, pos = n => [cx + c.pos[n][0], cy + c.pos[n][1]];
-    h += `<g opacity="${act || i < (o.formules || 0) ? 1 : 0.35}">`;
-    if (act) h += `<rect x="${cx - 140}" y="30" width="280" height="330" rx="20" fill="#f7f3ff" stroke="${VIOLET}" stroke-width="2.5"/>`;
-    h += txt(cx, 62, `Connexion ${c.nom}`, 'font-size="17" font-weight="800" fill="#1b2440"');
-    c.arcs.forEach(([a, b]) => { h += APD.arc(pos(a), pos(b), { oriente: true, r: 24, couleur: '#55607a' }); });
-    ['X', 'Y', 'Z'].forEach(n => { const [x, y] = pos(n); h += APD.noeud(x, y, n, { r: 24, couleur: n === 'Y' ? VIOLET : ENCRE, fond: n === 'Y' ? '#ede4ff' : '#fff' }); });
-    h += txt(cx, 268, c.ecrit, `font-size="16" fill="#55607a" ${D.MONO}`);
-    h += i < (o.formules || 0) ? txt(cx, 318, c.f, `font-size="17" font-weight="800" fill="${VIOLET}"`) : txt(cx, 320, '?', `font-size="24" font-weight="800" fill="${GRIS}"`);
-    h += '</g>';
-  });
-  return `<g>${h}</g>`;
-}
-function dossier2(r) {
-  let m = '';
-  if (vu(r, 1)) m += H.champ('Markov locale', 'indép. des non-descendants | parents', neuf(r, 1)) + H.champ('I', 'I ⊥⊥ S, H, C | D', neuf(r, 1));
-  if (vu(r, 2)) m += H.champ('D', 'D ⊥⊥ C | H, S', neuf(r, 2));
-  let f = '';
-  if (vu(r, 3)) f += H.champ('Factorisation', '∏ P(Aᵢ | parents de Xᵢ)', neuf(r, 3));
-  if (vu(r, 4)) f += H.champ('Série', 'P(x) P(y | x) P(z | y)', neuf(r, 4));
-  if (vu(r, 5)) f += H.champ('Divergente', 'P(y) P(x | y) P(z | y)', neuf(r, 5));
-  if (vu(r, 6)) f += H.champ('Convergente', 'P(x) P(z) P(y | x, z)', neuf(r, 6));
-  if (vu(r, 7)) f += H.champ('Facteur de D', 'P(d | h, s)', neuf(r, 7));
-  if (vu(r, 8)) f += H.champ('Facteur de Hy', 'P(hy | i)', neuf(r, 8));
-  if (vu(r, 9)) f += H.champ('Table de D', '2² = 4 colonnes (et non 32)', neuf(r, 9));
-  let c = '';
-  if (vu(r, 11)) c += H.champ('Couverture de S', '{C, D, H}', neuf(r, 11));
-  if (vu(r, 12)) c += H.champ('Couverture de D', '{H, S, I}', neuf(r, 12));
-  return H.env('data', 'Le graphe', 'S → C, S → D, H → D, D → I, I → Hy', H.champ('Parents', 'C : S · D : H, S · I : D · Hy : I') + H.champ('Sans parent', 'S, H'))
-    + (m ? H.env('paquet', 'Indépendances', 'condition de Markov', m) : '') + (f ? H.env('trame', 'La loi jointe', 'factorisée', f) : '')
-    + (c ? H.env('segment', 'Couverture de Markov', 'parents, enfants, autres parents', c) : '')
-    + (r.i < 1 ? H.vide('Les propriétés du graphe s\'ajouteront ici.') : '');
+function panneau2(r) {
+  const nb = [H.champ('exo1', '3 rangs × 2 dispersions, n = 1350')];
+  if (fait(r, 1)) nb.push(H.champ('exo1 : ddl', '(3 − 1)(2 − 1) = 2', r.i === 1 ? 'new' : ''));
+  if (fait(r, 2)) nb.push(H.champ('X-squared, p-value', '28,49 ; 6,5e-07 : rejet de H₀', r.i === 2 ? 'new' : ''));
+  if (fait(r, 3)) nb.push(H.champ('p.value &lt;= .05', 'TRUE', r.i === 3 ? 'new' : ''));
+  if (fait(r, 4)) nb.push(H.champ('conditions', 'n ≥ 50 et attendus ≥ 5 : TRUE', r.i === 4 ? 'new' : ''));
+  return script(SCRIPT2, r) + H.env('data', 'Le test', 'H₀ : rang et dispersion indépendants · H₁ : ils sont associés · α = 5 %', nb.join(''));
 }
 
 JEU.niveau('m9-n2', {
-  panneauTitre: 'Le dossier',
-  description: 'Le réseau du diabète ; la loi jointe se construit en bas, un facteur par nœud',
-  astuce: 'Lis « Le cours » avant de répondre. Les nœuds se colorent : violet le nœud étudié, orange ses parents. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier2,
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRELUDE2 },
+  description: 'Le tableau rang × dispersion de l\'industriel, puis la loi du khi-deux à 2 degrés de liberté sous H0, avec la statistique observée loin à droite',
+  astuce: 'Noir : observé ; vert : attendu sous indépendance. Plus ils s\'écartent, plus X² est grand. Choisis le code dans les menus : il tourne pour de vrai.',
+  panneau: panneau2,
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Au niveau 1, la règle de la chaîne a donné, pour les six variables du diabète, un produit de six facteurs dont le dernier a <b>32 cas</b>.
-        <p>Mais le graphe dit <b>qui dépend de qui</b>. Ta mission : t'en servir pour raccourcir chaque facteur, jusqu'à écrire la loi jointe du diabète
-        comme le demande l'exercice du notebook. Au passage, tu sauras quels nœuds « entourent » un nœud : sa couverture de Markov.</p>`,
-      async scene(S, r) {
-        S.dessine(reseau());
-        const g = S.dessine(`<g><rect x="40" y="330" width="820" height="60" rx="14" fill="#fdebea" stroke="${ROUGE}" stroke-width="2"/>`
-          + txt(450, 356, 'P(s) P(h | s) P(c | s, h) P(d | s, h, c) P(i | s, h, c, d) P(hy | s, h, c, d, i)', 'font-size="17" font-weight="700" fill="#1b2440"')
-          + txt(450, 380, 'règle de la chaîne : exacte, mais trop longue', `font-size="13.5" font-weight="800" fill="${ROUGE}"`) + '</g>');
-        if (r.anim) await S.apparait(g, 600);
-      } },
+      texte: `Un industriel veut savoir si la <b>dispersion</b> (Faible / Importante) et le <b>rang</b> (Court / Moyen / Long) du calibre de pièces métalliques dépendent l'un de l'autre. Les 1350 pièces ont été tirées de manière indépendante. Le tableau est rangé dans R : <code>exo1</code>.
+        ${APD.f('H<sub>0</sub> : le rang et la dispersion sont indépendants &nbsp; contre &nbsp; H<sub>1</sub> : ils sont associés')}
+        <p>Risque α = 5 %.</p>
+        <p>Ta mission : comprendre le <b>test du khi-deux d'indépendance</b> (statistique, degrés de liberté, p-valeur), le lancer avec <code>chisq.test</code>, sans oublier ses conditions. Puis un deuxième cas, des photographies.</p>`,
+      scene: (S, r) => montreTableau(S, EXO1, { marges: true, anim: r.anim, titre: 'exo1 : 1350 pièces' }) },
 
-    { titre: 'La condition de Markov locale', source: 'S4 · étape 3, propriétés du DAG',
-      texte: 'Le DAG ne dit pas seulement qui est relié à qui. Il dit aussi ce qui devient inutile une fois certaines variables connues.',
-      lecon: H.def('Condition de Markov locale :', 'toute variable est <b>indépendante de ses non-descendants</b> conditionnellement à ses <b>parents</b> dans le DAG.')
-        + '<p>« Non-descendants » : les nœuds qui ne sont ni la variable elle-même, ni l\'un de ses descendants. « Conditionnellement à ses parents » : une fois les parents connus. '
-        + 'Notation du cours 8 : X ⊥⊥ Z | Y, « X indépendante de Z sachant Y ».</p><p>Pour I : son seul parent est D ; son seul descendant est Hy.</p>',
-      q: { p: 'Une fois D connue, de quoi I est-elle indépendante ?', colonne: true, o: [
-        ['De S, H et C', true, 'Ce sont ses non-descendants (ni I, ni son descendant Hy, ni son parent D). Une fois D connue, ils n\'apportent plus rien sur I.'],
-        ['De Hy seulement', false, 'Hy est un descendant de I (I → Hy) : la condition de Markov ne dit rien sur lui. Les non-descendants de I sont S, H et C.'],
-        ['De rien : I dépend de tout le réseau', false, 'Sans information, I dépend bien de S et de H, par D. Mais une fois D connue, S, H et C n\'apportent plus rien : c\'est la condition de Markov.']] },
-      scene(S, r) {
-        S.dessine(reseau({ obs: ['D'], obsTexte: { D: 'connu' }, st: { I: 'actif', ...(r.repondu ? { S: 'indep', H: 'indep', C: 'indep', Hy: 'gris' } : {}) },
-          notes: r.repondu ? { S: ['⊥⊥ I | D', BLEU, -42], H: ['⊥⊥ I | D', BLEU, -42], C: ['⊥⊥ I | D', BLEU], Hy: ['descendant', GRIS] } : {} }));
-      } },
+    { titre: 'La statistique et ses degrés de liberté',
+      cours: [
+        { texte: '<p>La statistique est la même distance que pour l\'adéquation, sur <b>toutes les cases</b> : observé m<sub>i,j</sub> contre attendu c<sub>i,j</sub>.</p>'
+            + APD.f(`X² = Σ<sub>i</sub> Σ<sub>j</sub> ${APD.frac('(m<sub>i,j</sub> − c<sub>i,j</sub>)²', 'c<sub>i,j</sub>')}`)
+            + H.def('Théorème.', 'Si H₀ est vraie et si les conditions sont remplies, X² suit approximativement la <b>loi du khi-deux à (I − 1)(J − 1) degrés de liberté</b>, I lignes et J colonnes.')
+            + '<p>Pourquoi ? Les marges sont fixées : dans exo1, une fois 2 cases connues (en jaune), toutes les autres s\'en déduisent. (3 − 1)(2 − 1) = 2.</p>',
+          scene: (S) => montreTableau(S, EXO1, { marges: true, coul: (i, j) => j === 0 && i < 2 ? '#fef3c7' : '#fff' }) },
+        { texte: '<p>R fait le test avec <code>chisq.test</code>. Sur les souris (2 × 2), sans correction (<code>correct = FALSE</code>, expliqué au niveau suivant) :</p>',
+          faire: 'Exécute.', action: { r: 'chi_souris <- chisq.test(tab_souris, correct = FALSE)\nchi_souris', lignes: 2 },
+          apres: '<p>X-squared = 6.8781 : la statistique. df = 1 : (2 − 1)(2 − 1). p-value = 0.008726.</p>',
+          scene: (S) => montreTableau(S, SOURIS, { att: true, legende: '(2 − 1) × (2 − 1) = 1 ddl' }) }
+      ],
+      q: { p: 'Combien de degrés de liberté pour le tableau de l\'industriel (3 rangs × 2 dispersions) ?', colonne: true, o: [
+        ['(3 − 1) × (2 − 1) = 2', true, 'Une fois 2 cases connues, les marges donnent toutes les autres.'],
+        ['3 × 2 − 1 = 5', false, 'Les marges sont fixées : on retire une contrainte par ligne et par colonne, (I − 1)(J − 1).'],
+        ['1350 − 1 = 1349', false, 'Les ddl comptent les cases libres du tableau, pas les pièces.']] },
+      scene: (S, r) => khi2(S, { ddl: 2, x2: r.repondu ? V2.X2 : null }) },
 
-    { titre: 'À toi : le nœud D', source: 'S4 · étape 3, propriétés du DAG',
-      texte: 'Même règle, appliquée à un nœud qui a deux parents.',
-      lecon: '<p>Pour D : ses parents sont <b>H</b> et <b>S</b> ; ses descendants sont <b>I</b> et <b>Hy</b> (D → I → Hy). Ses non-descendants sont donc les nœuds qui restent, hors D, H et S.</p>'
-        + '<p>La condition de Markov : une fois H et S connues, D est indépendante de ses non-descendants. Elle ne dit rien des descendants.</p>',
-      q: { p: 'Une fois H et S connues, D est indépendante d\'un seul nœud. Clique dessus.', o: [
-        ['C', true, 'C n\'est ni un parent, ni un descendant de D : c\'est son seul non-descendant. D ⊥⊥ C | H, S.', 'C'],
-        ['I', false, 'I est un enfant de D, donc un descendant : la condition de Markov ne le concerne pas.', 'I'],
-        ['Hy', false, 'Hy est un descendant de D (D → I → Hy) : la condition de Markov ne le concerne pas.', 'Hy']] },
-      scene(S, r) {
-        S.dessine(reseau({ k: true, obs: ['H', 'S'], obsTexte: { H: 'connu', S: 'connu' }, st: { D: 'actif', ...(r.repondu ? { C: 'indep', I: 'gris', Hy: 'gris' } : {}) },
-          notes: r.repondu ? { C: ['⊥⊥ D | H, S', BLEU], I: ['descendant', GRIS, 0, -82], Hy: ['descendant', GRIS] } : {} }));
-      } },
+    { titre: 'La p-valeur et la conclusion',
+      cours: [
+        { texte: '<p>Rappel : la p-valeur est l\'aire à droite de X² sous la loi du khi-deux, ici à 2 ddl. Lançons le test de l\'industriel.</p>',
+          faire: 'Exécute.', action: { r: 'chisq.test(exo1)', lignes: 1 },
+          apres: '<p>X-squared = 28.491, df = 2, p-value = 6.505e-07 (e-07 : × 10⁻⁷), soit 0,00000065 : bien moins que 0,05. Même conclusion avec la valeur critique du khi-deux à 2 ddl : 28,49 &gt; 5,99.</p>',
+          scene: (S, c) => khi2(S, { ddl: 2, x2: V2.X2, crit: c.fait ? V2.crit : null, p: c.fait ? V2.p : null, ptxt: '6,5e-07' }) },
+        { texte: '<p>Pour conclure : rejeter H₀, l\'indépendance, c\'est conclure que les variables sont <b>associées</b> (liées). Le risque de cette décision est α. À l\'inverse, conserver H₀ laisse un risque β, celui de passer à côté d\'une association.</p>',
+          scene: (S) => khi2(S, { ddl: 2, x2: V2.X2, crit: V2.crit, p: V2.p, ptxt: '6,5e-07' }) }
+      ],
+      q: { p: 'Quelle conclusion écrire pour l\'industriel ?', colonne: true, o: [
+        ['Au risque 5 %, on rejette H₀ : le rang et la dispersion sont significativement associés (p = 6,5e-07). Le risque de cette décision est α = 5 %.', true, 'Décision, conclusion dans les mots de l\'énoncé, p-valeur et risque : tout y est.'],
+        ['Au risque 5 %, on rejette H₀ : le rang et la dispersion sont indépendants.', false, 'H₀ est l\'indépendance : la rejeter, c\'est conclure à l\'association. « Indépendants » est la conclusion inverse.'],
+        ['On conserve H₀, car X² = 28,49 est plus grand que 5 %.', false, 'On compare la p-valeur à α (ou X² à la valeur critique 5,99), pas X² à 5 %.']] },
+      scene: (S) => khi2(S, { ddl: 2, x2: V2.X2, crit: V2.crit, p: V2.p, ptxt: '6,5e-07' }) },
 
-    { titre: 'La factorisation', source: 'S4 · étape 3, propriétés du DAG', anim: true,
-      texte: 'La condition de Markov permet de raccourcir chaque facteur de la règle de la chaîne.',
-      lecon: H.def('Factorisation :', 'en appliquant la condition de Markov locale, la probabilité jointe se simplifie :')
-        + APD.f('P(A₁, …, Aₙ) = ∏<sub>i=1</sub><sup>n</sup> P(Aᵢ | Pa<sub>Xᵢ</sub><sup>𝒢</sup>)')
-        + '<p>Pa<sub>Xᵢ</sub><sup>𝒢</sup> : les valeurs prises par les <b>parents</b> du nœud Xᵢ dans le DAG 𝒢. '
-        + '<b>D\'où ça vient</b> : on écrit la règle de la chaîne en rangeant les variables pour que chacune vienne après ses parents (S, H, C, D, I, Hy : possible, puisqu\'il n\'y a pas de cycle). '
-        + 'Dans chaque facteur, ce qui précède sont des non-descendants ; une fois les parents connus, ils n\'apportent rien : on les <b>efface</b>.</p>',
-      q: { p: 'Dans la règle de la chaîne, le facteur de I est P(i | s, h, c, d). Que devient-il ?', o: [
-        ['P(i | d)', true, 'S, H et C sont des non-descendants de I : on les efface. Reste le parent, D.'],
-        ['P(i | s, h, c, d)', false, 'C\'est le facteur de la règle de la chaîne, sans simplification. S, H et C sont des non-descendants de I : une fois D connue, on les efface.'],
-        ['P(i)', false, 'On efface les non-descendants, pas les parents : D reste, car c\'est le parent de I.']] },
-      async scene(S, r) {
-        S.dessine(`<g>${txt(30, 36, 'Règle de la chaîne → on efface ce qui n\'est pas un parent', 'text-anchor="start" font-size="15" font-weight="800" fill="#55607a"')}`
-          + [0, 1, 2, 3].map(i => ligneChaine(i, true)).join('') + ligneChaine(5, false, true) + '</g>');
-        S.dessine(reseau({ t: 'translate(406 58) scale(.65)', st: { I: 'actif', D: 'parent' }, arcs: { 'D-I': ORANGE } }));
-        if (!r.repondu) { S.dessine(ligneChaine(4, false)); return; }
-        const g = S.dessine(ligneChaine(4, true));
-        if (r.anim) await S.apparait(g, 700);
-      } },
+    { titre: 'Lire la sortie de chisq.test',
+      cours: [
+        { texte: '<p>Les morceaux du résultat se lisent avec <code>$</code> : <code>$p.value</code> pour la p-valeur, <code>$expected</code> pour les effectifs attendus. La décision tient en une comparaison.</p>',
+          faire: 'Exécute.', action: { r: 'chisq.test(exo1)$p.value\nchisq.test(exo1)$p.value <= .05', lignes: 2 },
+          apres: '<p>6.504991e-07, puis TRUE : la p-valeur est inférieure ou égale à 0,05, on rejette H₀. (<code>.05</code> s\'écrit aussi 0.05.)</p>',
+          scene: (S, c) => console9(S, SORTIE_EXO1, c.fait ? 5 : null) }
+      ],
+      q: { p: 'Récupère la p-valeur du test de l\'industriel, puis écris la règle de rejet au risque 5 %.', r: {
+        depart: 'chisq.test(exo1)$___\nchisq.test(exo1)$p.value ___ .05',
+        choix: [
+          ['p.value', ['statistic', '$statistic est X² = 28,49, pas la p-valeur.'], ['expected', '$expected est le tableau des effectifs attendus.']],
+          ['<=', ['>=', 'C\'est l\'inverse : on rejette quand la p-valeur est PETITE. R répondrait FALSE.']]
+        ],
+        indices: ['Le morceau qui contient la p-valeur.', 'On rejette H₀ si p ≤ α.'],
+        valeurs: ['chisq.test(exo1)$p.value'],
+        ex: 'p = 6,505e-07 ≤ 0,05 : TRUE, on rejette H₀.' } },
+      scene: (S) => console9(S, SORTIE_EXO1, 5) },
 
-    { titre: 'Connexion en série', source: 'S4 · exercice des connexions',
-      texte: 'Exercice du notebook : la probabilité jointe de chacune des trois connexions du cours 8. On commence par la série.',
-      lecon: '<p>La factorisation se résume en une phrase : <b>un nœud sans parent apporte sa probabilité simple ; un nœud avec parents, sa probabilité sachant ses parents</b>. Un facteur par nœud.</p>'
-        + '<p>Connexion <b>en série</b> : X → Y → Z. X n\'a pas de parent ; le parent de Y est X ; le parent de Z est Y.</p>',
-      q: { p: 'Probabilité jointe P(X = x, Y = y, Z = z) de la connexion en série ?', colonne: true, o: [
-        ['P(x) P(y | x) P(z | y)', true, 'Un facteur par nœud : X seul, Y sachant X, Z sachant Y.'],
-        ['P(x) P(y | x) P(z | x, y)', false, 'C\'est la règle de la chaîne sans simplification. Le seul parent de Z est Y : on efface x.'],
-        ['P(x) P(y) P(z)', false, 'Ce serait vrai si les trois variables étaient indépendantes. Y a un parent (X) et Z aussi (Y) : leurs facteurs sont conditionnels.']] },
-      scene(S, r) { S.dessine(connexions({ actif: 0, formules: r.repondu ? 1 : 0 })); } },
+    { titre: 'Les conditions d\'application',
+      cours: [
+        { texte: '<p>La loi du khi-deux n\'est qu\'une approximation. Trois conditions :</p><ul>'
+            + '<li>des réalisations <b>indépendantes</b> (l\'énoncé le dit, ou pas) ;</li>'
+            + '<li>un effectif total <b>n ≥ 50</b> ;</li>'
+            + '<li>tous les effectifs attendus <b>c<sub>i,j</sub> ≥ 5</b>.</li></ul>'
+            + '<p>Sinon : fusionner des modalités (mais le test ne porte plus sur les mêmes variables), corriger, utiliser un test exact ou une p-valeur simulée (niveaux suivants). Le test ne s\'applique pas non plus à des échantillons appariés, et ne tient pas compte d\'un ordre éventuel des modalités.</p>',
+          faire: 'Exécute.', action: { r: 'sum(exo1)\nchisq.test(exo1)$expected\nall(chisq.test(exo1)$expected >= 5)', lignes: 3 },
+          apres: '<p>n = 1350 ≥ 50 et tous les attendus ≥ 5 (le plus petit vaut 44,44) : les conditions sont remplies pour l\'industriel. <code>all</code> répond TRUE si toutes les cases vérifient la condition.</p>',
+          scene: (S) => montreTableau(S, EXO1, { seulAtt: true, marges: false, titre: 'exo1 : effectifs attendus, tous ≥ 5' }) }
+      ],
+      q: { p: 'Couleur des yeux × couleur des cheveux de 120 personnes (<code>tab_yeux_cheveux</code>, 4 × 4) : affiche les effectifs attendus, arrondis à 2 décimales. (<code>suppressWarnings</code> fait taire l\'avertissement de R sur l\'approximation.)', r: {
+        depart: 'chi_yeux_cheveux <- suppressWarnings(\n  chisq.test(tab_yeux_cheveux, correct = FALSE)\n)\nround(chi_yeux_cheveux$___, 2)',
+        choix: [['expected', ['observed', '$observed redonne le tableau observé.'], ['residuals', '$residuals contient les résidus, pas les effectifs attendus.']]],
+        indices: ['Attendu se dit expected.', 'Le morceau $expected.'],
+        valeurs: ['sum(chi_yeux_cheveux$expected < 5)'],
+        ex: 'n = 120 ≥ 50, mais 6 cases sur 16 attendent moins de 5 personnes (dont 4 moins de 3) : le khi-deux n\'est pas fiable ici. Il faudra un test exact (niveau 4).' } },
+      scene: (S) => montreTableau(S, YC, { seulAtt: true, cw: 100, ch: 44, coul: (i, j) => YC.att[i][j] < 5 ? '#fee2e2' : '#fff', titre: 'tab_yeux_cheveux : effectifs attendus (en rouge : moins de 5)' }) },
 
-    { titre: 'Connexion divergente', source: 'S4 · exercice des connexions',
-      texte: 'Deuxième connexion : les flèches partent du nœud du milieu.',
-      lecon: '<p>Connexion <b>divergente</b> : X ← Y → Z. Y n\'a pas de parent ; Y est le parent de X et de Z.</p>'
-        + '<p>Même règle : un nœud sans parent apporte sa probabilité simple ; un nœud avec parents, sa probabilité sachant ses parents.</p>',
-      q: { p: 'Probabilité jointe de la connexion divergente ?', colonne: true, o: [
-        ['P(y) P(x | y) P(z | y)', true, 'Y n\'a pas de parent : P(y). X et Z ont chacun Y pour parent : P(x | y) et P(z | y).'],
-        ['P(x) P(y | x) P(z | y)', false, 'C\'est la série. Ici les flèches partent de Y : Y n\'a pas de parent, et c\'est le parent de X et de Z.'],
-        ['P(x) P(z) P(y | x, z)', false, 'C\'est la convergente, où les flèches arrivent sur Y. Dans la divergente, elles partent de Y.']] },
-      scene(S, r) { S.dessine(connexions({ actif: 1, formules: r.repondu ? 2 : 1 })); } },
-
-    { titre: 'Connexion convergente', source: 'S4 · exercice des connexions',
-      texte: 'Dernière connexion : les deux flèches arrivent sur le nœud du milieu.',
-      lecon: '<p>Connexion <b>convergente</b> : X → Y ← Z. X et Z n\'ont pas de parent ; Y en a deux, X et Z.</p>'
-        + '<p>C\'est la connexion de H → D ← S dans le réseau du diabète.</p>',
-      q: { p: 'Probabilité jointe de la connexion convergente ?', colonne: true, o: [
-        ['P(x) P(z) P(y | x, z)', true, 'X et Z, sans parent, apportent P(x) et P(z) ; Y apporte sa probabilité sachant ses deux parents.'],
-        ['P(y) P(x | y) P(z | y)', false, 'C\'est la divergente. Ici, Y n\'est parent de personne : il a deux parents, X et Z.'],
-        ['P(x) P(y | x) P(z | y)', false, 'C\'est la série. Ici Z n\'a pas de parent, et Y en a deux : P(y | x, z).']] },
-      scene(S, r) { S.dessine(connexions({ actif: 2, formules: r.repondu ? 3 : 2 })); } },
-
-    { titre: 'Le réseau du diabète', source: 'S4 · exercice P(c, d, h, hy, i, s)', anim: true,
-      texte: 'Exercice du notebook : écrire la probabilité jointe P(c, d, h, hy, i, s) du réseau du diabète. On la construit nœud par nœud.',
-      lecon: '<p>Parents : S et H n\'en ont pas ; C a S ; <b>D a H et S</b> ; I a D ; Hy a I. Un facteur par nœud, conditionné par ses parents. '
-        + 'La scène construit les premiers facteurs en surlignant chaque nœud (violet) et ses parents (orange).</p>',
-      q: { p: 'Quel est le facteur de D ?', o: [
-        ['P(d | h, s)', true, 'Les deux flèches qui arrivent sur D partent de H et de S.'],
-        ['P(d | s)', false, 'Il manque H : la flèche H → D fait de H un parent de D.'],
-        ['P(d | h, s, c)', false, 'C n\'est pas un parent de D (aucune flèche C → D) : la condition de Markov l\'efface.']] },
-      async scene(S, r) {
-        if (!r.repondu) await construire(S, 0, 4, r.anim, { trou: 3, trouA: 4, ici: 3 });
-        else await construire(S, 3, 4, r.anim, { ici: 3 });
-      } },
-
-    { titre: 'À toi : le dernier facteur', source: 'S4 · exercice P(c, d, h, hy, i, s)', anim: true,
-      texte: 'Le facteur de I est P(i | d), comme au début du niveau. Il reste Hy.',
-      lecon: '<p>Un facteur s\'écrit P(<i>valeur du nœud</i> | <i>valeurs de ses parents</i>), en minuscules. Une seule flèche arrive sur Hy.</p>',
-      q: { p: 'Écris le facteur de Hy.', saisie: {
-        verifier: v => { const n = s => String(s).toLowerCase().replace(/\s+/g, ''); return n(v) === 'p(hy|i)' ? true : 'Forme P(hy | …) : derrière la barre, la valeur du parent de Hy.'; },
-        aide: 'P(… | …)', essai: 'P(hy | i)',
-        ex: 'Le parent de Hy est I : P(hy | i). La loi jointe est complète : P(c, d, h, hy, i, s) = P(s) P(h) P(c | s) P(d | h, s) P(i | d) P(hy | i).' } },
-      async scene(S, r) {
-        if (!r.repondu) await construire(S, 4, 6, r.anim, { trou: 5, trouA: 6, ici: 5 });
-        else await construire(S, 5, 6, r.anim, { ici: 5 });
-      } },
-
-    { titre: 'Deux variables au lieu de cinq', source: 'S4 · étape 3, propriétés du DAG',
-      texte: 'Combien a-t-on gagné ?',
-      lecon: '<p>Dans la règle de la chaîne, le dernier facteur dépendait de cinq variables : 2⁵ = 32 situations. '
-        + 'Dans la factorisation, le facteur le plus lourd est P(d | h, s) : il dépend de <b>deux</b> variables au lieu de cinq. Sa table a une colonne par situation de (H, S).</p>',
-      q: { p: 'Combien de situations des parents la table de D doit-elle couvrir ?', saisie: {
-        verifier: APD.nombre(4, 0, 'H a deux valeurs, S aussi : 2 × 2.'), aide: 'un nombre entier', essai: '4',
-        ex: '2² = 4 situations de (H, S) : quatre colonnes au lieu de 32. Tu les rempliras au niveau 3.' } },
-      async scene(S, r) {
-        S.dessine(`<g>${txt(230, 60, 'Règle de la chaîne', 'font-size="18" font-weight="800" fill="#b42318"')}${txt(230, 84, 'P(hy | s, h, c, d, i)', 'font-size="16" fill="#33415f"')}`
-          + cases(90, 105, 32, 8, 30, '#fca5a5') + txt(230, 290, '2⁵ = 32 colonnes', 'font-size="18" font-weight="800" fill="#b42318"')
-          + txt(660, 60, 'Factorisation', `font-size="18" font-weight="800" fill="${VIOLET}"`) + txt(660, 84, 'P(d | h, s)', 'font-size="16" fill="#33415f"')
-          + txt(660, 290, r.repondu ? '2² = 4 colonnes' : '? colonnes', `font-size="18" font-weight="800" fill="${r.repondu ? VIOLET : GRIS}"`) + '</g>');
-        if (!r.repondu) return;
-        const g = S.dessine(`<g>${cases(591, 160, 4, 4, 30, VIOLET)}</g>`);
-        if (r.anim) await S.apparait(g, 500);
-      } },
-
-    { titre: 'Le piège', source: 'S4 · étape 3',
-      texte: 'La factorisation est-elle une approximation ?',
-      lecon: '<p>La factorisation n\'est pas une approximation commode : elle est <b>exacte si le DAG est le bon</b>. '
-        + 'Toute la qualité des réponses du réseau dépend donc du graphe construit au cours 8.</p>',
-      q: { p: 'Si le graphe du cours 8 avait oublié un arc réel, que vaudrait la factorisation ?', colonne: true, o: [
-        ['Elle serait fausse : elle n\'est exacte que si le DAG est le bon', true, 'Avec un arc oublié, on effacerait du conditionnement une variable qui compte : les produits ne donneraient plus la vraie loi jointe.'],
-        ['Toujours exacte : c\'est un théorème', false, 'Le théorème suppose que la condition de Markov vaut pour ce DAG. Avec un arc oublié, on efface une variable qui comptait.'],
-        ['Une approximation, de toute façon', false, 'Avec le bon DAG, elle n\'est pas approchée : elle est exacte. Elle ne devient fausse que si le graphe l\'est.']] },
-      async scene(S, r) {
-        await construire(S, 6, 6, false);
-        if (!r.repondu) return;
-        const t = S.dessine(APD.tampon(720, 165, 'EXACTE SI LE DAG EST BON', VIOLET));
-        if (r.anim) await S.apparait(t, 400);
-      } },
-
-    { titre: 'La couverture de Markov', source: 'S4 · étape 3, propriétés du DAG', anim: true,
-      texte: 'Deuxième propriété du DAG : les nœuds qui « entourent » un nœud.',
-      lecon: H.def('Couverture de Markov d\'un nœud :', 'elle est composée de :')
-        + '<ul><li>ses <b>parents</b> dans le DAG ;</li><li>ses <b>enfants</b> dans le DAG ;</li><li>les <b>parents communs de ses enfants</b> (les autres parents de ses enfants).</li></ul>'
-        + '<p>Couverture de S : S n\'a pas de parent ; ses enfants sont C et D. Il reste à chercher les autres parents de C et de D.</p>',
-      q: { p: 'Clique sur le nœud qui complète la couverture de S.', o: [
-        ['H', true, 'H est l\'autre parent de D, enfant de S. La couverture de S est {C, D, H}.', 'H'],
-        ['I', false, 'I est un enfant de D, pas un parent : il n\'entre pas dans la couverture de S.', 'I'],
-        ['Hy', false, 'Hy n\'est relié à S que de loin (S → D → I → Hy) : ni parent, ni enfant, ni autre parent d\'un enfant de S.', 'Hy']] },
-      async scene(S, r) {
-        S.dessine(reseau({ k: true, st: { S: 'actif', C: 'enfant', D: 'enfant' }, arcs: { 'S-C': TEAL, 'S-D': TEAL }, notes: { C: ['enfant', TEAL], D: ['enfant', TEAL] } }));
-        if (!r.repondu) return;
-        const g = S.dessine(`<g>${reseau({ seuls: ['H'], st: { H: 'copar' }, notes: { H: ['autre parent de D', ROSE, -42] } })}${APD.arc(P.H, P.D, { oriente: true, r: RN, couleur: ROSE, ep: 5 })}`
-          + pastille(720, 365, 'couverture de S = {C, D, H}', VIOLET) + '</g>');
-        if (r.anim) await S.apparait(g, 500);
-      } },
-
-    { titre: 'À toi : la couverture de D', source: 'S4 · étape 3, propriétés du DAG',
-      texte: 'Même recette pour D.',
-      lecon: '<p>Couverture de D = ses <b>parents</b> + ses <b>enfants</b> + les <b>autres parents de ses enfants</b>. Attention : un petit-enfant n\'est pas un enfant.</p>',
-      q: { p: 'Quelle est la couverture de Markov de D ?', o: [
-        ['{H, S, I}', true, 'Parents H et S, enfant I ; I n\'a pas d\'autre parent que D.'],
-        ['{H, S, I, Hy}', false, 'Hy est un petit-enfant de D, pas un enfant : il n\'entre pas dans la couverture.'],
-        ['{H, S, C, I}', false, 'C est un enfant de S, pas de D : C n\'est ni parent, ni enfant de D, ni parent d\'un enfant de D.']] },
-      scene(S, r) {
-        S.dessine(reseau({ st: { D: 'actif', ...(r.repondu ? { H: 'parent', S: 'parent', I: 'enfant' } : {}) },
-          arcs: r.repondu ? { 'H-D': ORANGE, 'S-D': ORANGE, 'D-I': TEAL } : {}, notes: r.repondu ? { H: ['parent', ORANGE], S: ['parent', ORANGE], I: ['enfant', TEAL] } : {} }));
-        if (r.repondu) S.dessine(pastille(720, 365, 'couverture de D = {H, S, I}', VIOLET));
-      } },
-
-    { titre: 'Pourquoi les autres parents ?', source: 'S4 · étape 3, propriétés du DAG',
-      texte: 'Les deux premières parties de la couverture sont naturelles. La troisième vient de la connexion convergente.',
-      lecon: '<p>H et S ne sont reliées par <b>aucun arc</b> : elles sont indépendantes (tests du cours 8). Mais H → D ← S est une connexion <b>convergente</b> : '
-        + 'dès que leur enfant commun D est connu, H renseigne sur S. C\'est pour cela que les autres parents d\'un enfant font partie de la couverture.</p>',
-      q: { p: 'H → D ← S. Quand H et S deviennent-elles dépendantes ?', o: [
-        ['Quand D est connue', true, 'Connaître l\'effet commun relie ses deux causes : c\'est la connexion convergente. Le niveau 4 le montrera avec des nombres.'],
-        ['Jamais : il n\'y a pas d\'arc entre elles', false, 'Sans arc, elles sont indépendantes tant que D est inconnue. Mais connaître D les relie : c\'est la connexion convergente.'],
-        ['Toujours', false, 'Les tests du cours 8 ont trouvé H et S indépendantes quand D n\'est pas fixée.']] },
-      async scene(S, r) {
-        S.dessine(reseau({ st: { H: 'copar', S: 'actif', D: 'enfant' }, obs: r.repondu ? ['D'] : [], obsTexte: { D: 'connu' }, arcs: { 'H-D': ROSE, 'S-D': TEAL } }));
-        if (!r.repondu) return;
-        const g = S.dessine(`<g>${D.fleche(525, 34, 338, 34, { couleur: ROSE, pointille: true })}${D.fleche(338, 34, 525, 34, { couleur: ROSE, pointille: true })}`
-          + txt(430, 20, 'H renseigne sur S', `font-size="13.5" font-weight="800" fill="${ROSE}"`) + '</g>');
-        if (r.anim) await S.apparait(g, 500);
-      } },
+    { titre: 'Un deuxième cas : les photographies',
+      cours: [
+        { texte: '<p>Des photographies sont tirées avec deux <b>procédés</b>, A et B, puis classées en trois <b>catégories</b> : satisfaisantes (S), surexposées (SUE), sous-exposées (SE). Échantillonnage indépendant. Le tableau : <code>exo2</code>.</p>'
+            + APD.f('H<sub>0</sub> : procédé et catégorie indépendants &nbsp; contre &nbsp; H<sub>1</sub> : ils sont associés'),
+          faire: 'Exécute.', action: { r: 'sum(exo2)\nchisq.test(exo2)$expected\nchisq.test(exo2)\nchisq.test(exo2)["p.value"]', lignes: 4 },
+          apres: '<p>n = 280 ≥ 50, attendus 117,5 / 13,5 / 9, tous ≥ 5 : conditions remplies. X² = 0,662 avec 2 ddl, p = 0,718.</p>',
+          scene: (S, c) => montreTableau(S, EXO2, { att: c.fait, marges: !c.fait, titre: 'exo2 : 280 photographies' }) }
+      ],
+      q: { p: 'Quelle conclusion écrire pour les photographies (p = 0,718) ?', colonne: true, o: [
+        ['Au risque 5 %, on ne rejette pas H₀ : aucune association significative entre procédé et catégorie (p = 0,718). Le risque de cette décision est β, qu\'il faudrait évaluer.', true, 'p &gt; α : on conserve H₀, avec un risque de deuxième espèce β.'],
+        ['Le procédé et la catégorie sont indépendants : c\'est démontré.', false, 'Conserver H₀ ne la démontre pas : on n\'a pas de preuve d\'association, c\'est tout.'],
+        ['On rejette H₀ car p = 0,718 est plus grand que 0,05.', false, 'C\'est l\'inverse : on rejette quand la p-valeur est PLUS PETITE que α.']] },
+      scene: (S) => khi2(S, { ddl: 2, x2: V2.X22, crit: V2.crit, p: V2.p2 }) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu sais écrire la loi jointe d\'un réseau bayésien et trouver la couverture de Markov d\'un nœud.'
-        + H.cle('<b>condition de Markov locale</b> : une variable est indépendante de ses non-descendants sachant ses parents. D\'où la <b>factorisation</b> : '
-          + 'P(A₁, …, Aₙ) = ∏ P(Aᵢ | parents de Xᵢ), un facteur par nœud. Série : P(x) P(y | x) P(z | y) ; divergente : P(y) P(x | y) P(z | y) ; convergente : P(x) P(z) P(y | x, z). '
-          + 'Diabète : P(c, d, h, hy, i, s) = P(s) P(h) P(c | s) P(d | h, s) P(i | d) P(hy | i), exacte si le DAG est le bon. '
-          + '<b>Couverture de Markov</b> = parents + enfants + autres parents des enfants (S : {C, D, H} ; D : {H, S, I}).'),
-      async scene(S) { await construire(S, 6, 6, false); } }
+      texte: 'Tu sais faire le test du khi-deux d\'indépendance dans R avec chisq.test.'
+        + H.cle('H₀ : X et Y indépendants, H₁ : associés. X² = Σ (observé − attendu)² / attendu, khi-deux à (I − 1)(J − 1) ddl. '
+          + '<code>chisq.test(exo1)</code>, <code>chisq.test(exo1)$expected</code>, <code>chisq.test(exo1)$p.value &lt;= .05</code>. '
+          + 'Conditions : réalisations indépendantes, <code>sum(exo1)</code> ≥ 50, <code>all(chisq.test(exo1)$expected &gt;= 5)</code>. Rejet : risque α ; non-rejet : risque β.'),
+      scene: (S) => khi2(S, { ddl: 2, x2: V2.X2, crit: V2.crit }) }
   ]
 });
 
-/* =====================================================================
-   Niveau 3 · Estimer les tables — maximum de vraisemblance = fréquences, une colonne par situation des parents,
-   lecture en colonne, table à deux parents, bn.fit, prop.table, bn.fit.barchart, la question type 1 / type 2.
-   S4, cellules 10 à 15. Comptages et proportions exécutés en R de base sur Diabete_dataset.rds :
-   S : 4694 / 5306 ; H : 547 / 9453 ; C×S : 4063, 631 | 826, 4480 ; D×(H, S) : 245/16, 4144/289, 131/155, 505/4515 ;
-   I×D : 786, 4239 | 60, 4915 ; Hy×I : 473, 373 | 1388, 7766. Les proportions coïncident avec la sortie de bn.fit du notebook.
-   ===================================================================== */
-function barre10000(y, nom, oui, non, p) {
-  const x0 = 120, w = 660, wo = oui / 10000 * w;
-  return `<g>${txt(x0 - 20, y + 26, nom, `text-anchor="end" font-size="26" font-weight="800" fill="${VIOLET}"`)}`
-    + `<rect x="${x0}" y="${y}" width="${wo}" height="40" fill="${VIOLET}"/><rect x="${x0 + wo}" y="${y}" width="${w - wo}" height="40" fill="#ddd6fe"/>`
-    + txt(x0, y - 10, `OUI : ${oui.toLocaleString('fr-FR')}`, `text-anchor="start" font-size="15" font-weight="800" fill="${VIOLET}"`)
-    + txt(x0 + w, y - 10, `NON : ${non.toLocaleString('fr-FR')}`, 'text-anchor="end" font-size="15" font-weight="700" fill="#55607a"')
-    + txt(x0 + w / 2, y + 66, `P(${nom} = OUI) = ${p}`, `font-size="18" font-weight="800" fill="${p.includes('?') ? GRIS : ENCRE}"`) + '</g>';
-}
-const COUT_D = { col: ['S=OUI, H=OUI', 'S=OUI, H=NON', 'S=NON, H=OUI', 'S=NON, H=NON'], p: [0.939, 0.935, 0.458, 0.101] };
-function barresD(k = 1) {
-  let h = `<path d="M90 320H830" stroke="#55607a" stroke-width="2"/>${txt(60, 84, '1', 'font-size="13" fill="#55607a"')}<path d="M80 80H830" stroke="#d6deee" stroke-dasharray="4 4"/>`;
-  COUT_D.p.forEach((p, i) => {
-    const x = 180 + i * 190, hh = 240 * p * k;
-    h += `<rect x="${x - 50}" y="${320 - hh}" width="100" height="${hh}" rx="6" fill="${i < 2 ? VIOLET : '#a78bfa'}"/>`
-      + txt(x, 312 - hh, num3(p), 'font-size="16" font-weight="800" fill="#1b2440"') + txt(x, 342, COUT_D.col[i].split(', ')[1], 'font-size="14" font-weight="700" fill="#33415f"');
+/* ====================================================================================================
+   Niveau 3 · Yates et les résidus (S8 : correction de Yates, chisq.test(correct =), $residuals, $stdres, barplot + abline ;
+   cas 1 : mosaicplot(exo1, shade = TRUE, type = "pearson"), vcd::assoc(exo1))
+   ==================================================================================================== */
+const PRELUDE3 = [R_SOURIS, R_EXO1].join('\n');
+const V3 = { X2: 6.878114, p: 0.008725761, X2y: 5.362531, py: 0.02057389, resid: [[-0.8856896, 1.446325], [1.0447024, -1.705992]], z: 2.622616 };
+const SORTIE_YATES = ['> chi_souris', '        Pearson\'s Chi-squared test   X-squared = 6.8781, p = 0.008726', '> chisq.test(tab_souris, correct = TRUE)', '',
+  '   Pearson\'s Chi-squared test with Yates\' continuity correction', '', 'data:  tab_souris', 'X-squared = 5.3625, df = 1, p-value = 0.02057'];
+/* diagramme en barres de résidus standardisés, avec les lignes ±2 */
+function barresZ(S, vals, noms, o = {}) {
+  const base = 200, ech = o.ech || 40, x0 = 450 - (vals.length - 1) * (o.pas || 140) / 2, pas = o.pas || 140, w = o.w || 80;
+  let s = `<path d="M110 ${base}H790" stroke="${GRIS}" stroke-width="2"/>`;
+  [2, -2].forEach(v => { s += `<path d="M110 ${base - v * ech}H790" stroke="${ROUGE}" stroke-width="2" stroke-dasharray="8 6"/>` + D.txt(100, base - v * ech + 5, v > 0 ? '+2' : '−2', `font-size="15" font-weight="800" fill="${ROUGE}" text-anchor="end"`); });
+  vals.forEach((v, i) => {
+    const x = x0 + i * pas, h = Math.max(-4.6, Math.min(4.6, v)) * ech, fort = Math.abs(v) > 2;
+    s += `<rect x="${x - w / 2}" y="${Math.min(base, base - h)}" width="${w}" height="${Math.abs(h)}" fill="${v > 0 ? (fort ? '#93c5fd' : '#dbeafe') : (fort ? '#fca5a5' : '#fee2e2')}" stroke="${v > 0 ? BLEU : ROUGE}" stroke-width="2"/>`
+      + D.txt(x, v > 0 ? base - h - 8 : base - h + 22, virg(v, 2), `font-size="15" font-weight="800" fill="${ENCRE}"`)
+      + D.txt(x, v > 0 ? base + 24 : base - 12, noms[i], `font-size="13" font-weight="700" fill="${ENCRE}"`);
   });
-  return h + txt(275, 372, 'S = OUI', `font-size="16" font-weight="800" fill="${VIOLET}"`) + txt(655, 372, 'S = NON', 'font-size="16" font-weight="800" fill="#7c3aed"')
-    + txt(450, 40, 'P(D = OUI) dans chaque situation des parents', 'font-size="16" font-weight="800" fill="#55607a"');
+  if (o.titre) s += D.txt(450, 26, o.titre, `font-size="16" font-weight="800" fill="${ENCRE}"`);
+  S.dessine(`<g>${s}</g>`);
 }
-const SORTIE_C = ['  Parameters of node C (multinomial distribution)', '', 'Conditional probability table:', ' ', '     S', 'C           OUI       NON', '  OUI 0.8655731 0.1556728', '  NON 0.1344269 0.8443272'];
-const SORTIE_HY = ['  Parameters of node Hy (multinomial distribution)', '', 'Conditional probability table:', ' ', '     I', 'Hy          OUI       NON', '  OUI 0.5591017 0.1516277', '  NON 0.4408983 0.8483723'];
-const SORTIE_ID = ['     D', 'I           OUI       NON', '  OUI 0.1564179 0.0120603', '  NON 0.8435821 0.9879397'];
-const SORTIE_CS = ['     S', 'C           OUI       NON', '  OUI 0.8655731 0.1556728', '  NON 0.1344269 0.8443272'];
-function barchartD() {
-  const P4 = [['H=OUI, S=OUI', 0.939], ['H=NON, S=OUI', 0.935], ['H=OUI, S=NON', 0.458], ['H=NON, S=NON', 0.101]];
-  let h = txt(450, 26, 'bn.fit.barchart(rb$D) : un panneau par situation des parents', `font-size="15" font-weight="800" fill="#55607a" ${D.MONO}`);
-  P4.forEach(([t, p], i) => {
-    const x = 40 + (i % 2) * 430, y = 42 + Math.floor(i / 2) * 170, w = 300;
-    h += `<rect x="${x}" y="${y}" width="400" height="150" rx="10" fill="#fff" stroke="#c3cde0" stroke-width="2"/><rect x="${x}" y="${y}" width="400" height="26" rx="10" fill="#ede4ff"/>`
-      + txt(x + 200, y + 18, t, `font-size="14" font-weight="800" fill="${VIOLET}"`)
-      + txt(x + 46, y + 66, 'OUI', 'text-anchor="end" font-size="14" font-weight="700" fill="#33415f"') + txt(x + 46, y + 106, 'NON', 'text-anchor="end" font-size="14" font-weight="700" fill="#33415f"')
-      + `<rect x="${x + 56}" y="${y + 50}" width="${w * p}" height="24" fill="${VIOLET}"/><rect x="${x + 56}" y="${y + 90}" width="${w * (1 - p)}" height="24" fill="#a78bfa"/>`
-      + `<path d="M${x + 56} ${y + 124}H${x + 56 + w}" stroke="#55607a"/>` + txt(x + 56, y + 140, '0', 'font-size="11" fill="#55607a"') + txt(x + 56 + w, y + 140, '1', 'font-size="11" fill="#55607a"');
+/* la mosaïque d'exo1 : largeur ∝ total de la ligne, hauteur ∝ proportion ; bleu : résidu > 2, rouge : résidu < −2 */
+function mosaique(S, o = {}) {
+  const x0 = 170, y0 = 60, W = 560, Hh = 270, gap = 8, tot = EXO1.n;
+  let s = '', x = x0;
+  EXO1.lignes.forEach((l, i) => {
+    const w = (W - 2 * gap) * EXO1.ml[i] / tot; let y = y0;
+    EXO1.cols.forEach((c, j) => {
+      const h = (Hh - gap) * EXO1.val[i][j] / EXO1.ml[i], r = EXO1.resid[i][j];
+      const fond = !o.couleur ? '#f1f5f9' : r > 2 ? '#93c5fd' : r < -2 ? '#fca5a5' : '#fff';
+      s += `<rect x="${x}" y="${y}" width="${w}" height="${Math.max(h, 2)}" fill="${fond}" stroke="${ENCRE}" stroke-width="1.5" ${o.couleur && r < -2 ? 'stroke-dasharray="6 4"' : ''}/>`;
+      if (h > 16) s += D.txt(x + w / 2, y + Math.min(h / 2 + 6, 26), `${c} : ${EXO1.val[i][j]}`, `font-size="13" font-weight="700" fill="${ENCRE}"`);
+      else s += D.txt(x + w / 2, y + h + 18, `${c} : ${EXO1.val[i][j]}${o.couleur ? ` (résidu ${virg(r, 2)})` : ''}`, `font-size="13" font-weight="800" fill="${r > 2 ? BLEU : r < -2 ? ROUGE : ENCRE}"`);
+      y += h + gap;
+    });
+    s += D.txt(x + w / 2, y0 - 12, l, `font-size="15" font-weight="800" fill="${ENCRE}"`);
+    x += w + gap;
   });
-  return h;
+  if (o.couleur) s += D.txt(450, 384, 'bleu : résidu > 2, plus que l\'attendu · rouge (tirets) : résidu < −2, moins que l\'attendu', `font-size="14" font-weight="700" fill="${GRIS}"`);
+  S.dessine(`<g>${s}</g>`);
 }
-function dossier3(r) {
-  let t = '';
-  if (vu(r, 1)) t += H.champ('S (sans parent)', '0,4694 / 0,5306', neuf(r, 1)) + H.champ('H (sans parent)', '0,0547 / 0,9453', neuf(r, 1));
-  if (vu(r, 2)) t += H.champ('C | S=OUI · S=NON', '0,866 · 0,156', neuf(r, 2));
-  if (vu(r, 3)) t += H.champ('I | D=OUI', '0,156 / 0,844', neuf(r, 3));
-  if (vu(r, 6)) t += H.champ('D=OUI | 4 situations', '0,939 · 0,935 · 0,458 · 0,101', neuf(r, 6));
-  if (vu(r, 9)) t += H.champ('Hy=OUI | I=OUI · I=NON', '0,559 · 0,152', neuf(r, 9));
-  let rr = '';
-  if (vu(r, 8)) rr += H.champ('Estimer', 'bn.fit(dag, diabete, method = \'mle\')', neuf(r, 8));
-  if (vu(r, 10)) rr += H.champ('En R de base', 'prop.table(table(…), margin = 2)', neuf(r, 10));
-  if (vu(r, 11)) rr += H.champ('Tracer', 'bn.fit.barchart(rb$I)', neuf(r, 11));
-  return H.env('data', 'Les données', '10 000 patients', H.champ('Méthode', 'fréquences (mle)') + H.champ('Règle', 'compter dans chaque colonne'))
-    + (t ? H.env('paquet', 'Les tables', 'une colonne = une situation des parents', t) : '') + (rr ? H.env('segment', 'Dans R', 'bnlearn ou R de base', rr) : '')
-    + (r.i < 1 ? H.vide('Les tables remplies s\'ajouteront ici.') : '');
+
+const SCRIPT3 = [
+  [1, '# Sans, puis avec la correction de Yates'], [1, 'chi_souris <- chisq.test(tab_souris, correct = FALSE)'], [1, 'chisq.test(tab_souris, correct = TRUE)'],
+  [3, '# Résidus de Pearson et résidus standardisés'], [3, 'chi_souris$residuals'], [4, 'chi_souris$stdres'],
+  [4, 'barplot(as.vector(chi_souris$stdres), …)'], [4, 'abline(h = c(-2, 2), lty = 2)'],
+  [5, 'mosaicplot(exo1, shade = TRUE,type="pearson")'], [5, 'vcd::assoc(exo1)']
+];
+function panneau3(r) {
+  const nb = [H.champ('souris', 'X² sans correction : 6,878')];
+  if (fait(r, 1)) nb.push(H.champ('chisq.test', 'avec Yates 5,36 (p = 0,0206) ; sans 6,88 (p = 0,0087)', r.i === 1 ? 'new' : ''));
+  if (fait(r, 2)) nb.push(H.champ('avec Yates', '5,3625', r.i === 2 ? 'new' : ''));
+  if (fait(r, 3)) nb.push(H.champ('résidus', '−0,89 · 1,45 · 1,04 · −1,71', r.i === 3 ? 'new' : ''));
+  if (fait(r, 4)) nb.push(H.champ('stdres', '±2,62 : au-delà de 2', r.i === 4 ? 'new' : ''));
+  return script(SCRIPT3, r) + H.env('data', 'Le test', 'H₀ : exposition et tumeur indépendantes · H₁ : associées · α = 5 %', nb.join(''));
 }
 
 JEU.niveau('m9-n3', {
-  panneauTitre: 'Le dossier',
-  description: 'Les comptages des 10 000 patients deviennent les tables de probabilités du réseau',
-  astuce: 'Lis « Le cours » avant de répondre. Pour un nombre, la virgule ou le point conviennent. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier3,
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRELUDE3, paquets: ['vcd'] },
+  description: 'Le tableau des souris, la loi du khi-deux à 1 degré de liberté avec et sans correction de Yates, puis les résidus standardisés en barres avec les lignes ±2 et la mosaïque colorée d\'un tableau 3 × 2',
+  astuce: 'Les résidus disent quelles cases font l\'association : en bleu, plus que l\'attendu ; en rouge, moins. Au-delà de ±2, l\'écart compte. Choisis le code dans les menus : il tourne pour de vrai.',
+  panneau: panneau3,
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Le graphe est là, la forme de la loi jointe aussi. Mais les tables sont encore <b>vides</b>.
-        <p>Ta mission : les remplir à partir des <b>10 000 patients</b>, à la main d'abord (en comptant), puis avec R, comme le notebook. Tu sauras aussi les <b>lire</b> sans te tromper de sens.</p>`,
-      async scene(S, r) {
-        S.dessine(reseau());
-        S.dessine(`<g><rect x="760" y="30" width="125" height="64" rx="12" fill="#f7f3ff" stroke="${VIOLET}" stroke-width="2"/>${txt(822, 56, '10 000', 'font-size="18" font-weight="800" fill="#1b2440"')}${txt(822, 80, 'patients', 'font-size="14" fill="#33415f"')}</g>`);
-        await poserTables(S, r.anim, NOEUDS, Object.fromEntries(NOEUDS.map(n => [n, { vide: true }])));
-      } },
+      texte: `Retour aux <b>souris</b> : l'exposition à la fumée et l'apparition d'une tumeur sont-elles associées ? Le tableau <code>tab_souris</code> est prêt.
+        ${APD.f('H<sub>0</sub> : exposition et tumeur indépendantes &nbsp; contre &nbsp; H<sub>1</sub> : elles sont associées')}
+        <p>Sans correction, X² = 6,878. Mais avec <code>correct = TRUE</code>, R répond 5,36. Qui a raison ?</p>
+        <p>Ta mission : comprendre la <b>correction de Yates</b>, puis lire les <b>résidus</b>, qui disent quelles cases font l'association.</p>`,
+      scene: (S, r) => montreTableau(S, SOURIS, { att: true, anim: r.anim, legende: 'noir : observé · vert : attendu sous indépendance' }) },
 
-    { titre: 'Compter les fréquences', source: 'S4 · cellule 10 (bn.fit, mle)',
-      texte: 'Commençons par les deux nœuds sans parent.',
-      lecon: H.def('Méthode :', 'chaque nœud reçoit la table de ses probabilités <b>sachant ses parents</b>, estimée par <b>maximum de vraisemblance</b> '
-        + '(en anglais <i>maximum likelihood estimation</i>, d\'où <code>mle</code>), c\'est-à-dire par les <b>fréquences observées</b> (cours 2).')
-        + '<p>Nœud sans parent : on compte sur les 10 000 patients. S = OUI chez 4 694 d\'entre eux :</p>' + APD.f(`P(S = OUI) = ${APD.frac('4 694', '10 000')} = 0,4694`),
-      q: { p: 'H = OUI chez 547 patients sur 10 000. Que vaut P(H = OUI) ?', saisie: {
-        verifier: APD.nombre(0.0547, 0.00005, 'Divise le nombre de patients avec H = OUI par le nombre total de patients.'), aide: 'un nombre, par exemple 0,25', essai: '0,0547',
-        ex: '547 / 10 000 = 0,0547 : un parent diabétique chez 5,47 % des patients. La table de H est (0,0547 ; 0,9453).' } },
-      scene(S, r) { S.dessine(barre10000(90, 'S', 4694, 5306, '0,4694') + barre10000(240, 'H', 547, 9453, r.repondu ? '0,0547' : '?')); } },
+    { titre: 'Une surprise : la correction de Yates',
+      cours: [
+        { texte: '<p>Comparons le test sans correction et avec correction.</p>',
+          faire: 'Exécute.', action: { r: 'chi_souris <- chisq.test(tab_souris, correct = FALSE)\nchi_souris\nchisq.test(tab_souris, correct = TRUE)', lignes: 3 },
+          apres: '<p>6,878 sans correction, 5,3625 avec : la sortie le dit, « with Yates\' continuity correction ». Pour un tableau <b>2 × 2</b>, <code>correct = TRUE</code> est le défaut : R applique une <b>correction de continuité</b>, celle de Yates.</p>',
+          scene: (S, c) => console9(S, SORTIE_YATES, c.fait ? [1, 7] : null) },
+        { texte: '<p>L\'argument <code>correct</code> la règle : <code>TRUE</code> (le défaut) ou <code>FALSE</code>. R n\'applique la correction <b>que</b> pour les tableaux 2 × 2, et jamais quand la p-valeur est simulée (niveau suivant).</p>',
+          faire: 'Exécute, puis passe à FALSE et relance.', action: { r: 'chisq.test(tab_souris, correct = ___)', choix: [['TRUE', 'FALSE']] },
+          apres: '<p>Avec Yates : X² = 5,36, p = 0,0206. Sans : X² = 6,88, p = 0,0087. Ici, les deux rejettent H₀ au risque 5 %.</p>',
+          scene: (S, c) => khi2(S, { ddl: 1, a: 10, x2: V3.X2y, p: V3.py }) }
+      ],
+      q: { p: 'Pour le tableau 3 × 2 de l\'industriel, <code>chisq.test(exo1)</code> applique-t-il la correction de Yates ?', colonne: true, o: [
+        ['Non : par défaut, R ne la fait que pour les tableaux 2 × 2. La sortie dit simplement « Pearson\'s Chi-squared test ».', true, 'Pour exo1, correct = TRUE ou FALSE donne le même X² = 28,49.'],
+        ['Oui : correct = TRUE est le défaut, donc la correction s\'applique toujours.', false, 'correct = TRUE ne joue que sur les tableaux 2 × 2.'],
+        ['Oui, parce que n = 1350 est grand.', false, 'La correction ne dépend pas de n : seulement de la taille du tableau (2 × 2).']] },
+      scene: (S) => khi2(S, { ddl: 1, a: 10, x2: V3.X2y, p: V3.py }) },
 
-    { titre: 'Un parent : compter par colonne', source: 'S4 · cellule 10 (bn.fit, mle)',
-      texte: 'Pour un nœud qui a un parent, on ne compte plus sur tous les patients.',
-      lecon: '<p>On compte <b>dans chaque situation du parent</b>. Pour la table de C, on sépare les patients selon la valeur de S (comptages faits en R) :</p>'
-        + H.table(['', 'S = OUI', 'S = NON'], [['C = OUI', '4 063', '826'], ['C = NON', '631', '4 480'], ['<b>total</b>', '<b>4 694</b>', '<b>5 306</b>']])
-        + APD.f(`P(C = OUI | S = OUI) = ${APD.frac('4 063', '4 694')} = 0,866`)
-        + '<p>On divise par le total de la <b>colonne</b> (les patients qui ont S = OUI), pas par 10 000.</p>',
-      q: { p: 'Que vaut P(C = OUI | S = NON) ?', saisie: {
-        verifier: APD.nombre(0.1557, 0.0006, 'Dans la colonne S = NON : le nombre de C = OUI, divisé par le total de la colonne.'), aide: 'un nombre, par exemple 0,25', essai: '0,156',
-        ex: '826 / 5 306 = 0,156 : 15,6 % de cancers quand S = NON, contre 86,6 % quand S = OUI.' } },
-      scene(S, r) {
-        S.dessine(grille(190, 50, ['', 'S = OUI', 'S = NON'], [['C = OUI', '4 063', '826'], ['C = NON', '631', '4 480'], ['total', '4 694', '5 306']], { col: 1, cw: 170, lw: 140, ch: 46, tot: true })
-          + txt(415, 290, '4 063 / 4 694 ≈ 0,866', `font-size="17" font-weight="800" fill="${VIOLET}"`)
-          + txt(585, 320, r.repondu ? '826 / 5 306 ≈ 0,156' : '? / ? = ?', `font-size="17" font-weight="800" fill="${r.repondu ? VIOLET : GRIS}"`));
-      } },
+    { titre: 'La formule de Yates',
+      cours: [
+        { texte: '<p>Quand certains effectifs attendus sont <b>inférieurs à 5</b>, on peut corriger la statistique, à condition qu\'ils soient tous <b>supérieurs à 3</b>. La correction de Yates retire 1/2 à chaque écart, pris en valeur absolue :</p>'
+            + APD.f(`X²<sub>Yates</sub> = Σ<sub>i</sub> Σ<sub>j</sub> ${APD.frac('( |m<sub>i,j</sub> − c<sub>i,j</sub>| − 1/2 )²', 'c<sub>i,j</sub>')}`)
+            + '<p>Pour les souris, le plus petit attendu vaut 6,27 : la correction n\'est pas obligatoire, mais c\'est le choix par défaut de R pour un 2 × 2.</p>',
+          scene: (S) => montreTableau(S, SOURIS, { att: true, legende: 'les écarts |observé − attendu| valent tous 4,27 ici' }) }
+      ],
+      q: { p: 'Lance le test des souris <b>avec</b> la correction de Yates (statistique 5,3625).', r: {
+        depart: 'chisq.test(tab_souris, correct = ___)',
+        choix: [['TRUE', ['FALSE', 'FALSE retire la correction : R trouve X² = 6,878, p = 0,0087.'], ['"Yates"', 'correct attend TRUE ou FALSE : R s\'arrête.']]],
+        indices: ['La correction s\'allume avec une valeur logique.', 'TRUE.'],
+        ex: 'X-squared = 5.3625, p-value = 0.02057 : la statistique corrigée.' } },
+      scene: (S, r) => khi2(S, { ddl: 1, a: 10, x2: r.repondu ? V3.X2y : null }) },
 
-    { titre: 'Lire une table', source: 'S4 · cellule 10 (bn.fit, mle)',
-      texte: 'Une table de probabilités conditionnelles a un sens de lecture.',
-      lecon: H.def('Lire une table :', 'chaque <b>colonne</b> est une situation des parents, et sa somme vaut <b>1</b>.')
-        + '<p>Table de C, colonne S = OUI : 0,866 + 0,134 = 1. Un patient qui a S = OUI a soit C = OUI, soit C = NON.</p>',
-      q: { p: 'P(I = OUI | D = OUI) = 0,156. Que vaut P(I = NON | D = OUI) ?', saisie: {
-        verifier: APD.nombre(0.844, 0.0006, 'Les deux nombres de la colonne D = OUI font 1.'), aide: 'un nombre, par exemple 0,25', essai: '0,844',
-        ex: '1 − 0,156 = 0,844 : c\'est la case I = NON de la colonne D = OUI.' } },
-      scene(S, r) {
-        S.dessine(mini('I', { pos: [302, 70], echelle: 1.9, col: 0, cache: r.repondu ? [] : [[1, 0]] })
-          + txt(450, 260, r.repondu ? 'colonne D = OUI : 0,156 + 0,844 = 1' : 'colonne D = OUI : 0,156 + ? = 1', `font-size="18" font-weight="800" fill="${r.repondu ? VIOLET : ENCRE}"`));
-      } },
+    { titre: 'Les résidus de Pearson',
+      cours: [
+        { texte: '<p>Le test dit s\'il y a association, pas <b>où</b>. Pour le savoir, on regarde chaque case : son <b>résidu de Pearson</b>.</p>'
+            + APD.f(`r<sub>i,j</sub> = ${APD.frac('m<sub>i,j</sub> − c<sub>i,j</sub>', APD.rac('c<sub>i,j</sub>'))}`)
+            + '<p>Positif : plus d\'observations que l\'attendu ; négatif : moins. La somme des carrés des résidus redonne X² (sans correction).</p>',
+          faire: 'Exécute.', action: { r: 'chi_souris <- chisq.test(tab_souris, correct = FALSE)\nchi_souris$residuals', lignes: 2 },
+          apres: '<p>Contrôle / Présente : −0,89 (moins de tumeurs que prévu) ; Traitement / Absente : −1,71 ; Contrôle / Absente : +1,45 ; Traitement / Présente : +1,04. La somme de leurs carrés redonne 6,878.</p>',
+          scene: (S, c) => barresZ(S, c.fait ? [V3.resid[0][0], V3.resid[0][1], V3.resid[1][0], V3.resid[1][1]] : [0, 0, 0, 0], ['Contrôle / Présente', 'Contrôle / Absente', 'Traitement / Présente', 'Traitement / Absente'], { pas: 170, titre: 'res$residuals : résidus de Pearson' }) }
+      ],
+      q: { p: 'Affiche les résidus de Pearson du test des souris.', r: {
+        depart: 'chi_souris <- chisq.test(tab_souris, correct = FALSE)\nchi_souris$___',
+        choix: [['residuals', ['expected', '$expected donne les effectifs attendus, pas les écarts.'], ['stdres', '$stdres donne les résidus STANDARDISÉS (±2,62), pas ceux de Pearson.']]],
+        indices: ['Résidu se dit residual en anglais.', 'Le morceau $residuals.'],
+        ex: '−0,886 ; 1,446 ; 1,045 ; −1,706 : (observé − attendu) / racine de l\'attendu.' } },
+      scene: (S) => barresZ(S, [V3.resid[0][0], V3.resid[0][1], V3.resid[1][0], V3.resid[1][1]], ['Contrôle / Présente', 'Contrôle / Absente', 'Traitement / Présente', 'Traitement / Absente'], { pas: 170, titre: 'résidus de Pearson' }) },
 
-    { titre: 'Le piège', source: 'S4 · cellule 10 (bn.fit, mle)',
-      texte: 'Erreur fréquente : additionner une ligne.',
-      lecon: '<p>Une table se lit <b>en colonne, pas en ligne</b>. Les deux nombres d\'une ligne parlent de deux populations différentes (S = OUI et S = NON) : ils n\'ont aucune raison de faire 1.</p>',
-      q: { p: 'P(C = OUI | S = OUI) + P(C = OUI | S = NON) = 0,866 + 0,156. Que peut-on en dire ?', colonne: true, o: [
-        ['Rien de spécial : une ligne n\'a pas à faire 1', true, '0,866 + 0,156 = 1,022, et ce n\'est pas une erreur : ce sont deux probabilités dans deux situations différentes de S.'],
-        ['La table est fausse, car la somme dépasse 1', false, 'Seules les colonnes doivent faire 1 (0,866 + 0,134 et 0,156 + 0,844). Une ligne mélange deux populations.'],
-        ['La somme vaut P(C = OUI)', false, 'Une simple somme de deux probabilités conditionnelles ne donne pas P(C = OUI) : il faudrait pondérer chaque situation par sa probabilité (probabilités totales, cours 2).']] },
-      scene(S, r) {
-        S.dessine(mini('C', { pos: [302, 60], echelle: 1.9, ligne: 0, ligneCouleur: '#fca5a5' })
-          + txt(612, 150, 'ligne : 1,022', `text-anchor="start" font-size="17" font-weight="800" fill="${ROUGE}"`)
-          + txt(450, 232, '= 1', `font-size="18" font-weight="800" fill="${VERT}"`) + txt(549, 232, '= 1', `font-size="18" font-weight="800" fill="${VERT}"`)
-          + txt(500, 262, 'chaque colonne fait 1', `font-size="15" font-weight="700" fill="${VERT}"`)
-          + (r.repondu ? APD.tampon(450, 330, 'SE LIT EN COLONNE', VIOLET) : ''));
-      } },
+    { titre: 'Les résidus standardisés',
+      cours: [
+        { texte: '<p>Les <b>résidus standardisés</b> (<code>$stdres</code>) se lisent comme une loi normale centrée réduite : une case dont le résidu standardisé dépasse <b>2</b> en valeur absolue contribue nettement à l\'association.</p>'
+            + '<p>Le dessin classique : un diagramme en barres, avec deux lignes en ±2.</p>',
+          faire: 'Exécute.', action: { r: 'chi_souris <- chisq.test(tab_souris, correct = FALSE)\nchi_souris$residuals\nchi_souris$stdres\nbarplot(as.vector(chi_souris$stdres),\n        names.arg = paste(rep(rownames(tab_souris), each = ncol(tab_souris)),\n                          rep(colnames(tab_souris), times = nrow(tab_souris)),\n                          sep = " / "),\n        las = 2,\n        ylab = "Résidu standardisé",\n        main = "Résidus standardisés du test du khi-deux")\nabline(h = c(-2, 2), lty = 2)', lignes: 11 },
+          apres: '<p>Les quatre cases valent ±2,62 : toutes dépassent 2. Les souris exposées (Traitement) ont <b>plus</b> de tumeurs que prévu sous indépendance (+2,62), les souris Contrôle moins (−2,62).</p><p>Attention : <code>as.vector</code> lit le tableau colonne par colonne (Contrôle / Présente, Traitement / Présente, puis la colonne Absente), alors que les étiquettes <code>names.arg</code> sont rangées ligne par ligne : ici ça ne change rien (Contrôle / Absente et Traitement / Présente valent tous deux +2,62), mais sur un autre tableau les noms seraient décalés.</p>',
+          scene: (S, c) => barresZ(S, c.fait ? [-V3.z, V3.z, V3.z, -V3.z] : [0, 0, 0, 0], ['Contrôle / Présente', 'Traitement / Présente', 'Contrôle / Absente', 'Traitement / Absente'], { pas: 170, titre: 'res$stdres, dans l\'ordre de as.vector' }) }
+      ],
+      q: { p: 'Pour le tableau de l\'industriel (<code>exo1</code>), les résidus standardisés valent 5,07 / −1,05 / −4,16 (Faible) et −5,07 / 1,05 / 4,16 (Importante). Combien de cases contribuent nettement à l\'association ?', colonne: true, o: [
+        ['4 : Court et Long, dans les deux colonnes (|résidu| &gt; 2).', true, 'Les pièces courtes ont moins souvent une dispersion importante que prévu, les longues plus souvent. Moyen (±1,05) reste dans les clous.'],
+        ['2 : seulement les résidus positifs au-dessus de 2.', false, 'On regarde la valeur absolue : −5,07 et −4,16 comptent aussi.'],
+        ['6 : toutes les cases, puisque le test rejette H₀.', false, 'Le test dit qu\'il y a association ; les résidus disent où. Moyen (±1,05) ne dépasse pas 2.']] },
+      scene: (S) => barresZ(S, [5.07, -1.05, -4.16, -5.07, 1.05, 4.16], ['Court / F', 'Moyen / F', 'Long / F', 'Court / I', 'Moyen / I', 'Long / I'], { pas: 112, w: 70, ech: 28, titre: 'exo1 : résidus standardisés (F : Faible, I : Importante)' }) },
 
-    { titre: 'Deux parents', source: 'S4 · cellule 10 (bn.fit, mle)',
-      texte: 'D a deux parents. Sa table est plus large.',
-      lecon: '<p>H et S ont deux valeurs chacun : 2 × 2 = 4 situations, donc <b>4 colonnes</b>. R les range en deux blocs : S = OUI, puis S = NON ; dans chaque bloc, H = OUI puis H = NON.</p>'
-        + APD.r('rb', ['  Parameters of node D (multinomial distribution)', '', ', , S = OUI', '', '     H', 'D            OUI        NON', '  OUI 0.93869732 0.93480713', '  NON 0.06130268 0.06519287', '', ', , S = NON', '', '     H',
-          'D            OUI        NON', '  OUI 0.45804196 0.10059761', '  NON 0.54195804 0.89940239'])
-        + '<p class="sous">Partie « node D » de la sortie de <code>rb</code> (notebook, bnlearn absent ici).</p>',
-      q: { p: 'Clique sur la colonne où lire P(D = OUI | H = NON, S = NON).', o: [
-        ['La 4e colonne (S = NON, H = NON)', true, 'Bloc S = NON, colonne H = NON : P(D = OUI | H = NON, S = NON) = 0,101.', 'D-c3'],
-        ['La 2e colonne (S = OUI, H = NON)', false, 'Cette colonne est bien H = NON, mais dans le bloc S = OUI.', 'D-c1'],
-        ['La 3e colonne (S = NON, H = OUI)', false, 'Bon bloc (S = NON), mais c\'est la colonne H = OUI.', 'D-c2']] },
-      scene(S, r) {
-        S.dessine(txt(450, 70, r.repondu ? 'P(D = OUI | H = NON, S = NON) = 0,101' : 'Clique sur une colonne', `font-size="17" font-weight="800" fill="${r.repondu ? VIOLET : '#55607a'}"`)
-          + mini('D', { pos: [215, 100], echelle: 1.7, kCol: true, col: r.repondu ? 3 : undefined }));
-      } },
+    { titre: 'La mosaïque',
+      cours: [
+        { texte: '<p>Une <b>mosaïque</b> dessine le tableau : la largeur d\'une colonne suit le total de la modalité, la hauteur de chaque pavé la proportion. Avec <code>shade = TRUE, type = "pearson"</code>, les pavés se colorient selon leur résidu de Pearson.</p>',
+          faire: 'Exécute : R dessine la mosaïque d\'exo1.', action: { r: 'mosaicplot(exo1, shade = TRUE, type = "pearson")', lignes: 1 },
+          apres: '<p><b>Bleu</b> : résidu supérieur à 2, plus d\'observations que l\'attendu sous indépendance (Long / Importante, 3,20). <b>Rouge</b> (bord en tirets) : résidu inférieur à −2, moins que l\'attendu (Court / Importante, −3,80). Sans couleur : entre −2 et 2.</p>',
+          scene: (S, c) => mosaique(S, { couleur: c.fait }) },
+        { texte: '<p>Le paquet <code>vcd</code> propose le même genre de dessin : <code>vcd::assoc</code> trace pour chaque case une barre vers le haut (plus que l\'attendu) ou vers le bas (moins). <code>vcd::</code> dit à R de prendre la fonction dans le paquet vcd.</p>',
+          faire: 'Exécute.', action: { r: 'vcd::assoc(exo1)', lignes: 1 },
+          apres: '<p>Les grandes barres sont dans la colonne Importante : vers le bas pour Court, vers le haut pour Long.</p>',
+          scene: (S) => mosaique(S, { couleur: true }) }
+      ],
+      q: { p: 'Dans la mosaïque d\'exo1, le pavé Court / Importante est rouge. Que veut dire ce rouge ?', colonne: true, o: [
+        ['Il y a moins de pièces courtes à dispersion importante que l\'attendu sous indépendance (résidu inférieur à −2).', true, '27 observées pour 55,22 attendues : résidu −3,80.'],
+        ['Il y a plus de pièces courtes à dispersion importante que l\'attendu.', false, 'Plus que l\'attendu, c\'est le bleu (résidu &gt; 2).'],
+        ['Le résidu de cette case est, en valeur absolue, inférieur à 2.', false, 'Un résidu entre −2 et 2 laisse le pavé sans couleur ; rouge veut dire résidu &lt; −2.']] },
+      scene: (S) => mosaique(S, { couleur: true }) },
 
-    { titre: 'Compter pour D', source: 'S4 · cellule 10 (bn.fit, mle)',
-      texte: 'Même calcul de fréquence, colonne par colonne.',
-      lecon: '<p>Comptages des 10 000 patients par situation de (H, S) (calculés en R de base) :</p>'
-        + H.table(['', 'S=OUI H=OUI', 'S=OUI H=NON', 'S=NON H=OUI', 'S=NON H=NON'], [['D = OUI', '245', '4 144', '131', '505'], ['D = NON', '16', '289', '155', '4 515'], ['<b>total</b>', '<b>261</b>', '<b>4 433</b>', '<b>286</b>', '<b>5 020</b>']])
-        + APD.f(`P(D = OUI | H = NON, S = NON) = ${APD.frac('505', '5 020')} = 0,101`),
-      q: { p: 'Que vaut P(D = OUI | H = OUI, S = NON) ?', saisie: {
-        verifier: APD.nombre(0.458, 0.0006, 'Colonne S = NON, H = OUI : le nombre de D = OUI, divisé par le total de la colonne.'), aide: 'un nombre, par exemple 0,25', essai: '0,458',
-        ex: '131 / 286 = 0,458 : c\'est la valeur de bn.fit, que R affiche 0.45804196.' } },
-      scene(S, r) {
-        S.dessine(grille(20, 50, ['', 'S=OUI, H=OUI', 'S=OUI, H=NON', 'S=NON, H=OUI', 'S=NON, H=NON'], [['D = OUI', '245', '4 144', '131', '505'], ['D = NON', '16', '289', '155', '4 515'], ['total', '261', '4 433', '286', '5 020']],
-          { col: 2, cw: 190, lw: 100, ch: 46, tot: true, tailleEnt: 14 })
-          + txt(785, 290, '505 / 5 020 ≈ 0,101', `font-size="16" font-weight="800" fill="${VIOLET}"`)
-          + txt(595, 320, r.repondu ? '131 / 286 ≈ 0,458' : '? / ? = ?', `font-size="17" font-weight="800" fill="${r.repondu ? VIOLET : GRIS}"`));
-      } },
-
-    { titre: 'Ce que dit la table de D', source: 'S4 · cellule 11 (bn.fit.barchart)', anim: true,
-      texte: 'Une fois remplie, la table se lit comme une histoire.',
-      lecon: '<p>Sans S (S = NON), avoir un parent diabétique fait passer la probabilité d\'être diabétique de <b>10 %</b> (H = NON) à <b>46 %</b> (H = OUI). '
-        + 'Avec S (S = OUI), elle est d\'environ <b>94 %</b> dans les deux cas.</p>',
-      q: { p: 'Quand S = OUI, H change-t-il beaucoup la probabilité d\'être diabétique ?', o: [
-        ['Non : 0,939 contre 0,935', true, 'Dans le bloc S = OUI, les deux colonnes valent environ 0,94 : H n\'y change presque rien.'],
-        ['Oui : de 10 % à 46 %', false, 'Ces chiffres sont ceux du bloc S = NON. Dans le bloc S = OUI, les deux colonnes valent environ 0,94.'],
-        ['On ne peut pas le lire dans la table', false, 'Si : il suffit de comparer les colonnes H = OUI et H = NON du bloc S = OUI.']] },
-      async scene(S, r) {
-        if (!r.anim) { S.dessine(barresD(1)); return; }
-        const g = S.dessine('<g></g>');
-        await S.tween(900, k => { g.innerHTML = barresD(k); });
-      } },
-
-    { titre: 'Dans R : bn.fit', source: 'S4 · cellule 10', anim: true,
-      texte: 'Le notebook fait tous ces comptages en une ligne.',
-      lecon: '<p><code>bn.fit</code> (package bnlearn) estime toutes les tables d\'un coup, à partir du DAG et des données. <code>method = \'mle\'</code> : maximum de vraisemblance.</p>'
-        + APD.r(["rb <- bn.fit(dag, diabete, method = 'mle')", 'rb'], ['  Bayesian network parameters', '', ...SORTIE_C, '  …'])
-        + '<p class="sous">Sortie recopiée du notebook (bnlearn n\'est pas installé ici) ; chaque nombre a été recalculé en R de base.</p>',
-      q: { p: 'Écris l\'appel qui estime les tables du réseau par maximum de vraisemblance.', saisie: {
-        verifier: APD.codeR(["bn.fit(dag, diabete, method = 'mle')", "bn.fit(x = dag, data = diabete, method = 'mle')"], 'La forme : bn.fit(graphe, données, method = \'mle\').'),
-        aide: 'rb <- bn.fit(…)', essai: "bn.fit(dag, diabete, method = 'mle')",
-        ex: 'rb contient une table par nœud ; taper rb les affiche toutes, dans l\'ordre alphabétique des nœuds (C, D, H, Hy, I, S).' } },
-      async scene(S, r) {
-        await APD.taper(S, { x: 60, y: 20, w: 780, titre: 'Console R · sortie recopiée du notebook (bnlearn absent ici)',
-          lignes: ["> rb <- bn.fit(dag, diabete, method = 'mle')", '> rb', '', '  Bayesian network parameters', '', ...SORTIE_C, '  …'] }, r.anim);
-      } },
-
-    { titre: 'Lire la sortie', source: 'S4 · cellule 10',
-      texte: 'Plus bas dans la sortie de <code>rb</code>, voici la table de Hy.',
-      lecon: '<p>Chaque table de la sortie se lit comme celles de la scène : le nœud en lignes, son parent en colonnes (sous le nom du parent), une colonne par situation du parent, chaque colonne fait 1.</p>',
-      q: { p: 'Dans cette sortie, que vaut P(Hy = OUI | I = NON) ?', o: [
-        ['0,152', true, 'Ligne OUI, colonne NON (situation I = NON) : 0.1516277, soit environ 0,152.'],
-        ['0,559', false, 'C\'est P(Hy = OUI | I = OUI) : la colonne OUI. La situation I = NON est la colonne de droite.'],
-        ['0,848', false, 'C\'est P(Hy = NON | I = NON) : bonne colonne, mauvaise ligne.']] },
-      scene(S, r) {
-        S.dessine(APD.console({ x: 140, y: 50, w: 620, titre: 'Console R · sortie de rb (suite)', lignes: SORTIE_HY }));
-        if (r.repondu) S.dessine(`<g><rect x="286" y="210" width="84" height="24" rx="5" fill="none" stroke="#fbbf24" stroke-width="3"/>${pastille(328, 330, 'P(Hy = OUI | I = NON) ≈ 0,152', VIOLET)}</g>`);
-      } },
-
-    { titre: 'Sans bnlearn : prop.table', source: 'S4 · cellule 15', anim: true,
-      texte: 'Les tables ne sont que des fréquences par colonne : R de base suffit.',
-      lecon: '<p><code>table</code> compte les patients pour chaque couple de valeurs ; <code>prop.table(…, margin = 2)</code> divise chaque case par le total de sa <b>colonne</b> (cours 1). '
-        + 'La première variable donne les lignes (le nœud), la seconde les colonnes (le parent).</p>'
-        + APD.r('prop.table(table(diabete[, c("I", "D")]), margin = 2)', SORTIE_ID) + '<p>C\'est exactement la table de I donnée par bn.fit.</p>',
-      q: { p: 'Écris l\'appel qui donne la table de C sachant S.', saisie: {
-        verifier: APD.codeR(['prop.table(table(diabete[, c("C", "S")]), margin = 2)', 'prop.table(table(diabete[, c("C", "S")]), 2)',
-          'prop.table(table(diabete$C, diabete$S), margin = 2)', 'prop.table(table(diabete$C, diabete$S), 2)'], 'La forme : prop.table(table(diabete[, c(nœud, parent)]), margin = 2).'),
-        aide: 'prop.table(…)', essai: 'prop.table(table(diabete[, c("C", "S")]), margin = 2)',
-        ex: 'Sortie (exécutée en R) : C = OUI 0.8655731 et 0.1556728, C = NON 0.1344269 et 0.8443272, comme bn.fit.' } },
-      async scene(S, r) {
-        await APD.taper(S, { x: 20, y: 24, w: 540, titre: 'Console R', lignes: ['> prop.table(table(diabete[, c("I", "D")]), margin = 2)', ...SORTIE_ID] }, r.anim && !r.repondu);
-        S.dessine(mini('I', { pos: [620, 50], echelle: 1.3 }));
-        if (!r.repondu) return;
-        await APD.taper(S, { x: 20, y: 200, w: 540, titre: 'Console R', lignes: ['> prop.table(table(diabete[, c("C", "S")]), margin = 2)', ...SORTIE_CS] }, r.anim);
-        S.dessine(mini('C', { pos: [620, 226], echelle: 1.3 }));
-      } },
-
-    { titre: 'Tracer une table', source: 'S4 · cellules 11 et 12',
-      texte: 'Le notebook dessine aussi les tables.',
-      lecon: '<p><code>bn.fit.barchart(rb$D)</code> trace la table de D sous forme de barres : un panneau par situation des parents, une barre par valeur de D. '
-        + '<code>rb$D</code> désigne la table du nœud D dans l\'objet <code>rb</code>. (La scène redessine ce graphique ; bnlearn n\'est pas installé ici.)</p>',
-      q: { p: 'Écris l\'appel qui trace la table de I (la cellule suivante du notebook).', saisie: {
-        verifier: APD.codeR(['bn.fit.barchart(rb$I)'], 'La forme : bn.fit.barchart(rb$nœud).'), aide: 'bn.fit.barchart(…)', essai: 'bn.fit.barchart(rb$I)',
-        ex: 'rb$I est la table de I ; bn.fit.barchart la dessine avec un panneau pour D = OUI et un pour D = NON.' } },
-      scene(S) { S.dessine(barchartD()); } },
-
-    { titre: 'Type 1 ou type 2 ?', source: 'S4 · cellules 13 à 15',
-      texte: 'Le notebook termine par une question sur la table de I.',
-      lecon: '<p>Question du notebook : parmi les patients diabétiques dans le monde, <b>90 %</b> sont de type 2 et <b>10 %</b> de type 1. '
-        + 'Les proportions (D = oui, I = oui) et (D = oui, I = non) de la table de I sont-elles représentatives de la réalité ?</p>'
-        + '<p>Table de I, colonne D = OUI : P(I = OUI | D = OUI) = 0,156 et P(I = NON | D = OUI) = 0,844.</p>',
-      q: { p: 'Que répondre ?', colonne: true, o: [
-        ['Même ordre de grandeur que 10 % et 90 %, sans coïncider exactement', true, '15,6 % et 84,4 % ressemblent à 10 % et 90 %, mais ne leur sont pas égales.'],
-        ['Oui, exactement', false, '15,6 % n\'est pas 10 %, et 84,4 % n\'est pas 90 % : proches, pas égales.'],
-        ['Non, elles sont inversées', false, 'La petite proportion (15,6 %) va avec I = OUI et la grande (84,4 %) avec I = NON, comme 10 % et 90 % : même ordre de grandeur.']] },
-      scene(S) {
-        const b = (y, t, a, c, la, lc) => `${txt(450, y - 12, t, 'font-size="16" font-weight="800" fill="#1b2440"')}<rect x="120" y="${y}" width="${660 * a}" height="44" fill="${VIOLET}"/><rect x="${120 + 660 * a}" y="${y}" width="${660 * c}" height="44" fill="#ddd6fe"/>`
-          + txt(120 + 330 * a, y + 28, la, 'font-size="15" font-weight="800" fill="#fff"') + txt(120 + 660 * a + 330 * c, y + 28, lc, 'font-size="15" font-weight="800" fill="#1b2440"');
-        S.dessine(`<g>${b(90, 'Table de I, colonne D = OUI', 0.156, 0.844, '15,6 %', 'I = NON : 84,4 %')}${b(240, 'Dans le monde (énoncé du notebook)', 0.1, 0.9, '10 %', 'type 2 : 90 %')}</g>`);
-      } },
+    { titre: 'Conclure',
+      cours: [
+        { texte: '<p>Une conclusion complète donne la décision, puis le sens de l\'association, lu sur les résidus standardisés.</p>',
+          scene: (S) => barresZ(S, [-V3.z, V3.z, V3.z, -V3.z], ['Contrôle / Présente', 'Traitement / Présente', 'Contrôle / Absente', 'Traitement / Absente'], { pas: 170, titre: 'souris : résidus standardisés' }) }
+      ],
+      q: { p: 'Quelle conclusion écrire pour les souris ?', colonne: true, o: [
+        ['Au risque 5 %, on rejette H₀ (p = 0,0087, ou 0,0206 avec la correction de Yates) : exposition et tumeur sont associées ; les souris exposées ont plus de tumeurs que prévu (résidu standardisé 2,62 &gt; 2).', true, 'Décision, p-valeur, et le sens de l\'association lu sur les résidus.'],
+        ['Au risque 5 %, on rejette H₀ : les souris exposées ont moins de tumeurs que prévu.', false, 'Le résidu standardisé de Traitement / Présente est positif (+2,62) : plus de tumeurs que prévu.'],
+        ['Avec la correction de Yates, l\'association disparaît : on conserve H₀.', false, 'Avec Yates, p = 0,0206 &lt; 0,05 : on rejette toujours H₀.']] },
+      scene: (S) => barresZ(S, [-V3.z, V3.z, V3.z, -V3.z], ['Contrôle / Présente', 'Traitement / Présente', 'Contrôle / Absente', 'Traitement / Absente'], { pas: 170, titre: 'souris : résidus standardisés' }) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Les six tables du réseau sont remplies, et tu sais d\'où vient chaque nombre.'
-        + H.cle('chaque table = les <b>fréquences</b> du nœud <b>dans chaque situation de ses parents</b> (maximum de vraisemblance) : P(C = OUI | S = OUI) = 4 063 / 4 694 = 0,866. '
-          + 'Une <b>colonne</b> = une situation des parents, elle fait 1 ; une ligne n\'a pas à faire 1. Deux parents à deux valeurs : 4 colonnes. '
-          + 'Dans R : <code>rb &lt;- bn.fit(dag, diabete, method = \'mle\')</code>, ou en R de base <code>prop.table(table(diabete[, c("I", "D")]), margin = 2)</code> ; '
-          + '<code>bn.fit.barchart(rb$D)</code> trace une table.'),
-      async scene(S) { S.dessine(reseau()); await poserTables(S, false); } }
+      texte: 'Tu sais corriger le khi-deux d\'un tableau 2 × 2 et lire les résidus pour savoir d\'où vient l\'association.'
+        + H.cle('Tableau 2 × 2 : <code>chisq.test(tab_souris, correct = TRUE)</code> applique Yates (le défaut), si tous les attendus sont &gt; 3 ; <code>correct = FALSE</code> sans correction. '
+          + 'Résidus : <code>chi_souris$residuals</code> = (observé − attendu) / racine(attendu) ; standardisés <code>chi_souris$stdres</code>, à comparer à ±2 '
+          + '(<code>barplot(as.vector(chi_souris$stdres), …)</code> ; <code>abline(h = c(-2, 2), lty = 2)</code>). Mosaïque : <code>mosaicplot(exo1, shade = TRUE,type="pearson")</code>, <code>vcd::assoc(exo1)</code>.'),
+      scene: (S) => mosaique(S, { couleur: true }) }
   ]
 });
 
-/* =====================================================================
-   Niveau 4 · L'inférence — preuve et variable d'intérêt, prédire / diagnostiquer, arbre de jonction, marginale (probabilités
-   totales), setEvidence / querygrain, la recette à la main (somme sur les cachées, normalisation), deux preuves, l'effet
-   de la connexion convergente. S4, cellules 16 à 26. Valeurs en R de base (énumération de la loi jointe factorisée) :
-   P(D=OUI) = 0,5026498 (termes 0,02410216 ; 0,4147962 ; 0,01329413 ; 0,05045736) ; P(D=OUI | C=OUI) = 0,797347 ;
-   P(C=OUI | D=OUI) = 0,7755358 ; P(S=OUI | D=OUI) = 0,8731692 ; produits 0,02410216 et 0,01329413 → P(S=OUI | D, H) = 0,6445068 ;
-   P(C=OUI | D=OUI, H=OUI) = 0,6132083.
-   ===================================================================== */
-const MPOS = { S: [112, 38], H: [600, 38], C: [60, 214], D: [480, 168], I: [248, 268], Hy: [728, 268] };
-function moniteur(n, p, o = {}) {
-  const [x, y] = o.pos || MPOS[n];
-  return `<g class="m9-mon"><rect x="${x}" y="${y}" width="150" height="46" rx="9" fill="#fff" stroke="${VIOLET}" stroke-width="2"/>`
-    + txt(x + 9, y + 17, `P(${n} = OUI)`, `text-anchor="start" font-size="12.5" font-weight="800" fill="${VIOLET}"`)
-    + `<text class="m9-val" x="${x + 141}" y="${y + 17}" text-anchor="end" font-size="13.5" font-weight="800" fill="${ENCRE}" ${D.MONO}>${p == null ? '?' : num3(p)}</text>`
-    + `<rect x="${x + 10}" y="${y + 26}" width="130" height="12" rx="6" fill="#ede4ff"/><rect class="m9-barre" x="${x + 10}" y="${y + 26}" width="${p == null ? 0 : 130 * p}" height="12" rx="6" fill="${VIOLET}"/></g>`;
+/* ====================================================================================================
+   Niveau 4 · Les tests exacts (S8 : tests exacts de Fisher (loi hypergéométrique), de Barnard (barnard.test du paquet Barnard),
+   de Fisher-Freeman-Halton (simulate.p.value = TRUE, B = 500000, set.seed(123)), chisq.test simulé ; cas 4 : reprendre les cas
+   avec un test exact ; sessionChapitre3 : indepTest à trous (n >= 50, expected > 5, fisher.test), diabete, diabeteDnon)
+   Sans code (scènes) : les 16 tableaux de mêmes marges que les souris (loi hypergéométrique), le tableau S × I des non-diabétiques
+   (attendu 3,678). Nombres (Rscript) : indepTest 8,98304e-96 / 0,9053318 / 0,1813274 ; piège expected > 3 : 0,2382186 sur Dnon ;
+   piège n >= 10000 : Fisher 0,8609488 sur Doui. Graine 1 : Fisher-Freeman-Halton simulé 0,000186.
+   ==================================================================================================== */
+const PRELUDE4 = [R_SOURIS, R_YC, R_DIAB].join('\n');
+const pv = v => v < 1e-3 ? v.toExponential(2).replace('.', ',') : virg(v, 4);
+/* les 16 tableaux de mêmes marges que les souris : n11 de 17 à 32, probabilité sous H0 (loi hypergéométrique H(55 ; 32 ; 40/55)) */
+const HYP = { x: Array.from({ length: 16 }, (_, i) => 17 + i),
+  d: [0.000048, 0.000911, 0.007386, 0.033604, 0.096012, 0.182422, 0.237942, 0.216697, 0.138686, 0.062231, 0.019361, 0.004086, 0.000564, 0.000048, 0.0000022, 0.00000004],
+  pobs: 0.007385524, p: 0.01304 };
+const TNON = { lignes: ['OUI', 'NON'], cols: ['OUI', 'NON'], tl: 'S', tc: 'I', val: [[1, 304], [59, 4611]],
+  att: [[3.678392, 301.3216], [56.32161, 4613.678]], ml: [305, 4670], mc: [60, 4915], n: 4975 };
+const DIAB = { lignes: ['OUI', 'NON'], cols: ['OUI', 'NON'], tl: 'S', tc: 'I', val: [[686, 4008], [160, 5146]],
+  att: [[397.1124, 4296.888], [448.8876, 4857.112]], ml: [4694, 5306], mc: [846, 9154], n: 10000 };
+const SORTIE_BARNARD = ['> library(Barnard)', '> barnard.test(tab_souris[1, 1], tab_souris[2, 1], tab_souris[1, 2], tab_souris[2, 2])',
+  'Barnard\'s Unconditional Test', '           Treatment I Treatment II', 'Outcome I           19           21', 'Outcome II          13            2',
+  'Null hypothesis: Treatments have no effect on the outcomes', 'Score statistic = 2.62262',
+  'Nuisance parameter = 0.194 (One sided), 0.615 (Two sided)', 'P-value = 0.0052676 (One sided), 0.00938447 (Two sided)'];
+
+/* les 16 tableaux possibles et leur probabilité sous H0 ; o.balai : on les parcourt un par un ; o.p : la p-valeur en rouge */
+async function hyper(S, o = {}) {
+  const base = 320, pas = 46, w = 34, x0 = 450 - 15 * pas / 2 + 60, ech = 185 / 0.237942;
+  const rouge = i => o.p && HYP.d[i] <= HYP.pobs * (1 + 1e-6);
+  const barre = i => {
+    const x = x0 + i * pas, h = Math.max(HYP.d[i] * ech, 1.5), obs = HYP.x[i] === 19;
+    const fond = rouge(i) ? '#fca5a5' : obs ? '#fed7aa' : '#bfdbfe', bord = rouge(i) ? ROUGE : obs ? ORANGE : BLEU;
+    return `<rect x="${x - w / 2}" y="${base - h}" width="${w}" height="${h}" fill="${fond}" stroke="${bord}" stroke-width="${obs ? 3 : 1.5}"/>`
+      + D.txt(x, base + 20, String(HYP.x[i]), `font-size="13" font-weight="${obs ? 800 : 600}" fill="${rouge(i) ? ROUGE : obs ? ORANGE : ENCRE}"`);
+  };
+  const mini = n => {
+    const v = [[n, 32 - n], [40 - n, n - 17]], X = 40, Y = 60, c = 58, h = 30;
+    let s = D.txt(X + 135, Y - 30, `n₁₁ = ${n}`, `font-size="16" font-weight="800" fill="${n === 19 ? ORANGE : BLEU}"`)
+      + D.txt(X + 90 + c / 2, Y - 8, 'Prés.', `font-size="12" font-weight="700" fill="${GRIS}"`) + D.txt(X + 90 + 1.5 * c, Y - 8, 'Abs.', `font-size="12" font-weight="700" fill="${GRIS}"`);
+    ['Contrôle', 'Traitement'].forEach((l, i) => {
+      s += D.txt(X + 84, Y + i * h + 20, l, `font-size="13" font-weight="700" fill="${ENCRE}" text-anchor="end"`);
+      v[i].forEach((e, j) => { s += `<rect x="${X + 90 + j * c}" y="${Y + i * h}" width="${c}" height="${h}" fill="${i === 0 && j === 0 ? '#fef3c7' : '#fff'}" stroke="#94a3b8"/>` + D.txt(X + 90 + j * c + c / 2, Y + i * h + 21, String(e), `font-size="15" font-weight="800" fill="${ENCRE}"`); });
+      s += D.txt(X + 90 + 2 * c + 22, Y + i * h + 21, String([32, 23][i]), `font-size="14" font-weight="800" fill="${BLEU}"`);
+    });
+    [40, 15].forEach((m, j) => { s += D.txt(X + 90 + j * c + c / 2, Y + 2 * h + 20, String(m), `font-size="14" font-weight="800" fill="${BLEU}"`); });
+    return s;
+  };
+  let fond = `<path d="M${x0 - 30} ${base}H${x0 + 15 * pas + 30}" stroke="${GRIS}" stroke-width="2"/>`
+    + D.txt(x0 + 15 * pas / 2, base + 46, 'n₁₁ = souris Contrôle avec tumeur ; les marges (en bleu) ne changent pas', `font-size="14" font-weight="700" fill="${GRIS}"`)
+    + D.txt(x0 + 15 * pas / 2 + 40, 36, 'Si H₀ est vraie : la probabilité de chacun des 16 tableaux', `font-size="16" font-weight="800" fill="${ENCRE}"`);
+  const etiq = D.txt(x0 + 2 * pas - 30, base - 30, 'observé : P = 0,0074', `font-size="14" font-weight="800" fill="${ORANGE}"`)
+    + (o.p ? D.txt(x0 + 11.5 * pas, 84, `p-valeur = somme des barres rouges = ${virg(o.pval ?? HYP.p, 5)}`, `font-size="16" font-weight="800" fill="${ROUGE}"`)
+      + D.txt(x0 + 11.5 * pas, 106, '(les tableaux aussi improbables que l\'observé, ou plus)', `font-size="13" font-weight="700" fill="${ROUGE}"`) : '');
+  S.dessine(`<g>${fond}</g>`);
+  if (o.balai) {
+    const gm = S.dessine('<g></g>'), gb = S.dessine('<g></g>');
+    let bars = '';
+    for (let i = 0; i < 16; i++) { gm.innerHTML = mini(HYP.x[i]); bars += barre(i); gb.innerHTML = bars; await S.pause(230); }
+    gm.innerHTML = mini(19);
+    await S.apparait(S.dessine(`<g>${etiq}</g>`), 400);
+  } else S.dessine(`<g>${HYP.x.map((_, i) => barre(i)).join('')}${mini(19)}${etiq}</g>`);
 }
-function animeMon(S, m) {
-  const b = m.g.querySelector('.m9-barre'), t = m.g.querySelector('.m9-val'), de = m.de ?? 0;
-  return S.tween(900, k => { const v = de + (m.a - de) * k; b.setAttribute('width', 130 * v); t.textContent = num3(v); });
+
+/* le tableau yeux × cheveux avec ses marges, et une p-valeur */
+async function yeux(S, o = {}) {
+  await montreTableau(S, YC, { marges: true, cw: 96, ch: 42, y: 60, anim: o.anim,
+    coul: o.rose ? (i, j) => YC.att[i][j] < 5 ? '#fee2e2' : '#fff' : null, legende: o.legende });
+  if (o.p != null) S.dessine(D.txt(450, 335, `${o.quoi || 'p-valeur'} = ${pv(o.p)}`, `font-size="20" font-weight="800" fill="${VIOLET}"`));
 }
-async function impulsion(S, chemin) {
-  const [x0, y0] = P[chemin[0]];
-  const g = S.dessine(`<circle cx="${x0}" cy="${y0}" r="9" fill="#f59e0b" stroke="#fff" stroke-width="2.5"/>`);
-  for (let i = 0; i + 1 < chemin.length; i++) {
-    const [ax, ay] = P[chemin[i]], [bx, by] = P[chemin[i + 1]];
-    await S.tween(650, k => { g.setAttribute('cx', ax + (bx - ax) * k); g.setAttribute('cy', ay + (by - ay) * k); });
-  }
-  g.setAttribute('opacity', 0);
+
+/* l'aiguillage de indepTest : o.n, o.min (plus petit attendu), o.nom ; o.res : lignes de résultats à gauche */
+function boite(x, y, w, h, txt, coul, fond, gras) {
+  return `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="12" fill="${fond}" stroke="${coul}" stroke-width="${gras ? 4.5 : 2}"/>`
+    + D.txt(x, y + 6, txt, `font-size="16" font-weight="800" fill="${coul}"`);
 }
-/* le réseau avec ses jauges : mons {nœud: p | [avant, après] | null} ; flux : chemin de l'impulsion (si anim) */
-async function vue4(S, o = {}) {
-  S.dessine(reseau({ obs: o.obs, obsTexte: o.obsTexte, st: o.st, arcs: o.arcs, k: o.k, notes: o.notes }));
-  const ms = Object.entries(o.mons || {}).map(([n, v]) => { const [de, a] = Array.isArray(v) ? v : [v, v]; return { de, a, g: S.dessine(moniteur(n, o.anim ? de : a)) }; });
-  if (!o.anim) return;
-  if (o.flux) await impulsion(S, o.flux);
-  await Promise.all(ms.filter(m => m.de !== m.a).map(m => animeMon(S, m)));
+function aiguillage(S, o = {}) {
+  const okN = o.n != null ? o.n >= 50 : null, okE = o.min != null ? o.min > 5 : null;
+  const chi = okN === true && okE === true, non1 = okN === false, non2 = okN === true && okE === false, fis = non1 || non2;
+  const trait = (b, c) => `stroke="${b ? c : GRIS}" stroke-width="${b ? 4.5 : 2.5}"`;
+  let s = boite(450, 40, 340, 44, 'indepTest(X, Y, dataset)', ENCRE, '#f8fafc', false)
+    + D.fleche(450, 62, 450, 103, { couleur: GRIS, ep: 2.5 })
+    + boite(450, 130, 240, 50, 'n ≥ 50 ?', BLEU, '#eff6ff', okN != null)
+    + D.fleche(450, 155, 450, 198, { couleur: okN === true ? VERT : GRIS, ep: okN === true ? 4.5 : 2.5 }) + D.txt(472, 183, 'oui', `font-size="14" font-weight="800" fill="${VERT}"`)
+    + boite(450, 225, 300, 50, 'tous les attendus > 5 ?', BLEU, '#eff6ff', okN === true && okE != null)
+    + D.fleche(450, 250, 450, 301, { couleur: chi ? VERT : GRIS, ep: chi ? 4.5 : 2.5 }) + D.txt(472, 282, 'oui', `font-size="14" font-weight="800" fill="${VERT}"`)
+    + boite(450, 328, 300, 50, 'stats::chisq.test(…)$p.value', VERT, '#f0fdf4', chi)
+    + `<path d="M570 130H770V225" fill="none" ${trait(non1, VIOLET)}/>` + D.txt(640, 120, 'non', `font-size="14" font-weight="800" fill="${VIOLET}"`)
+    + `<path d="M600 225H770" fill="none" ${trait(non2, VIOLET)}/>` + D.txt(660, 215, 'non', `font-size="14" font-weight="800" fill="${VIOLET}"`)
+    + D.fleche(770, 225, 770, 301, { couleur: fis ? VIOLET : GRIS, ep: fis ? 4.5 : 2.5 })
+    + boite(770, 328, 230, 50, 'stats::fisher.test(…)$p.value', VIOLET, '#f5f3ff', fis);
+  const g = (x, y, t, c, a = 'start') => D.txt(x, y, t, `font-size="15" font-weight="800" fill="${c}" text-anchor="${a}"`);
+  if (o.nom) s += g(30, 70, o.nom, ENCRE);
+  if (o.n != null) s += g(30, 136, `n = ${o.n}`, okN ? VERT : VIOLET);
+  if (o.min != null) s += g(30, 231, `plus petit attendu : ${virg(o.min, 2)}`, okE ? VERT : VIOLET);
+  (o.res || []).forEach((r, k) => { s += g(30, 120 + k * 64, r[0], ENCRE) + g(30, 142 + k * 64, r[1], r[2]); });
+  S.dessine(`<g>${s}</g>`);
 }
-/* ✓ ou ✗ en haut à gauche d'un nœud */
-const marque = (n, ok) => { const [x, y] = P[n]; return `<g transform="translate(${x - 30} ${y - 26})"><circle r="12" fill="${ok ? VERT : ROUGE}"/>${txt(0, 5, ok ? '✓' : '✗', 'font-size="15" font-weight="900" fill="#fff"')}</g>`; };
-const TERMES_D = [['h = OUI, s = OUI', '0,939 × 0,0547 × 0,4694', 0.0241], ['h = NON, s = OUI', '0,935 × 0,9453 × 0,4694', 0.4148],
-  ['h = OUI, s = NON', '0,458 × 0,0547 × 0,5306', 0.0133], ['h = NON, s = NON', '0,101 × 0,9453 × 0,5306', 0.0505]];
-const COULS = ['#c4b5fd', VIOLET, '#ddd6fe', '#a78bfa'];
-function totales(r, k = 1) {
-  let h = txt(450, 30, 'P(D = OUI) = Σ P(D = OUI | h, s) × P(h) × P(s)', `font-size="17" font-weight="800" fill="${VIOLET}"`);
-  TERMES_D.forEach(([l, f, v], i) => {
-    const y = 50 + i * 56, cache = i === 3 && !r.repondu;
-    h += txt(30, y + 27, l, 'text-anchor="start" font-size="15" font-weight="800" fill="#33415f"') + txt(178, y + 27, f, `text-anchor="start" font-size="15" fill="#1b2440" ${D.MONO}`)
-      + `<rect x="470" y="${y + 8}" width="${cache ? 0 : v * 800}" height="26" rx="4" fill="${COULS[i]}"/>`
-      + txt(872, y + 27, cache ? '?' : String(v).replace('.', ','), `text-anchor="end" font-size="16" font-weight="800" fill="${cache ? GRIS : ENCRE}" ${D.MONO}`);
-  });
-  if (r.repondu) {
-    let x = 470;
-    h += txt(30, 318, 'somme des 4 termes', 'text-anchor="start" font-size="15" font-weight="800" fill="#33415f"');
-    TERMES_D.forEach(([, , v], i) => { h += `<rect x="${x}" y="300" width="${v * 800 * k}" height="30" fill="${COULS[i]}" stroke="#fff"/>`; x += v * 800 * k; });
-    h += txt(670, 362, 'P(D = OUI) ≈ 0,503', `font-size="19" font-weight="800" fill="${VIOLET}" opacity="${k}"`);
-  }
-  return h;
-}
-function recette(r) {
-  const f = [['P(s)', 0], ['P(H=OUI)', 0], ['P(c | s)', 1], ['P(D=OUI | H=OUI, s)', 0], ['P(i | D=OUI)', 1], ['P(hy | i)', 1]];
-  return `<g><rect x="30" y="324" width="840" height="68" rx="14" fill="#f7f3ff" stroke="${VIOLET}" stroke-width="2"/>`
-    + `<text x="450" y="350" text-anchor="middle" font-size="15.5" font-weight="700" fill="${ENCRE}">Σ<tspan dy="5" font-size="11">c, i, hy</tspan><tspan dy="-5"> </tspan>`
-    + f.map(([t, c]) => `<tspan fill="${c ? (r.repondu ? GRIS : ENCRE) : VIOLET}"${r.repondu && c ? ' style="text-decoration:line-through"' : ''}>${t}</tspan>`).join(' · ') + '</text>'
-    + (r.repondu ? txt(450, 378, '= P(s) × P(H = OUI) × P(D = OUI | H = OUI, s) × 1 × 1 × 1', `font-size="15.5" font-weight="800" fill="${VIOLET}"`) : '') + '</g>';
-}
-function normalise(r) {
-  const barre = (x, y, w, c, v, cache) => (cache ? `<rect x="${x}" y="${y}" width="120" height="34" rx="6" fill="none" stroke="${GRIS}" stroke-width="2" stroke-dasharray="5 4"/>`
-    : `<rect x="${x}" y="${y}" width="${w}" height="34" rx="6" fill="${c}"/>`) + txt(x + (cache ? 128 : w + 8), y + 23, cache ? '?' : v, `text-anchor="start" font-size="16" font-weight="800" fill="${cache ? GRIS : ENCRE}" ${D.MONO}`);
-  return txt(220, 50, 'Produits (non normalisés)', 'font-size="16" font-weight="800" fill="#55607a"') + txt(660, 50, 'Après normalisation', `font-size="16" font-weight="800" fill="${VIOLET}"`)
-    + txt(40, 113, 'S = OUI', 'text-anchor="start" font-size="16" font-weight="800" fill="#33415f"') + txt(40, 193, 'S = NON', 'text-anchor="start" font-size="16" font-weight="800" fill="#33415f"')
-    + barre(120, 90, 0.0241 * 6000, '#a78bfa', '0,0241') + barre(120, 170, 0.0133 * 6000, '#ddd6fe', '0,0133')
-    + D.fleche(340, 140, 480, 140, { couleur: VIOLET, label: '÷ 0,0374' })
-    + barre(500, 90, 0.645 * 300, VIOLET, '0,645', !r.repondu) + barre(500, 170, 0.355 * 300, '#c4b5fd', '0,355', !r.repondu)
-    + txt(220, 260, 'somme : 0,0374 = P(D = OUI, H = OUI)', 'font-size="15" font-weight="700" fill="#55607a"')
-    + txt(660, 260, 'somme : 1', `font-size="15" font-weight="800" fill="${r.repondu ? VIOLET : GRIS}"`)
-    + txt(450, 330, 'P(S = OUI | D = OUI, H = OUI) = 0,0241 / (0,0241 + 0,0133)', 'font-size="17" font-weight="800" fill="#1b2440"');
-}
-function compare(r) {
-  const col = (cx, titre, pS, pC) => txt(cx, 50, titre, 'font-size="16" font-weight="800" fill="#1b2440"')
-    + [['P(S = OUI | preuves)', pS, 100], ['P(C = OUI | preuves)', pC, 240]].map(([t, p, y]) => txt(cx, y, t, 'font-size="14" font-weight="700" fill="#55607a"')
-      + `<rect x="${cx - 130}" y="${y + 12}" width="260" height="26" rx="6" fill="#ede4ff"/><rect x="${cx - 130}" y="${y + 12}" width="${260 * p}" height="26" rx="6" fill="${VIOLET}"/>`
-      + txt(cx, y + 64, num3(p), `font-size="20" font-weight="800" fill="${VIOLET}" ${D.MONO}`)).join('');
-  return col(230, 'Preuve : D = OUI', 0.8732, 0.7755) + col(670, 'Preuves : D = OUI et H = OUI', 0.6445, 0.6132)
-    + D.fleche(390, 150, 510, 150, { couleur: ROSE, label: 'on apprend H = OUI' }) + D.fleche(390, 290, 510, 290, { couleur: ROSE })
-    + (r.repondu ? txt(450, 375, 'H explique déjà le diabète : S devient moins probable, et C suit S', `font-size="16" font-weight="800" fill="${ROSE}"`) : '');
-}
-function dossier4(r) {
-  let m = '';
-  if (vu(r, 1)) m += H.champ('Preuve', 'ce qu\'on sait déjà', neuf(r, 1)) + H.champ('Variable d\'intérêt', 'ce qu\'on cherche', neuf(r, 1));
-  if (vu(r, 2)) m += H.champ('Diagnostiquer', 'remonter les flèches', neuf(r, 2));
-  if (vu(r, 7)) m += H.champ('À la main', 'somme sur les cachées', neuf(r, 7));
-  if (vu(r, 8)) m += H.champ('puis', 'normaliser', neuf(r, 8));
-  let p = '';
-  if (vu(r, 3)) p += H.champ('P(D = OUI)', '0,503', neuf(r, 3));
-  if (vu(r, 5)) p += H.champ('P(D = OUI | C = OUI)', '0,797', neuf(r, 5));
-  if (vu(r, 6)) p += H.champ('P(C = OUI | D = OUI)', '0,776', neuf(r, 6));
-  if (vu(r, 8)) p += H.champ('P(S = OUI | D, H = OUI)', '0,645', neuf(r, 8));
-  if (vu(r, 9)) p += H.champ('P(C = OUI | D, H = OUI)', '0,613', neuf(r, 9));
-  if (vu(r, 10)) p += H.champ('P(S = OUI | D = OUI)', '0,873', neuf(r, 10));
-  let rr = '';
-  if (vu(r, 3)) rr += H.champ('Préparer', 'compile(as.grain(rb))', neuf(r, 3)) + H.champ('Interroger', 'querygrain(…, nodes = "D")$D', neuf(r, 3));
-  if (vu(r, 5)) rr += H.champ('Poser une preuve', 'setEvidence(…, nodes, states)', neuf(r, 5));
-  return (m ? H.env('data', 'La méthode', 'inférence', m) : '') + (p ? H.env('paquet', 'Les probabilités', 'calculées', p) : '') + (rr ? H.env('segment', 'Dans R', 'gRain', rr) : '')
-    + (r.i < 1 ? H.vide('Les preuves, les résultats et le code s\'ajouteront ici.') : '');
+
+const SCRIPT4 = [
+  [-1, '# Les données (déjà chargées)'], [-1, "diabete <- readRDS('./Diabete_dataset.rds')"], [-1, 'diabeteDoui <- diabete[diabete$D == "OUI",]'], [-1, 'diabeteDnon <- diabete[diabete$D == "NON",]'],
+  [1, '# 1. Test exact de Fisher'], [1, 'fisher.test(tab_souris)'],
+  [2, '# 2. Test exact de Barnard (2 × 2, paquet Barnard)'], [2, 'library(Barnard)'], [2, 'barnard.test(tab_souris[1,1],tab_souris[2,1],tab_souris[1,2],tab_souris[2,2])'],
+  [3, '# 3. Plus grand : Fisher-Freeman-Halton simulé'], [3, 'set.seed(123)'], [3, 'fisher.test(tab_yeux_cheveux,'], [3, '            simulate.p.value = TRUE,'], [3, '            B = 500000)'],
+  [5, '# 4. Ta fonction : le bon test, tout seul'], [5, 'indepTest <- function(X, Y, dataset){ … }'], [5, 'indepTest("S", "I", diabete)'], [5, 'indepTest("S", "I", diabeteDoui)'], [5, 'indepTest("S", "I", diabeteDnon)']
+];
+function panneau4(r) {
+  const nb = [H.champ('souris', 'khi-deux 0,0087 ; avec Yates 0,0206')];
+  if (fait(r, 1)) nb.push(H.champ('Fisher', 'souris 0,01304', r.i === 1 ? 'new' : ''));
+  if (fait(r, 2)) nb.push(H.champ('Barnard', 'souris 0,0094 (bilatéral)', r.i === 2 ? 'new' : ''));
+  if (fait(r, 3)) nb.push(H.champ('yeux × cheveux', 'p simulée 0,000168', r.i === 3 ? 'new' : ''));
+  if (fait(r, 5)) nb.push(H.champ('indepTest', 'tous 8,98e-96 · OUI 0,905 · NON 0,181', r.i === 5 ? 'new' : ''));
+  return script(SCRIPT4, r) + H.env('data', 'Le test', 'H₀ : les deux variables sont indépendantes · H₁ : elles sont liées', nb.join(''));
 }
 
 JEU.niveau('m9-n4', {
-  panneauTitre: 'Le dossier',
-  description: 'Le réseau du diabète avec des jauges de probabilité ; une preuve posée sur un nœud met à jour les autres',
-  astuce: 'Nœud jaune : une preuve (valeur observée). Les jauges donnent P(nœud = OUI) sachant les preuves posées. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier4,
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRELUDE4, paquets: ['Barnard'] },
+  description: 'Le tableau des couleurs des yeux et des cheveux, les 16 tableaux de mêmes marges que celui des souris avec leur probabilité, un tableau de résultats, puis l\'aiguillage de ta fonction indepTest entre khi-deux et Fisher',
+  astuce: 'Quand le khi-deux n\'est pas permis, un test exact ne demande rien sur les effectifs. Choisis le code dans les menus : il tourne pour de vrai.',
+  panneau: panneau4,
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Un patient arrive. On sait qu'il a un <b>cancer</b> (C = OUI). Quelle est la probabilité qu'il soit <b>diabétique</b> ?
-        <p>Aucun arc ne relie C à D, et pourtant la réponse change. Ta mission : faire parler le réseau, avec R comme le notebook, puis <b>à la main</b>, comme à l'examen.</p>`,
-      async scene(S, r) { await vue4(S, { obs: ['C'], obsTexte: { C: 'cancer : OUI' }, st: { D: 'actif' }, mons: { D: null }, flux: ['C', 'S', 'D'], anim: r.anim }); } },
+      texte: `On a noté la couleur des <b>yeux</b> et des <b>cheveux</b> de 120 personnes. Sont-elles liées ?
+        ${APD.f('H<sub>0</sub> : couleur des yeux et des cheveux indépendantes &nbsp; contre &nbsp; H<sub>1</sub> : elles sont liées')}
+        <p>Problème : sur 16 cases, <b>6</b> ont un effectif attendu inférieur à 5, dont 4 inférieur à 3. Le khi-deux n'est pas permis, la correction de Yates non plus.</p>
+        <p>Ta mission : apprendre les <b>tests exacts</b> (Fisher, Barnard, Fisher-Freeman-Halton), puis écrire ta fonction <code>indepTest</code>, qui choisit seule entre khi-deux et Fisher.</p>`,
+      scene: (S, r) => montreTableau(S, YC, { att: true, cw: 110, anim: r.anim, coul: (i, j) => YC.att[i][j] < 5 ? '#fee2e2' : '#fff', legende: 'noir : observé · vert : attendu sous indépendance · rose : attendu < 5' }) },
 
-    { titre: 'Preuves et variable d\'intérêt', source: 'S4 · inférences, cellule 16',
-      texte: 'Le cours donne d\'abord un nom à ce qu\'on fait.',
-      lecon: H.def('Inférence :', 'calculer la probabilité d\'une ou plusieurs variables <b>d\'intérêt</b> à partir des informations disponibles sur d\'autres variables du réseau, appelées <b>preuves</b> (en anglais <i>evidence</i>).')
-        + '<p>Grâce à la factorisation (niveau 2) et aux indépendances du DAG, ces calculs restent faisables même avec beaucoup de variables.</p>',
-      q: { p: 'On sait qu\'un patient a un cancer, et on cherche s\'il est diabétique. Clique sur le nœud de la preuve.', o: [
-        ['C', true, 'La preuve est ce qu\'on sait déjà : C = OUI. D est la variable d\'intérêt.', 'C'],
-        ['D', false, 'D est la variable d\'intérêt : c\'est elle qu\'on cherche. La preuve est ce qu\'on sait déjà, le cancer.', 'D'],
-        ['S', false, 'On ne sait rien de S : c\'est une variable cachée. La preuve est l\'information disponible, C = OUI.', 'S']] },
-      scene(S, r) {
-        S.dessine(reseau({ k: true, obs: r.repondu ? ['C'] : [], obsTexte: { C: 'preuve' }, st: r.repondu ? { D: 'actif' } : {}, notes: r.repondu ? { D: ['intérêt', VIOLET] } : {} }));
-      } },
+    { titre: 'Le test exact de Fisher',
+      cours: [
+        { texte: '<p>Deux populations (les souris Contrôle et Traitement), une modalité A (avoir une tumeur), de fréquences inconnues π<sub>A,1</sub> et π<sub>A,2</sub>.</p>'
+            + APD.f('H<sub>0</sub> : π<sub>A,1</sub> = π<sub>A,2</sub> &nbsp; contre &nbsp; H<sub>1</sub> : π<sub>A,1</sub> ≠ π<sub>A,2</sub>')
+            + '<p>C\'est la même question que « groupe et tumeur sont-ils indépendants ? ». Conditions : deux échantillons indépendants, de tailles n<sub>1</sub> et n<sub>2</sub> pas forcément égales. <b>Aucune condition sur les effectifs.</b></p>'
+            + '<p>L\'idée : on garde les marges du tableau. Alors n<sub>11</sub> (les Contrôle avec tumeur) suffit à remplir tout le tableau, et si H₀ est vraie, il suit la <b>loi hypergéométrique</b> H(55 ; 32 ; 40/55).</p>',
+          faire: 'Parcours les tableaux qui ont les mêmes marges.', action: { bouton: 'Parcourir les tableaux' },
+          apres: '<p>16 tableaux possibles, de n<sub>11</sub> = 17 à 32. Le tableau observé (19) est rare si H₀ est vraie : probabilité 0,0074.</p>',
+          scene: (S, c) => hyper(S, { balai: c.anim && c.fait }) },
+        { texte: '<p>La p-valeur additionne les probabilités des tableaux <b>aussi improbables que l\'observé, ou plus</b>, des deux côtés. Rien n\'est approché : c\'est pour ça qu\'on dit test <b>exact</b>. En R : <code>fisher.test(tab)</code>.</p>',
+          faire: 'Exécute.', action: { r: 'fisher.test(tab_souris)' },
+          apres: '<p>p = 0,01304 ≤ 0,05 : on rejette H₀, comme le khi-deux (0,0087) et le khi-deux corrigé de Yates (0,0206). La sortie donne aussi un « odds ratio » : on ne s\'en sert pas ici, on lit la p-valeur.</p>',
+          scene: (S, c) => hyper(S, { p: c.fait, pval: c.fait ? 0.01304 : null }) }
+      ],
+      q: { p: 'Chez les patients non diabétiques, le tableau S × I a un effectif attendu de 3,68 (n = 4975). Quel test faire ?', colonne: true, o: [
+        ['Le test exact de Fisher : il ne demande rien sur les effectifs.', true, 'Un attendu &lt; 5 interdit le khi-deux ; Fisher n\'a aucune condition sur les effectifs (il donne p = 0,181).'],
+        ['Le khi-deux : n = 4975 est grand, ça suffit.', false, 'Il faut aussi que tous les attendus dépassent 5 : 3,68 ne passe pas. R prévient « Chi-squared approximation may be incorrect ».'],
+        ['Un test de Student (t.test) sur les 4 cases.', false, 't.test compare des moyennes de nombres : ça n\'a pas de sens pour un tableau de contingence.']] },
+      scene: (S) => montreTableau(S, TNON, { att: true, coul: (i, j) => TNON.att[i][j] < 5 ? '#fee2e2' : '#fff', legende: 'non-diabétiques : noir observé · vert attendu · rose : attendu < 5' }) },
 
-    { titre: 'Prédire ou diagnostiquer', source: 'S4 · inférences, cellule 16',
-      texte: 'Le réseau se lit dans les deux sens.',
-      lecon: '<p>Les réseaux bayésiens permettent :</p><ul><li>la <b>prédiction</b> d\'effets à partir de causes (dans le sens des flèches) ;</li>'
-        + '<li>le <b>diagnostic</b> de causes à partir d\'observations (en remontant les flèches).</li></ul>',
-      q: { p: 'On observe D = OUI et on cherche P(S = OUI | D = OUI). C\'est…', colonne: true, o: [
-        ['un diagnostic : on remonte de l\'observation D vers sa cause S', true, 'La flèche va de S vers D ; on part de D pour remonter vers S. C\'est la formule de Bayes du cours 2 qui permet ce retour.'],
-        ['une prédiction', false, 'Prédire, c\'est aller d\'une cause vers ses effets, dans le sens des flèches. Ici on part de D pour remonter vers S, contre la flèche S → D.'],
-        ['impossible : on ne remonte pas une flèche', false, 'C\'est justement l\'intérêt du réseau : la formule de Bayes (cours 2) permet de remonter les flèches.']] },
-      scene(S, r) {
-        S.dessine(reseau({ st: { S: 'parent', D: 'actif' }, arcs: { 'S-D': ORANGE } })
-          + D.fleche(311, 107, 381, 169, { couleur: TEAL, ep: 4 }) + txt(318, 166, 'prédire', `text-anchor="end" font-size="14" font-weight="800" fill="${TEAL}"`)
-          + `<g ${r.repondu ? '' : 'opacity=".85"'}>${D.fleche(419, 128, 349, 66, { couleur: VIOLET, ep: r.repondu ? 6 : 4 })}${txt(392, 80, 'diagnostiquer', `text-anchor="start" font-size="14" font-weight="800" fill="${VIOLET}"`)}</g>`);
-      } },
+    { titre: 'Le test exact de Barnard',
+      cours: [
+        { texte: '<p>Le test exact de <b>Barnard</b> pose les <b>mêmes hypothèses</b> et les <b>mêmes conditions</b> que Fisher, pour les tableaux 2 × 2. Sa statistique est trop complexe pour être calculée à la main : on lit la p-valeur que donne R, et on décide :</p>'
+            + APD.f('p-valeur ≤ α : on rejette H<sub>0</sub> &nbsp; ; &nbsp; p-valeur &gt; α : on conserve H<sub>0</sub>')
+            + '<p>Il est dans le paquet <code>Barnard</code> : <code>library(Barnard)</code> le charge. <code>barnard.test</code> prend les 4 effectifs, colonne par colonne : <code>tab[1, 1]</code>, <code>tab[2, 1]</code>, <code>tab[1, 2]</code>, <code>tab[2, 2]</code>.</p>',
+          faire: 'Exécute.', action: { r: 'library(Barnard)\nbarnard.test(tab_souris[1,1],tab_souris[2,1],tab_souris[1,2],tab_souris[2,2])', lignes: 2 },
+          apres: '<p>Barnard range les groupes en colonnes (Treatment I : Contrôle, Treatment II : Traitement) et les issues en lignes (Outcome I : tumeur présente). Il donne deux p-valeurs : <b>One sided</b> (unilatérale) 0,0053 et <b>Two sided</b> (bilatérale) 0,0094.</p>',
+          scene: (S, c) => console9(S, SORTIE_BARNARD, c.fait ? 9 : null) }
+      ],
+      q: { p: 'Pour les souris, H₁ : π<sub>A,1</sub> ≠ π<sub>A,2</sub>. Quelle p-valeur de Barnard lire, et que décider au risque 5 % ?', colonne: true, o: [
+        ['La bilatérale (Two sided) : 0,0094 ≤ 0,05, on rejette H₀ : groupe et tumeur sont liés.', true, 'H₁ « ≠ » regarde les deux côtés : p-valeur bilatérale. Même décision que Fisher (0,013).'],
+        ['L\'unilatérale (One sided) : 0,0053 ≤ 0,05, on rejette H₀.', false, 'La décision est la même ici, mais H₁ « ≠ » est bilatérale : on lit Two sided.'],
+        ['Score statistic = 2,62 &gt; 0,05 : on rejette H₀.', false, '2,62 est la statistique, pas une p-valeur : on compare la p-valeur à α.']] },
+      scene: (S) => console9(S, SORTIE_BARNARD, 9) },
 
-    { titre: 'Dans R : la marginale', source: 'S4 · cellules 17 à 19', anim: true,
-      texte: 'Le notebook prépare le réseau pour les calculs, puis l\'interroge sans aucune preuve.',
-      lecon: '<p>Le réseau <code>rb</code> (niveau 3) est transformé en <b>arbre de jonction</b>, la structure sur laquelle le package <code>gRain</code> fait ses calculs. Puis <code>querygrain</code> donne la loi d\'un nœud.</p>'
-        + APD.r(['jonction <- compile(as.grain(rb))', 'querygrain(jonction, nodes = "D")$D'], ['D', '      OUI       NON ', '0.5026498 0.4973502 '])
-        + '<p>Sans preuve, c\'est la probabilité <b>marginale</b> de D. <span class="sous">(Sortie du notebook, gRain absent ici ; valeur recalculée en R de base.)</span></p>',
-      q: { p: 'Lis la sortie : que vaut P(D = OUI), sans aucune preuve ?', o: [
-        ['0,503', true, 'Colonne OUI : 0.5026498, soit environ 0,503. Un patient pris au hasard est diabétique une fois sur deux.'],
-        ['0,497', false, 'C\'est la colonne NON : P(D = NON) = 0,497. Les deux font 1.'],
-        ['On ne peut rien dire sans preuve', false, 'Sans preuve, querygrain donne la loi marginale : la probabilité qu\'un patient pris au hasard soit diabétique.']] },
-      async scene(S, r) {
-        S.dessine(reseau({ t: 'translate(452 40) scale(.6)', st: { D: 'actif' } }));
-        await APD.taper(S, { x: 20, y: 40, w: 440, titre: 'Console R · notebook', lignes: ['> jonction <- compile(as.grain(rb))', '> querygrain(jonction, nodes = "D")$D', 'D', '      OUI       NON ', '0.5026498 0.4973502 '] }, false);
-        if (!r.repondu) return;
-        const m = { de: null, a: 0.5026, g: S.dessine(moniteur('D', r.anim ? null : 0.5026, { pos: [620, 290] })) };
-        if (r.anim) await animeMon(S, m);
-      } },
+    { titre: 'Plus grand que 2 × 2 : Fisher-Freeman-Halton',
+      cours: [
+        { texte: '<p>Freeman et Halton (1951) ont étendu le test exact de Fisher aux tableaux h × k. On garde les marges ; (h − 1)(k − 1) cases suffisent alors à remplir le tableau. Si H₀ est vraie, la probabilité d\'un tableau γ de mêmes marges vaut :</p>'
+            + APD.f(`P(γ) = ${APD.frac('Π<sub>i</sub> n<sub>i,•</sub>! × Π<sub>j</sub> n<sub>•,j</sub>!', '( Π<sub>i</sub> Π<sub>j</sub> n<sub>i,j</sub>! ) × n!')}`)
+            + '<p>La p-valeur additionne P(γ) sur les tableaux aussi anormaux que l\'observé, ou plus. Pour 4 × 4 et n = 120, il y a beaucoup trop de tableaux : <code>fisher.test(tab_yeux_cheveux)</code> s\'arrête (« FEXACT error 6 »). On <b>simule</b> : R tire B tableaux de mêmes marges au hasard (<code>simulate.p.value = TRUE</code>, <code>B = 500000</code>).</p>',
+          scene: (S) => yeux(S, { legende: 'les marges (en bleu) restent fixes' }) },
+        { texte: '<p>Une simulation dépend du hasard : <code>set.seed</code> fixe la graine, pour retrouver le même résultat.</p>',
+          faire: 'Exécute, puis change la graine et relance.', action: { r: 'set.seed(___)\nfisher.test(tab_yeux_cheveux,\n            simulate.p.value = TRUE,\n            B = 500000)', choix: [['123', '1']] },
+          apres: '<p>Graine 123 : p = 0,000168 ; graine 1 : 0,000186. La p-valeur bouge un peu, la décision non : p ≤ 0,05, couleur des yeux et des cheveux sont liées (risque de première espèce 5 %).</p>',
+          scene: (S, c) => yeux(S, { rose: true, p: c.fait ? 0.000168 : null, quoi: 'p-valeur simulée (Fisher-Freeman-Halton)' }) },
+        { texte: '<p><code>chisq.test</code> sait aussi simuler sa p-valeur, avec B = 2000 tableaux par défaut. Avec une p-valeur simulée, R ne fait jamais la correction de Yates.</p>',
+          faire: 'Exécute.', action: { r: 'set.seed(123)\nchisq.test(tab_yeux_cheveux, simulate.p.value = TRUE)' },
+          apres: '<p>X-squared = 29,471, « df = NA » : la loi du khi-deux ne sert plus, la p-valeur vient des 2000 tableaux simulés. p = 0,0005 ≤ 0,05 : même conclusion.</p>',
+          scene: (S, c) => yeux(S, { rose: true, p: c.fait ? 0.0005 : null, quoi: 'p-valeur simulée (khi-deux)' }) }
+      ],
+      q: { p: 'Écris le test de Fisher-Freeman-Halton simulé sur 500 000 tableaux.', r: {
+        depart: 'set.seed(123)\n___(tab_yeux_cheveux,\n            simulate.p.value = ___,\n            B = 500000)',
+        choix: [
+          ['fisher.test', ['chisq.test', 'C\'est le khi-deux simulé (p = 0,000508), pas le test exact de Fisher-Freeman-Halton demandé.'],
+            ['t.test', 't.test compare une moyenne : il prend les 16 cases comme une série de nombres (p = 0,00083) et ignore simulate.p.value.']],
+          ['TRUE', ['FALSE', 'Sans simulation, R essaie de parcourir tous les tableaux et s\'arrête : « FEXACT error 6 … Try increasing the size of the workspace ».'],
+            ['"oui"', 'simulate.p.value attend TRUE ou FALSE : R s\'arrête (« argument is not interpretable as logical »).']]
+        ],
+        indices: ['Le test exact qui s\'étend aux grands tableaux, c\'est celui de Fisher.', 'La simulation s\'allume avec une valeur logique.'],
+        ex: 'p = 0,000168 ≤ 0,05 : on rejette H₀, les deux couleurs sont liées. set.seed(123) juste avant le test permet de retrouver ce nombre.' } },
+      scene: (S, r) => yeux(S, { rose: true, p: r.repondu ? 0.000168 : null, quoi: 'p-valeur simulée' }) },
 
-    { titre: 'La marginale à la main', source: 'S4 · cellule 19 (cours 2 : probabilités totales)', anim: true,
-      texte: 'Comment gRain trouve-t-il 0,503 ? Avec un outil du cours 2.',
-      lecon: '<p>C\'est la formule des <b>probabilités totales</b> : on somme sur les quatre situations des parents (H, S), en pondérant chacune par sa probabilité. '
-        + 'H et S n\'ont pas de parent : la probabilité d\'une situation est P(h) × P(s).</p>'
-        + APD.f('P(D = OUI) = Σ<sub>h, s</sub> P(D = OUI | h, s) × P(h) × P(s)')
-        + '<p>Trois termes sont déjà calculés dans la scène, avec les tables du niveau 3.</p>',
-      q: { p: 'Calcule le dernier terme : 0,101 × 0,9453 × 0,5306.', saisie: {
-        verifier: APD.nombre(0.0506, 0.00035, 'Multiplie les trois nombres : 0,101 × 0,9453, puis × 0,5306.'), aide: 'un nombre, par exemple 0,25', essai: '0,0505',
-        ex: '≈ 0,0505. Somme : 0,0241 + 0,4148 + 0,0133 + 0,0505 ≈ 0,503, la valeur de querygrain.' } },
-      async scene(S, r) {
-        if (!r.repondu || !r.anim) { S.dessine(totales(r)); return; }
-        const g = S.dessine('<g></g>');
-        await S.tween(1000, k => { g.innerHTML = totales(r, k); });
-      } },
+    { titre: 'Quel test choisir ?',
+      cours: [
+        { texte: '<p>Le bon test dépend des effectifs. Le khi-deux demande <b>n ≥ 50</b> <b>et</b> des effectifs attendus <b>tous supérieurs à 5</b>. Sinon, un test exact : Fisher (tout tableau, simulé s\'il est trop grand) ou Barnard (2 × 2). Aucune condition sur les effectifs pour eux.</p>',
+          faire: 'Suis le chemin.', action: { bouton: 'Montrer l\'aiguillage' },
+          apres: '<p>Les deux questions se posent dans l\'ordre : si n &lt; 50, inutile de regarder les attendus, c\'est un test exact.</p>',
+          scene: (S, c) => aiguillage(S, c.fait ? { nom: 'exemple : n = 40', n: 40 } : {}) }
+      ],
+      q: { p: 'Une enquête croise deux variables OUI / NON sur 36 personnes. Le plus petit effectif attendu vaut 2,5. Quel test faire ?', colonne: true, o: [
+        ['Un test exact : <code>fisher.test(tab)</code>, ou <code>barnard.test</code> puisque le tableau est 2 × 2.', true, 'Aucune condition sur les effectifs : c\'est l\'outil quand le khi-deux n\'est pas permis.'],
+        ['<code>chisq.test(tab)</code> : pour un 2 × 2, R fait la correction de Yates, ça suffit.', false, 'Yates demande des attendus tous supérieurs à 3 : 2,5 ne passe pas. Et n = 36 &lt; 50.'],
+        ['<code>chisq.test(tab, correct = FALSE)</code>', false, 'n = 36 &lt; 50 et un attendu &lt; 5 : les conditions du khi-deux ne sont pas remplies.']] },
+      scene: (S) => aiguillage(S, {}) },
 
-    { titre: 'Poser une preuve', source: 'S4 · cellules 20 et 21', anim: true,
-      texte: 'Revenons au patient de la mission : il a un cancer.',
-      lecon: '<p><code>setEvidence</code> pose une preuve sur l\'arbre de jonction : le nœud observé (<code>nodes</code>) et sa valeur (<code>states</code>). Puis on interroge D comme avant.</p>'
-        + APD.r(['preuve <- setEvidence(jonction, nodes = "C", states = "OUI")', 'querygrain(preuve, nodes = "D")$D'], ['D', '     OUI      NON ', '0.797347 0.202653 '])
-        + '<p>Sachant le cancer, la probabilité d\'être diabétique passe de 0,503 à <b>0,797</b>.</p>',
-      q: { p: 'Aucun arc ne relie C et D. Par où passe l\'information ?', colonne: true, o: [
-        ['Par S, leur parent commun : C ← S → D', true, 'Connexion divergente : C renseigne sur S (diagnostic), puis S renseigne sur D (prédiction).'],
-        ['Par H', false, 'H n\'a qu\'un arc, H → D : il n\'est pas relié à C. L\'information de C passe par son parent S.'],
-        ['Elle ne passe pas : c\'est une coïncidence', false, '0,503 → 0,797 n\'est pas un hasard : le calcul suit le graphe. C et D ont un parent commun, S.']] },
-      async scene(S, r) {
-        await vue4(S, { obs: ['C'], obsTexte: { C: 'preuve : OUI' }, st: { D: 'actif', ...(r.repondu ? { S: 'parent' } : {}) }, arcs: r.repondu ? { 'S-C': ORANGE, 'S-D': ORANGE } : {},
-          mons: { D: r.repondu ? [0.5026, 0.7973] : 0.7973 }, flux: ['C', 'S', 'D'], anim: r.anim && r.repondu });
-      } },
+    { titre: 'Ta fonction indepTest',
+      cours: [
+        { texte: '<p>Dans un fichier de patients, chaque variable est une <b>colonne</b> (OUI / NON), pas un tableau tout fait. <code>chisq.test(x, y)</code> accepte deux colonnes : il construit lui-même le tableau de contingence.</p>'
+            + '<p>Avec <code>X &lt;- "S"</code>, <code>diabete[, X]</code> est la colonne S. Le préfixe <code>stats::</code> dit à R de prendre la fonction dans le paquet <code>stats</code> (celui de R de base), comme <code>vcd::</code>.</p>',
+          faire: 'Exécute.', action: { r: 'str(diabete)', lignes: 1 },
+          apres: '<p>10 000 patients, 6 colonnes OUI / NON (des facteurs). Pour S et I sur tous les patients, le plus petit effectif attendu vaut 397 : le khi-deux est permis.</p>',
+          scene: (S) => montreTableau(S, DIAB, { att: true, cw: 140, legende: 'les 10 000 patients : noir observé · vert attendu' }) },
+        { texte: '<p>La règle de ta fonction : le khi-deux si <b>n ≥ 50</b> <b>et</b> si <b>tous</b> les effectifs attendus dépassent 5 ; sinon, le test exact de Fisher. En R, <code>&amp;&amp;</code> veut dire « et » : la condition n\'est vraie que si les deux le sont.</p>',
+          faire: 'Regarde les non-diabétiques.', action: { r: 'summary(diabeteDnon)', lignes: 1 },
+          apres: '<p>diabeteDnon : 4975 patients, n ≥ 50. Mais dans le tableau S × I, un effectif attendu vaut 3,68 &lt; 5 : Fisher. Pour les diabétiques (5025 patients), le plus petit attendu vaut 99,5 : khi-deux.</p>',
+          scene: (S, c) => aiguillage(S, c.fait ? { nom: 'S, I · diabeteDnon', n: 4975, min: 3.678 } : {}) }
+      ],
+      q: { p: 'Complète ta fonction, puis teste S et I sur tous les patients, sur les diabétiques, puis sur les non-diabétiques.', r: {
+        depart: 'indepTest <- function(X, Y, dataset){\n    expected <- stats::chisq.test(dataset[,X], dataset[,Y])$expected \n    n <- nrow(dataset)\n  if ((n >= ___) && (all(expected > ___) == TRUE)){\n'
+          + '    stats::chisq.test(dataset[,X], \n               dataset[,Y])$p.value\n  }else{\n    stats::___(dataset[,X], \n                dataset[,Y])$p.value\n  }\n}\n'
+          + 'indepTest("S", "I", diabete)\nindepTest("S", "I", diabeteDoui)\nindepTest("S", "I", diabeteDnon)',
+        choix: [
+          ['50', ['10000', 'Le seuil de l\'effectif total est 50 : avec 10000, seuls les 10 000 patients passeraient au khi-deux, et les diabétiques (n = 5025) partiraient vers Fisher (0,861 au lieu de 0,905).']],
+          ['5', ['3', '3 est le seuil de Yates, pas celui du khi-deux : l\'attendu 3,68 passerait, et les non-diabétiques auraient la p-valeur du khi-deux (0,238), qui n\'est pas fiable.'],
+            ['0.05', '0,05 est le risque α, pas un effectif : tous les attendus le dépassent, et les non-diabétiques auraient la p-valeur du khi-deux (0,238).']],
+          ['fisher.test', ['chisq.test', 'Ce serait le khi-deux dans les deux branches : les non-diabétiques auraient 0,238, alors que ses conditions ne sont pas remplies.'],
+            ['t.test', 't.test compare des moyennes de nombres : sur des colonnes OUI / NON, R s\'arrête (« Calling var(x) on a factor x is defunct »).']]
+        ],
+        indices: ['Les deux seuils : 50 pour l\'effectif total, 5 pour chaque effectif attendu.', 'Sinon, le test exact de Fisher.'],
+        ex: '8,98e-96 (khi-deux : S et I liées sur les 10 000 patients) ; 0,905 (khi-deux : chez les diabétiques, pas de lien démontré) ; 0,181 (Fisher : un attendu vaut 3,68). L\'avertissement « Chi-squared approximation may be incorrect » vient de la ligne expected sur les non-diabétiques : la fonction passe justement à Fisher.' } },
+      scene: (S, r) => aiguillage(S, { res: r.repondu ? [
+        ['S, I · diabete', `khi-deux : ${pv(8.98304e-96)}`, VERT], ['S, I · diabeteDoui', `khi-deux : ${pv(0.9053318)}`, VERT],
+        ['S, I · diabeteDnon', `Fisher : ${pv(0.1813274)}`, VIOLET]] : [] }) },
 
-    { titre: 'À toi : la preuve D', source: 'S4 · cellules 24 et 25',
-      texte: 'Exercice du notebook : calculer la probabilité d\'avoir un cancer sachant qu\'on est diabétique.',
-      lecon: '<p>Même schéma : <code>setEvidence</code> pour poser la preuve, puis <code>querygrain</code> sur le nœud d\'intérêt. Ici la preuve porte sur D, de valeur "OUI" ; le nœud d\'intérêt est C.</p>',
-      q: { p: 'Écris l\'appel qui pose la preuve D = OUI sur jonction.', saisie: {
-        verifier: APD.codeR(['setEvidence(jonction, nodes = "D", states = "OUI")'], 'La forme : setEvidence(jonction, nodes = …, states = …).'),
-        aide: 'preuve <- setEvidence(…)', essai: 'setEvidence(jonction, nodes = "D", states = "OUI")',
-        ex: 'Puis querygrain(preuve, nodes = "C")$C. La cellule du notebook est vide : la valeur, calculée en R de base, est P(C = OUI | D = OUI) = 0,776.' } },
-      async scene(S, r) {
-        S.dessine(APD.console({ x: 20, y: 20, w: 600, titre: 'Console R', lignes: [r.repondu ? '> preuve <- setEvidence(jonction, nodes = "D", states = "OUI")' : '> preuve <- setEvidence(  ?  )',
-          '> querygrain(preuve, nodes = "C")$C', '# cellule vide dans le notebook', r.repondu ? '# calcul en R de base : P(C = OUI | D = OUI) = 0.7755358' : '# …'] }));
-        S.dessine(reseau({ t: 'translate(440 160) scale(.6)', obs: r.repondu ? ['D'] : [], obsTexte: { D: 'OUI' }, st: { C: 'actif' } }));
-        if (r.repondu) S.dessine(moniteur('C', 0.7755, { pos: [80, 250] }));
-      } },
-
-    { titre: 'La recette à la main', source: 'S4 · inférences (cours 2 : probabilités totales et Bayes)',
-      texte: 'À l\'examen, pas de gRain : il faut savoir faire une inférence simple à la main. Exemple : P(S | D = OUI, H = OUI).',
-      lecon: '<p>Une inférence à la main se fait en trois temps, avec les outils du cours 2 :</p><ol>'
-        + '<li>écrire la loi jointe <b>factorisée</b> (niveau 2) et y <b>fixer les preuves</b> ;</li>'
-        + '<li><b>sommer</b> sur les variables <b>cachées</b>, ni demandées ni observées (probabilités totales) ;</li>'
-        + '<li><b>normaliser</b> : diviser par la somme sur toutes les valeurs de la variable demandée (formule de Bayes).</li></ol>'
-        + '<p>Ici, preuves D = OUI et H = OUI ; demandée : S ; cachées : C, I, Hy. La scène montre la somme.</p>',
-      q: { p: 'Dans la somme, pourquoi les facteurs de C, I et Hy disparaissent-ils ?', colonne: true, o: [
-        ['Sommé sur toutes les valeurs de sa variable, chacun vaut 1 (une colonne de table fait 1)', true, 'Par exemple P(C = OUI | s) + P(C = NON | s) = 1 : c\'est une colonne de la table de C. De même pour Hy, puis pour I.'],
-        ['Parce que C, I et Hy sont indépendantes de S', false, 'C est un enfant de S : elle n\'en est pas indépendante. Ses facteurs disparaissent parce qu\'on somme sur toutes ses valeurs, et qu\'une colonne de table fait 1.'],
-        ['On les néglige : leurs probabilités sont petites', false, 'Rien n\'est négligé : le calcul est exact. Chaque facteur, sommé sur toutes les valeurs de sa variable, vaut exactement 1.']] },
-      scene(S, r) {
-        S.dessine(reseau({ obs: ['D', 'H'], obsTexte: { D: 'OUI', H: 'OUI' }, st: { S: 'actif', C: 'gris', I: 'gris', Hy: 'gris' },
-          notes: { C: ['cachée', GRIS, -44], I: ['cachée', GRIS, -44], Hy: ['cachée', GRIS, -44], S: ['demandée', VIOLET] } }) + recette(r));
-      } },
-
-    { titre: 'Normaliser', source: 'S4 · inférences (cours 2 : formule de Bayes)', anim: true,
-      texte: 'Il reste un produit de trois facteurs, à calculer pour chaque valeur de S.',
-      lecon: H.table(['s', 'P(s) × P(H = OUI) × P(D = OUI | H = OUI, s)', 'produit'], [['OUI', '0,4694 × 0,0547 × 0,939', '0,0241'], ['NON', '0,5306 × 0,0547 × 0,458', '0,0133']])
-        + '<p>Ces deux nombres ne font pas 1 : ce sont P(S = s, D = OUI, H = OUI). Leur somme vaut P(D = OUI, H = OUI). On <b>normalise</b> : chacun est divisé par la somme.</p>'
-        + APD.f(`P(S = OUI | D = OUI, H = OUI) = ${APD.frac('0,0241', '0,0241 + 0,0133')}`),
-      q: { p: 'Calcule P(S = OUI | D = OUI, H = OUI).', saisie: {
-        verifier: APD.nombre(0.645, 0.002, 'Divise 0,0241 par la somme des deux produits, 0,0241 + 0,0133.'), aide: 'un nombre, par exemple 0,25', essai: '0,645',
-        ex: '0,0241 / 0,0374 ≈ 0,645 (valeur exacte en R : 0,6445). P(H = OUI) est dans les deux produits : il se simplifie.' } },
-      async scene(S, r) {
-        if (!r.repondu || !r.anim) { S.dessine(normalise(r)); return; }
-        const g = S.dessine(`<g>${normalise(r)}</g>`);
-        await S.apparait(g, 600);
-      } },
-
-    { titre: 'Jusqu\'au cancer', source: 'S4 · cellules 22 et 23', anim: true,
-      texte: 'Question du notebook : la probabilité d\'avoir un cancer sachant qu\'on est diabétique et qu\'au moins un parent l\'est.',
-      lecon: '<p>C ne dépend de D et de H que par S. On termine par les probabilités totales sur S, avec la table de C (0,866 si S = OUI, 0,156 si S = NON) :</p>'
-        + APD.f('P(C = OUI | D, H) = P(C = OUI | S = OUI) × 0,645 + P(C = OUI | S = NON) × 0,355'),
-      q: { p: 'Calcule P(C = OUI | D = OUI, H = OUI).', saisie: {
-        verifier: APD.nombre(0.613, 0.002, 'Calcule 0,866 × 0,645 + 0,156 × 0,355.'), aide: 'un nombre, par exemple 0,25', essai: '0,613',
-        ex: '0,866 × 0,645 + 0,156 × 0,355 ≈ 0,613. C\'est la sortie du notebook :'
-          + APD.r(['preuve <- setEvidence(jonction, nodes = c("D", "H"), states = c("OUI", "OUI"))', 'querygrain(preuve, nodes = "C")$C'], ['C', '      OUI       NON ', '0.6132083 0.3867917 ']) } },
-      async scene(S, r) {
-        await vue4(S, { obs: ['D', 'H'], obsTexte: { D: 'OUI', H: 'OUI' }, st: { C: 'actif', S: 'parent' }, arcs: r.repondu ? { 'S-C': ORANGE } : {},
-          mons: { S: 0.6445, C: r.repondu ? [null, 0.6132] : null }, flux: ['H', 'D', 'S', 'C'], anim: r.anim && r.repondu });
-      } },
-
-    { titre: 'L\'observation étonnante', source: 'S4 · cellule 26',
-      texte: 'Le notebook remarque : savoir qu\'un parent est diabétique fait <b>diminuer</b> les chances d\'avoir un cancer. Pourquoi ?',
-      lecon: '<p>Sachant seulement le diabète, P(C = OUI | D = OUI) = <b>0,776</b>. En apprenant <b>en plus</b> que H = OUI, elle <b>descend</b> à <b>0,613</b>.</p>'
-        + '<p>Regarde S. Sachant D = OUI seul, P(S = OUI | D = OUI) = <b>0,873</b> (calcul en R de base) ; sachant aussi H = OUI, elle tombe à <b>0,645</b>. '
-        + 'Rappel : H → D ← S est une connexion <b>convergente</b>, le diabète a deux causes possibles.</p>',
-      q: { p: 'Pourquoi apprendre H = OUI fait-il baisser la probabilité de cancer ?', colonne: true, o: [
-        ['H explique déjà le diabète : la cause S devient moins nécessaire, et C dépend de S', true, 'Une cause trouvée rend l\'autre moins probable (0,873 → 0,645) ; comme C suit S, elle baisse aussi (0,776 → 0,613).'],
-        ['Un parent diabétique protège du cancer', false, 'Aucun arc ne relie H à C : H n\'agit pas sur C. L\'effet passe par D (observé), puis par S.'],
-        ['C\'est une erreur d\'arrondi', false, '0,776 → 0,613 est un vrai écart, recalculé en R de base. Il vient de la connexion convergente en D.']] },
-      scene(S, r) { S.dessine(compare(r)); } },
-
-    { titre: 'Le piège', source: 'S4 · cellule 26',
-      texte: 'Attention à ne pas généraliser trop vite.',
-      lecon: '<p>H et C ne sont reliées par aucun arc et sont <b>indépendantes sans preuve</b> (cours 8). C\'est l\'observation de D qui <b>ouvre le passage</b> entre elles. '
-        + 'Le niveau 5 en fait une règle : la d-séparation.</p>',
-      q: { p: 'Sans aucune preuve, apprendre H = OUI change-t-il la probabilité de cancer ?', colonne: true, o: [
-        ['Non : sans preuve sur D, H et C sont indépendantes', true, 'Le passage H → D ← S → C est fermé en D tant que D n\'est pas observé.'],
-        ['Oui, elle baisse comme tout à l\'heure', false, 'Tout à l\'heure, D était observé. Sans preuve sur D, H et C sont indépendantes (tests du cours 8).'],
-        ['Oui, elle monte', false, 'Sans preuve sur D, le passage entre H et C est fermé en D : H ne change rien pour C.']] },
-      scene(S, r) {
-        S.dessine(reseau({ st: { H: 'actif', C: 'actif' }, arcs: arcsCoul(['H-D', 'S-D', 'S-C'], VIOLET) }) + (r.repondu ? marque('D', false) : '')
-          + pastille(720, 365, r.repondu ? 'fermé en D : H et C indépendantes' : 'D non observé', ROUGE));
-      } },
+    { titre: 'Lire le résultat',
+      cours: [
+        { texte: '<p>Pour lire une p-valeur de <code>indepTest</code>, il faut savoir quelle branche a tourné : l\'aiguillage le dit.</p>',
+          faire: 'Suis le chemin des non-diabétiques.', action: { bouton: 'Aiguiller' },
+          scene: (S, c) => aiguillage(S, c.fait ? { nom: 'S, I · diabeteDnon', n: 4975, min: 3.678 } : {}) }
+      ],
+      q: { p: 'Chez les non-diabétiques, n = 4975, le plus petit attendu vaut 3,68, et <code>indepTest("S", "I", diabeteDnon)</code> = 0,181. Quel test a tourné, et que conclure au risque 5 % ?', colonne: true, o: [
+        ['Fisher, car un attendu est inférieur à 5 ; p = 0,181 &gt; 0,05 : on conserve H₀, pas de lien démontré entre S et I.', true, 'Les deux conditions doivent être vraies (&amp;&amp;) : l\'attendu 3,68 suffit à envoyer vers Fisher, même avec n = 4975.'],
+        ['Le khi-deux, car n ≥ 50 ; pas de lien démontré.', false, 'Il faut aussi que tous les attendus dépassent 5 : avec 3,68, la fonction passe à Fisher.'],
+        ['Fisher ; p = 0,181, donc S et I sont liées.', false, 'p &gt; 0,05 : on ne rejette pas H₀ (indépendance). On ne montre pas de lien.']] },
+      scene: (S) => aiguillage(S, { nom: 'S, I · diabeteDnon', n: 4975, min: 3.678 }) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu sais interroger un réseau bayésien avec R et faire une inférence simple à la main.'
-        + H.cle('<b>inférence</b> : probabilité de variables d\'intérêt sachant des <b>preuves</b> ; prédire (sens des flèches) ou diagnostiquer (contre les flèches). '
-          + 'Dans R : <code>jonction &lt;- compile(as.grain(rb))</code>, <code>preuve &lt;- setEvidence(jonction, nodes = "C", states = "OUI")</code>, <code>querygrain(preuve, nodes = "D")$D</code>. '
-          + 'À la main : loi jointe factorisée, preuves fixées, <b>somme</b> sur les variables cachées, puis <b>normalisation</b>. '
-          + 'P(D = OUI) = 0,503 ; P(D = OUI | C = OUI) = 0,797 ; P(C = OUI | D = OUI) = 0,776 ; P(C = OUI | D = OUI, H = OUI) = 0,613.'),
-      async scene(S) { await vue4(S, { obs: ['D', 'H'], obsTexte: { D: 'OUI', H: 'OUI' }, mons: { S: 0.6445, C: 0.6132 } }); } }
+      texte: 'Tu sais tester l\'indépendance quand le khi-deux n\'est pas permis, et ta fonction choisit seule le bon test.'
+        + H.cle('Khi-deux interdit (n &lt; 50 ou un attendu ≤ 5) : test exact, sans condition sur les effectifs. 2 × 2 : <code>fisher.test(tab)</code> '
+          + '(loi hypergéométrique) ou <code>barnard.test(tab[1, 1], tab[2, 1], tab[1, 2], tab[2, 2])</code> du paquet Barnard (lire Two sided). '
+          + 'Plus grand (Fisher-Freeman-Halton), trop de tableaux : <code>set.seed(123)</code> puis '
+          + '<code>fisher.test(tab, simulate.p.value = TRUE, B = 500000)</code>. <code>chisq.test(tab, simulate.p.value = TRUE)</code> simule aussi, sans Yates. '
+          + 'Ta fonction : <code>if ((n &gt;= 50) &amp;&amp; (all(expected &gt; 5) == TRUE))</code> le khi-deux, sinon <code>stats::fisher.test</code>.'),
+      scene: (S) => aiguillage(S, { res: [['S, I · diabete', 'khi-deux : 8,98e-96', VERT], ['S, I · diabeteDoui', 'khi-deux : 0,9053', VERT], ['S, I · diabeteDnon', 'Fisher : 0,1813', VIOLET]] }) }
   ]
 });
 
-/* =====================================================================
-   Niveau 5 · D-séparation et MAP — chemin actif ou bloqué, série / divergente / convergente, définition du chemin actif
-   (descendant d'un nœud convergent), la question du notebook (H et C sachant I), d-séparation, exercices, maximum a
-   posteriori (16 combinaisons, map, querygrain type = 'joint'), le piège du maximum variable par variable.
-   S4, cellules 27 à 32. MAP vérifié en R de base : P(S=OUI, D=OUI, I=NON, Hy=NON | C=OUI, H=OUI) = 0,5582982 (le plus grand des 16).
-   ===================================================================== */
-const VERDICT = (t, ok) => pastille(740, 368, t, ok ? VERT : ROUGE);
-/* le réseau avec un chemin coloré : o.chemin (arcs), o.couleur, o.obs, o.marques [[nœud, ok]], o.k, o.st, o.verdict [texte, ok] */
-function chemin(o = {}) {
-  return reseau({ k: o.k, obs: o.obs, obsTexte: o.obsTexte, st: o.st, arcs: arcsCoul(o.chemin || [], o.couleur || VIOLET), notes: o.notes })
-    + (o.marques || []).map(([n, ok]) => marque(n, ok)).join('') + (o.verdict ? VERDICT(...o.verdict) : '');
-}
-async function cheminAnime(S, arcs, couleur, anim, extra = {}) {
-  const g = S.dessine('<g></g>');
-  if (!anim) { g.innerHTML = chemin({ ...extra, chemin: arcs, couleur }); return; }
-  for (let k = 0; k <= arcs.length; k++) { g.innerHTML = chemin({ ...extra, chemin: arcs.slice(0, k), couleur, marques: k === arcs.length ? extra.marques : [], verdict: k === arcs.length ? extra.verdict : null }); await S.pause(380); }
-}
-const HC = ['H-D', 'S-D', 'S-C'];
-/* les 16 combinaisons de (S, D, I, Hy) ; le MAP est (OUI, OUI, NON, NON), indice 3 */
-const COMBOS = [];
-['OUI', 'NON'].forEach(s => ['OUI', 'NON'].forEach(d => ['OUI', 'NON'].forEach(i => ['OUI', 'NON'].forEach(hy => COMBOS.push([s, d, i, hy])))));
-function tuiles(o = {}) {
-  let h = reseau({ t: 'translate(-30 110) scale(.6)', obs: ['C', 'H'], obsTexte: { C: 'OUI', H: 'OUI' }, st: { S: 'actif', D: 'actif', I: 'actif', Hy: 'actif' } })
-    + txt(200, 70, 'preuves : C = OUI, H = OUI', 'font-size="15" font-weight="800" fill="#1b2440"') + txt(200, 94, 'inconnues : S, D, I, Hy', `font-size="15" font-weight="800" fill="${VIOLET}"`)
-    + txt(200, 335, 'O = OUI, N = NON', 'font-size="13" fill="#55607a"');
-  COMBOS.forEach((c, i) => {
-    const x = 410 + (i % 4) * 120, y = 50 + Math.floor(i / 4) * 80, map = o.map && i === 3, vis = i < (o.vus ?? 16);
-    h += `<g class="m9-tuile" opacity="${vis ? 1 : 0}">${map ? `<rect x="${x - 6}" y="${y - 6}" width="120" height="80" rx="14" fill="#ffd84d" opacity=".75"/>` : ''}`
-      + `<rect x="${x}" y="${y}" width="108" height="68" rx="10" fill="#fff" stroke="${map ? VIOLET : '#c3cde0'}" stroke-width="${map ? 3 : 1.5}"/>`;
-    ['S', 'D', 'I', 'Hy'].forEach((n, j) => {
-      const cx = x + 16 + j * 25;
-      h += txt(cx, y + 15, n, 'font-size="10.5" font-weight="800" fill="#55607a"') + `<rect x="${cx - 10}" y="${y + 21}" width="20" height="20" rx="4" fill="${c[j] === 'OUI' ? VIOLET : '#fff'}" stroke="${VIOLET}" stroke-width="1.5"/>`
-        + txt(cx, y + 36, c[j][0], `font-size="12" font-weight="800" fill="${c[j] === 'OUI' ? '#fff' : VIOLET}"`);
-    });
-    if (map) h += txt(x + 54, y + 61, 'prob. 0,558', `font-size="12" font-weight="800" fill="${VIOLET}"`);
-    h += '</g>';
-  });
-  if (o.masque) h += `<rect x="410" y="50" width="468" height="308" rx="14" fill="#f1f4f9" stroke="${GRIS}" stroke-width="2" stroke-dasharray="6 5"/>${txt(644, 215, '? combinaisons', 'font-size="26" font-weight="800" fill="#9aa6bd"')}`;
-  return h;
-}
-/* saisie de code R : l'ordre des éléments d'un c("…", "…") ne compte pas (les valeurs d'états sont toutes "OUI") */
-const trierC = s => String(s).replace(/c\(([^()]*)\)/g, (m, inner) => /^\s*(["'][^"']*["']\s*,\s*)*["'][^"']*["']\s*$/.test(inner)
-  ? 'c(' + inner.split(',').map(x => x.trim().replace(/"/g, "'")).sort().join(', ') + ')' : m);
-const codeEns = (attendus, indice) => { const f = APD.codeR(attendus.map(trierC), indice); return v => f(trierC(v)); };
-function dossier5(r) {
-  let g = '';
-  if (vu(r, 2)) g += H.champ('Série, divergente', 'bloque si le nœud est observé', neuf(r, 2));
-  if (vu(r, 3)) g += H.champ('Convergente', 'bloque s\'il n\'est pas observé…', neuf(r, 3));
-  if (vu(r, 4)) g += H.champ('… ni un descendant', 'un descendant observé suffit à ouvrir', neuf(r, 4));
-  let c = '';
-  if (vu(r, 5)) c += H.champ('H – C, I observé', 'chemin actif', neuf(r, 5));
-  if (vu(r, 6)) c += H.champ('H – C, aucune preuve', 'd-séparées', neuf(r, 6));
-  if (vu(r, 7)) c += H.champ('H – C, S et I observés', 'bloqué en S', neuf(r, 7));
-  if (vu(r, 8)) c += H.champ('S – Hy, D observé', 'd-séparées', neuf(r, 8));
-  let m = '';
-  if (vu(r, 9)) m += H.champ('Combinaisons de (S, D, I, Hy)', '2⁴ = 16', neuf(r, 9));
-  if (vu(r, 10)) m += H.champ('MAP', 'S = OUI, D = OUI, I = NON, Hy = NON', neuf(r, 10)) + H.champ('Probabilité', '0,558', neuf(r, 10));
-  if (vu(r, 11)) m += H.champ('Loi jointe a posteriori', 'querygrain(…, type = \'joint\')', neuf(r, 11));
-  return H.env('data', 'Le chemin H – C', 'H → D ← S → C', H.champ('D', 'nœud convergent') + H.champ('S', 'nœud divergent'))
-    + (g ? H.env('paquet', 'Les règles', 'nœud intermédiaire', g) : '') + (c ? H.env('trame', 'Les cas', 'actif ou bloqué', c) : '') + (m ? H.env('segment', 'Le MAP', 'preuves C = OUI, H = OUI', m) : '');
-}
-
-JEU.niveau('m9-n5', {
-  panneauTitre: 'Le dossier',
-  description: 'Les chemins du réseau du diabète, colorés selon qu\'ils laissent passer l\'information ; puis les 16 combinaisons du MAP',
-  astuce: 'Nœud jaune : observé. ✓ : le nœud laisse passer ; ✗ : il bloque. Quand la réponse est un nœud, tu peux cliquer dessus. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier5,
-  etapes: [
-    { titre: 'La mission', anim: true,
-      texte: `Au niveau 4, H et C étaient indépendantes sans preuve, mais liées dès que D était observé. Peut-on le <b>prévoir sur le graphe</b>, sans aucun calcul ?
-        <p>Ta mission : apprendre la règle des <b>chemins bloqués</b>, la <b>d-séparation</b>, puis un dernier type d'inférence, le <b>maximum a posteriori</b>.</p>`,
-      async scene(S, r) {
-        if (!r.anim) { S.dessine(chemin({ chemin: HC, couleur: VERT, obs: ['I'], marques: [['D', true], ['S', true]], verdict: ['I observé : chemin actif', true] })); return; }
-        const g = S.dessine('<g></g>');
-        g.innerHTML = chemin({ chemin: HC, couleur: ROUGE, marques: [['D', false]], verdict: ['rien d\'observé : bloqué en D', false] });
-        await S.pause(1600);
-        g.innerHTML = chemin({ chemin: HC, couleur: VERT, obs: ['I'], marques: [['D', true], ['S', true]], verdict: ['I observé : chemin actif', true] });
-      } },
-
-    { titre: 'Les chemins', source: 'S4 · d-séparation, cellule 27', anim: true,
-      texte: 'L\'information circule dans le graphe le long des chemins.',
-      lecon: '<p>Dans un réseau bayésien, les dépendances entre variables sont déterminées par les <b>chemins</b> du graphe. Un chemin relie deux nœuds par une suite d\'arcs, <b>quel que soit leur sens</b>.</p>'
-        + H.def('Chemin actif :', 'il laisse l\'information circuler entre deux variables.') + H.def('Chemin bloqué :', 'il ne la laisse pas passer.')
-        + '<p>L\'état d\'un chemin dépend des variables <b>observées</b>.</p>',
-      q: { p: 'Quel est le seul chemin entre H et C ?', o: [
-        ['H → D ← S → C', true, 'On part de H, on suit H → D, on remonte D ← S, puis S → C. Le sens des arcs n\'empêche pas d\'en faire un chemin.'],
-        ['H → C', false, 'Il n\'y a pas d\'arc entre H et C. Un chemin suit les arcs existants : H → D, D ← S, S → C.'],
-        ['Aucun : H et C ne sont pas reliées', false, 'Un chemin peut emprunter les arcs dans les deux sens : H → D ← S → C relie H et C.']] },
-      async scene(S, r) {
-        if (!r.repondu) { S.dessine(reseau({ st: { H: 'actif', C: 'actif' } })); return; }
-        await cheminAnime(S, HC, VIOLET, r.anim, { st: { H: 'actif', C: 'actif' } });
-      } },
-
-    { titre: 'Série et divergente', source: 'S4 · d-séparation, cellule 27',
-      texte: 'Ce qui décide, c\'est chaque nœud intermédiaire du chemin. Deux cas d\'abord.',
-      lecon: H.table(['Structure', 'Chemin actif', 'Chemin bloqué', 'Relation'], [['X → Y → Z', 'Y non observée', 'Y observée', 'X ⊥⊥ Z | Y'], ['X ← Y → Z', 'Y non observée', 'Y observée', 'X ⊥⊥ Z | Y']])
-        + '<p>Observer un nœud <b>en série</b> ou <b>divergent</b> <b>ferme</b> le passage : tout ce qu\'il pouvait transmettre est déjà connu.</p>',
-      q: { p: 'S → D → I. On observe D. Le chemin entre S et I est…', o: [
-        ['bloqué', true, 'D est en série et observé : le chemin est bloqué, S ⊥⊥ I | D. C\'est ce qu\'avaient trouvé les tests du cours 8.'],
-        ['actif', false, 'Un nœud en série laisse passer seulement s\'il n\'est pas observé. Ici D est observé.'],
-        ['ça dépend de H', false, 'Sur ce chemin, seul le nœud intermédiaire compte : D, en série, observé, bloque.']] },
-      scene(S, r) {
-        S.dessine(chemin({ chemin: ['S-D', 'D-I'], couleur: r.repondu ? ROUGE : VIOLET, obs: ['D'], st: { S: 'actif', I: 'actif' },
-          marques: r.repondu ? [['D', false]] : [], verdict: r.repondu ? ['série, D observé : bloqué', false] : null }));
-      } },
-
-    { titre: 'Convergente', source: 'S4 · d-séparation, cellule 27',
-      texte: 'Le troisième cas fonctionne à l\'envers.',
-      lecon: H.table(['Structure', 'Chemin actif', 'Chemin bloqué', 'Relation'], [['X → Y ← Z', 'Y observée', 'Y non observée', 'X et Z dépendantes sachant Y']])
-        + '<p>Observer un nœud <b>convergent</b> l\'<b>ouvre</b> : connaître l\'effet relie ses causes (niveau 4 : H et S sachant D). Non observé, il bloque.</p>',
-      q: { p: 'H → D ← S, rien n\'est observé. Le chemin entre H et S est…', o: [
-        ['bloqué', true, 'Nœud convergent non observé : bloqué. H et S sont indépendantes, comme l\'ont trouvé les tests du cours 8.'],
-        ['actif', false, 'Pour un nœud convergent, c\'est l\'observation qui ouvre. Ici rien n\'est observé : bloqué.'],
-        ['actif, car il y a deux arcs', false, 'Le nombre d\'arcs ne compte pas : un nœud convergent bloque tant qu\'il n\'est pas observé.']] },
-      scene(S, r) {
-        S.dessine(chemin({ chemin: ['H-D', 'S-D'], couleur: r.repondu ? ROUGE : VIOLET, st: { H: 'actif', S: 'actif' },
-          marques: r.repondu ? [['D', false]] : [], verdict: r.repondu ? ['convergent non observé : bloqué', false] : null }));
-      } },
-
-    { titre: 'La définition', source: 'S4 · d-séparation, cellule 27',
-      texte: 'Le cours rassemble les trois cas dans une seule définition, avec un détail en plus.',
-      lecon: H.def('Chemin actif :', 'soit un chemin reliant deux variables, et E l\'ensemble des variables observées. Le chemin est actif si :')
-        + '<ul><li>tout nœud intermédiaire <b>non convergent</b> (série ou divergent) <b>n\'appartient pas</b> à E ;</li>'
-        + '<li>tout nœud intermédiaire <b>convergent appartient</b> à E <b>ou possède au moins un descendant</b> dans E.</li></ul>'
-        + '<p>Si l\'une de ces conditions n\'est pas satisfaite, le chemin est <b>bloqué</b>. Le détail en plus : pour un nœud convergent, un <b>descendant</b> observé suffit.</p>',
-      q: { p: 'On observe seulement Hy. Le nœud convergent D, sur le chemin H → D ← S, laisse-t-il passer ?', colonne: true, o: [
-        ['Oui : Hy est un descendant de D', true, 'D → I → Hy : Hy est un descendant de D. Observer un descendant suffit à ouvrir le nœud convergent.'],
-        ['Non : D n\'est pas observé', false, 'Pour un nœud convergent, un descendant observé suffit. Hy en est un (D → I → Hy).'],
-        ['Non : Hy n\'est pas sur le chemin', false, 'Hy n\'a pas besoin d\'être sur le chemin : la règle regarde les descendants du nœud convergent.']] },
-      scene(S, r) {
-        S.dessine(reseau({ arcs: { 'D-I': TEAL, 'I-Hy': TEAL } }) + chemin({ chemin: ['H-D', 'S-D'], couleur: r.repondu ? VERT : VIOLET, obs: ['Hy'], st: { H: 'actif', S: 'actif' },
-          notes: { I: ['descendants de D', TEAL, -44] }, marques: r.repondu ? [['D', true]] : [], verdict: r.repondu ? ['descendant observé : D ouvert', true] : null }));
-      } },
-
-    { titre: 'La question du notebook', source: 'S4 · d-séparation, cellules 28 et 29', anim: true,
-      texte: 'Question du notebook : dans le DAG du diabète, quel est l\'état du chemin entre H et C si I est observé ?',
-      lecon: '<p>Méthode : prendre le chemin, puis vérifier <b>chaque nœud intermédiaire</b> avec la définition. Le chemin H → D ← S → C a deux nœuds intermédiaires : '
-        + '<b>D</b> (convergent : les deux flèches arrivent sur lui) et <b>S</b> (divergent : les deux flèches partent de lui).</p>',
-      q: { p: 'État du chemin entre H et C, I étant observé ?', o: [
-        ['Actif', true, 'D est convergent, non observé, mais son descendant I l\'est : condition satisfaite. S est divergent, non observé : condition satisfaite. Observer I rend H et C dépendantes.'],
-        ['Bloqué en D', false, 'D n\'est pas observé, mais son descendant I l\'est : cela suffit à ouvrir un nœud convergent.'],
-        ['Bloqué en S', false, 'S est divergent : il bloquerait s\'il était observé. Il ne l\'est pas.']] },
-      async scene(S, r) {
-        if (!r.repondu) { S.dessine(chemin({ chemin: HC, obs: ['I'], st: { H: 'actif', C: 'actif' } })); return; }
-        const g = S.dessine('<g></g>'), etat = n => chemin({ chemin: HC, couleur: n === 2 ? VERT : VIOLET, obs: ['I'], st: { H: 'actif', C: 'actif' },
-          marques: [['D', true], ['S', true]].slice(0, n), verdict: n === 2 ? ['I observé : chemin actif', true] : null });
-        if (!r.anim) { g.innerHTML = etat(2); return; }
-        for (let n = 0; n <= 2; n++) { g.innerHTML = etat(n); await S.pause(700); }
-      } },
-
-    { titre: 'La d-séparation', source: 'S4 · d-séparation, cellule 27',
-      texte: 'Il reste à passer des chemins aux variables.',
-      lecon: H.def('D-séparation :', 'deux variables sont <b>d-séparées</b> lorsque <b>tous</b> les chemins qui les relient sont <b>bloqués</b>.')
-        + '<p>L\'information ne circule alors pas entre elles : c\'est la relation d\'indépendance du tableau (X ⊥⊥ Z | Y quand le chemin est bloqué en Y). La d-séparation se lit sur le graphe seul.</p>',
-      q: { p: 'Sans aucune observation, H et C sont-elles d-séparées ?', colonne: true, o: [
-        ['Oui : leur seul chemin est bloqué en D', true, 'D, convergent, n\'est pas observé et n\'a aucun descendant observé : bloqué. C\'est l\'indépendance de H et C trouvée par les tests du cours 8.'],
-        ['Non : S les relie', false, 'S est divergent et non observé : il laisse passer. Mais le chemin est bloqué plus loin, en D, nœud convergent non observé.'],
-        ['On ne peut pas savoir sans les tables', false, 'La d-séparation se lit sur le graphe seul, sans aucun calcul.']] },
-      scene(S, r) {
-        S.dessine(chemin({ chemin: HC, couleur: r.repondu ? ROUGE : VIOLET, st: { H: 'actif', C: 'actif' },
-          marques: r.repondu ? [['D', false], ['S', true]] : [], verdict: r.repondu ? ['H et C d-séparées', false] : null }));
-      } },
-
-    { titre: 'À toi : deux observations', source: 'S4 · d-séparation, cellule 27',
-      texte: 'Un nœud suffit à bloquer un chemin. Encore faut-il trouver lequel.',
-      lecon: '<p>Pour chaque nœud intermédiaire du chemin :</p><ul><li><b>série ou divergent</b> : il bloque s\'il est <b>observé</b> ;</li>'
-        + '<li><b>convergent</b> : il bloque s\'il n\'est <b>pas observé</b> et qu\'<b>aucun descendant</b> ne l\'est.</li></ul>',
-      q: { p: 'On observe S et I. Clique sur le nœud qui bloque le chemin entre H et C.', o: [
-        ['S', true, 'S est divergent sur le chemin, et il est observé : il bloque. H et C sont d-séparées sachant S et I.', 'S'],
-        ['D', false, 'D est convergent, et son descendant I est observé : D laisse passer. Le blocage est ailleurs.', 'D'],
-        ['I', false, 'I n\'est pas sur le chemin H → D ← S → C. Il sert seulement à ouvrir D.', 'I']] },
-      scene(S, r) {
-        S.dessine(chemin({ k: true, chemin: HC, couleur: r.repondu ? ROUGE : VIOLET, obs: ['S', 'I'], st: { H: 'actif', C: 'actif' },
-          marques: r.repondu ? [['S', false], ['D', true]] : [], verdict: r.repondu ? ['bloqué en S', false] : null }));
-      } },
-
-    { titre: 'À toi : S et Hy', source: 'S4 · d-séparation, cellule 27',
-      texte: 'Exercice : dans le DAG du diabète, Hy et S sont-elles d-séparées si D est observé ?',
-      lecon: '<p>Le seul chemin entre S et Hy est <b>S → D → I → Hy</b>. Ses nœuds intermédiaires, D et I, sont tous deux <b>en série</b>.</p>',
-      q: { p: 'D est observé. Clique sur le nœud qui bloque le chemin entre S et Hy.', o: [
-        ['D', true, 'D est en série (S → D → I) et observé : le chemin est bloqué. Hy et S sont d-séparées sachant D.', 'D'],
-        ['I', false, 'I est en série, mais il n\'est pas observé : il laisse passer.', 'I'],
-        ['H', false, 'H n\'est pas sur le chemin S → D → I → Hy.', 'H']] },
-      scene(S, r) {
-        S.dessine(chemin({ k: true, chemin: ['S-D', 'D-I', 'I-Hy'], couleur: r.repondu ? ROUGE : VIOLET, obs: ['D'], st: { S: 'actif', Hy: 'actif' },
-          marques: r.repondu ? [['D', false], ['I', true]] : [], verdict: r.repondu ? ['S et Hy d-séparées sachant D', false] : null }));
-      } },
-
-    { titre: 'Le maximum a posteriori', source: 'S4 · MAP, cellule 30', anim: true,
-      texte: 'Dernière notion du cours : un autre type d\'inférence.',
-      lecon: H.def('Maximum a posteriori (MAP) :', 'il cherche l\'<b>état le plus probable de toutes les variables non connues</b>, sachant une ou plusieurs preuves.')
-        + '<p>Au niveau 4, on demandait la loi d\'<b>une</b> variable. Ici, on demande la <b>combinaison complète</b> la plus probable. '
-        + 'Dans les faits, le MAP est rarement utilisé, car souvent très coûteux à calculer : le nombre de combinaisons explose avec le nombre de variables.</p>'
-        + '<p>Exemple du notebook : le patient a un cancer (C = OUI) et un parent diabétique (H = OUI). Inconnues : S, D, I, Hy.</p>',
-      q: { p: 'Combien de combinaisons de valeurs pour (S, D, I, Hy) ?', saisie: {
-        verifier: APD.nombre(16, 0, 'Quatre variables à deux valeurs : 2 × 2 × 2 × 2.'), aide: 'un nombre entier', essai: '16',
-        ex: '2⁴ = 16 combinaisons : le MAP cherche la plus probable des 16.' } },
-      async scene(S, r) {
-        if (!r.repondu) { S.dessine(tuiles({ vus: 0, masque: true })); return; }
-        const g = S.dessine(`<g>${tuiles({ vus: r.anim ? 0 : 16 })}</g>`);
-        if (r.anim) { for (const t of [...g.querySelectorAll('.m9-tuile')]) { await S.pause(60); t.setAttribute('opacity', 1); } }
-      } },
-
-    { titre: 'Le MAP dans R', source: 'S4 · MAP, cellules 31 et 32',
-      texte: 'Le notebook calcule ce MAP avec une fonction qu\'il définit lui-même.',
-      lecon: '<p>La fonction <code>map</code> du notebook (d\'après B. Mihaljevic, « Bayesian networks with R », 2018) repère la case de plus grande probabilité du tableau joint '
-        + '(<code>max</code>, <code>arrayInd</code>), puis rend l\'état correspondant (<code>$state</code>) et sa probabilité (<code>$prob</code>). '
-        + '<code>querygrain(…, type = \'joint\')</code> donne la loi jointe a posteriori des nœuds demandés.</p>'
-        + APD.r(['preuve <- setEvidence(jonction, nodes = c("C", "H"), states = c("OUI", "OUI"))', '# loi jointe a posteriori P(S, D, I, Hy | C = oui, H = oui)',
-          'joint_posterior <- querygrain(preuve, type = \'joint\', nodes = c("S", "D", "I", "Hy"))', 'map(joint_posterior)'],
-          ['$state', '    S     D     I    Hy ', '"OUI" "OUI" "NON" "NON" ', '', '$prob', '[1] 0.5582982'])
-        + '<p class="sous">Dans le notebook, <code>nodes =</code> est laissé vide : on le complète avec les quatre variables non observées. Sortie du notebook (gRain absent ici), recalculée en R de base.</p>',
-      q: { p: 'Lis la sortie : quel est l\'état le plus probable, et avec quelle probabilité ?', colonne: true, o: [
-        ['S = OUI, D = OUI, I = NON, Hy = NON, avec une probabilité de 0,558', true, '$state donne la combinaison, $prob sa probabilité : 0.5582982. Aucune des 15 autres combinaisons n\'est aussi probable.'],
-        ['S = OUI, D = OUI, I = OUI, Hy = OUI, avec une probabilité de 0,558', false, '$state donne I = NON et Hy = NON : relis les deux dernières valeurs.'],
-        ['S = OUI, D = OUI, I = NON, Hy = NON, avec une probabilité de 0,442', false, '$prob vaut 0.5582982 : c\'est la probabilité de cette combinaison, sachant les preuves. 0,442 n\'apparaît pas dans la sortie.']] },
-      scene(S) { S.dessine(tuiles({ map: true })); } },
-
-    { titre: 'À toi : la loi jointe a posteriori', source: 'S4 · MAP, cellule 32',
-      texte: 'Le notebook laisse l\'argument <code>nodes =</code> vide : c\'est à toi de le compléter.',
-      lecon: '<p>Pour obtenir la loi jointe a posteriori, on appelle <code>querygrain</code> sur l\'arbre où les preuves sont posées (<code>preuve</code>), avec <code>type = \'joint\'</code> '
-        + 'et, dans <code>nodes</code>, le vecteur <code>c(…)</code> des nœuds non observés.</p>',
-      q: { p: 'Écris l\'appel qui donne la loi jointe a posteriori de S, D, I et Hy à partir de preuve.', saisie: {
-        verifier: codeEns(['querygrain(preuve, type = "joint", nodes = c("S", "D", "I", "Hy"))'], 'La forme : querygrain(preuve, type = \'joint\', nodes = c(…)), avec les quatre nœuds non observés.'),
-        aide: 'joint_posterior <- querygrain(…)', essai: 'querygrain(preuve, type = "joint", nodes = c("S", "D", "I", "Hy"))',
-        ex: 'joint_posterior est un tableau de 16 cases ; map(joint_posterior) y cherche la plus grande (0,558).' } },
-      scene(S) { S.dessine(tuiles({ map: true })); } },
-
-    { titre: 'Le piège', source: 'S4 · MAP, cellule 30',
-      texte: 'Une tentation : chercher la combinaison variable par variable.',
-      lecon: '<p>L\'état le plus probable <b>ne s\'obtient pas</b> en prenant, variable par variable, la valeur la plus probable : les variables sont liées, il faut maximiser sur la <b>combinaison entière</b>.</p>',
-      q: { p: 'Pour trouver le MAP, peut-on prendre séparément la valeur la plus probable de S, puis de D, puis de I, puis de Hy ?', colonne: true, o: [
-        ['Non : il faut maximiser sur la combinaison entière', true, 'Les variables sont liées (S → D → I → Hy) : c\'est la combinaison qu\'on compare aux 15 autres, comme le fait map sur le tableau joint.'],
-        ['Oui, c\'est équivalent et plus rapide', false, 'Les variables sont liées : les maximums pris un par un ne forment pas forcément la combinaison la plus probable.'],
-        ['Oui, car les variables sont indépendantes', false, 'Elles ne le sont pas : le chemin S → D → I → Hy les relie. C\'est pour cela qu\'on cherche le maximum sur la combinaison.']] },
-      scene(S, r) { S.dessine(tuiles({ map: true }) + (r.repondu ? APD.tampon(644, 225, 'MAXIMUM SUR LA COMBINAISON', VIOLET) : '')); } },
-
-    { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu sais lire sur le graphe qui renseigne sur qui, et ce que cherche un MAP. Le cours 9 est terminé.'
-        + H.cle('un chemin est <b>actif</b> si chaque nœud intermédiaire laisse passer : <b>série ou divergent</b> → passe s\'il n\'est <b>pas observé</b> ; '
-          + '<b>convergent</b> → passe s\'il est observé <b>ou</b> qu\'un de ses <b>descendants</b> l\'est. Deux variables sont <b>d-séparées</b> si tous leurs chemins sont bloqués '
-          + '(H et C : d-séparées sans preuve, reliées si I est observé ; S et Hy : d-séparées sachant D). '
-          + '<b>MAP</b> : la combinaison la plus probable de toutes les inconnues sachant les preuves ; C = OUI, H = OUI → S = OUI, D = OUI, I = NON, Hy = NON (0,558), '
-          + 'avec <code>querygrain(preuve, type = \'joint\', nodes = c("S", "D", "I", "Hy"))</code> puis <code>map</code>.'),
-      scene(S) { S.dessine(chemin({ chemin: HC, couleur: VERT, obs: ['I'], marques: [['D', true], ['S', true]], verdict: ['I observé : chemin actif', true] })); } }
-  ]
-});
 })();

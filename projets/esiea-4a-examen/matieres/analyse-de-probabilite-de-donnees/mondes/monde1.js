@@ -1,1618 +1,1046 @@
-/* Monde 1 · Les bases de R — cours 1 : niveaux m1-n1 à m1-n5.
-   Source : le R de tous les notebooks, surtout session1.ipynb (S1, le blackjack) et Entrainement (4).R ; tableaux de
-   S8 association et S8 tests multiples ; données diabète de sessionChapitre3 (Chapitre 3) ; lois et tests de S5a, S6b, S6.
-   Page de cours correspondante : projet campus, cours/01-bases-de-r.md (sections 1 à 8 aux niveaux 1 à 4, 9 à 11 au niveau 5).
-   Toutes les sorties R affichées ont été exécutées avec Rscript (R 4.6.1, locale fr_FR.UTF-8) avant publication.
-   Seules des fonctions R qui figurent dans les notebooks sont présentées (pas de print, identical, etc.).
-   Niveaux : 1 La console · 2 Indexer et compter · 3 Le hasard et les fonctions · 4 Ranger les données · 5 Les lois dans R. */
+/* Monde 1 · R, la boîte à outils — niveaux m1-n1 à m1-n5.
+   Version « code de la prof » (Dayan, 2026-12-08) : chaque ligne de code juste vient telle quelle des notebooks
+   (mêmes noms, mêmes formules) ; seuls les pièges sont des variantes fausses de ses lignes. Aucune donnée inventée.
+   Sources (non affichées) :
+   - session1.ipynb : set.seed(30), valeurs_cartes, jeu <- rep(valeurs_cartes, 4), creationSabot, sabot <- sample(…),
+     actuSabot, table(jeu), sum(table(jeu)), Px10, prop.table, [1:8], [7:10], sabot_t1, P_A, match (note, 11).
+   - Session6 / session3 : ni <- c(18, 15, 17, 20, 14, 16), pi <- rep(1/6, 6), n <- sum(ni), effectifs_theoriques, E.
+   - APD_S5a : (1.67-1.80)/.5*sqrt(25), (1.80-1.52)/.5*sqrt(25) ; set.seed(42), res <- t.test(…), if (res$p.value < alpha) ;
+     compute_power et t(sapply(c(25, 50, 100, 200, 500), compute_power)).
+   - APD_S6b : set.seed(31), x <- rnorm(30, mean = 10.7, sd = 2), n <- length(x), m_hat <- mean(x), sigma_hat <- sqrt(var(x)).
+   - APD_S7 : exo1 (35 mesures), round(sum((exo1-50)^2),2), test_variance_mu_connue (if / else if / else, argument texte),
+     candidate_n, candidate_power, which(candidate_power >= 0.95)[1].
+   - APD_S8 Tests multiples : alpha <- 0.05, m <- 20, 1 - (1 - alpha)^m, m <- c(2,5,10,20,50,100), alpha/m, data.frame(…),
+     p <- c(0.0008, …), p<=alpha, holm_decision, holm_sidak_decision (order, seq_len, logical, for, break).
+   - APD_S8 Association : exo1, exo2, exo3 <- matrix(…, nrow=…), rownames, colnames, sum.
+   - sessionChapitre3 : readRDS, str, summary, head, ncol, names, combn(noms_variables, 2), diabeteDoui / diabeteDnon,
+     apply(paires, 2, function(x) rbind(x[1], x[2], setdiff(noms_variables, x)), simplify=F), do.call(cbind, trios).
+   - session4 : prop.table(table(diabete[, c("I", "D")]), margin = 2).
+   Absent du code de la prof, donc non enseigné : sd() (elle écrit sqrt(var(x))), seq(), x[x > 10] sur un vecteur.
+   Fonctions de la prof utilisées comme boîtes noires (déjà écrites dans le prélude) : t.test (res), compute_power,
+   power_variance_unknown_mean_two_sided ; leur contenu s'apprend aux mondes 2 à 5.
+   Nombres vérifiés avec Rscript 4.6.1 et _r-verif.js --detail. */
 (() => {
 const { D, H } = JEU;
 
 /* =====================================================================
-   Aides communes aux cinq niveaux
+   Aides communes
    ===================================================================== */
 const C1 = '#0f766e', BLEU = '#2554c7', VERT = '#157347', ROUGE = '#b42318', ORANGE = '#b45309', ENCRE = '#1b2440', GRIS = '#55607a', PALE = '#9aa6bd';
 const MONO = D.MONO;
-const T = (x, y, s, o = '') => D.txt(x, y, String(s).replace(/</g, '&lt;'), o);   // texte SVG : « < » échappé
-const gras = (taille, coul = ENCRE, plus = '') => `font-size="${taille}" font-weight="800" fill="${coul}" ${plus}`;
-const virg = v => String(v).replace('.', ',');
+const T = (x, y, s, o = '') => D.txt(x, y, String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), o);
+const gras = (t, c = ENCRE, plus = '') => `font-size="${t}" font-weight="800" fill="${c}" ${plus}`;
+const virg = (v, d = 2) => String(Math.round(v * 10 ** d) / 10 ** d).replace('.', ',');
+const nb = v => v != null && Number.isFinite(v);
+const fx = v => v.toFixed(2);
 
-/* données de la session 1, vérifiées en R : set.seed(30) ; sabot <- sample(jeu) */
-const VALEURS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 10, 10, 11];
-const JEU52 = [].concat(VALEURS, VALEURS, VALEURS, VALEURS);
-const SABOT = [10, 10, 8, 11, 10, 11, 9, 4, 5, 4, 7, 11, 2, 5, 10, 10, 8, 6, 10, 2, 4, 10, 10, 6, 10,
-  10, 8, 8, 3, 7, 7, 5, 2, 5, 3, 3, 7, 3, 6, 2, 10, 10, 6, 9, 9, 10, 11, 10, 10, 9, 4, 10];
-const SORTIE_JEU = [' [1]  2  3  4  5  6  7  8  9 10 10 10 10 11  2  3  4  5  6  7  8  9 10 10 10 10',
-  '[26] 11  2  3  4  5  6  7  8  9 10 10 10 10 11  2  3  4  5  6  7  8  9 10 10 10', '[51] 10 11'];
-const SORTIE_FREQ = ['jeu', '         2          3          4          5          6          7          8 ',
-  '0.07692308 0.07692308 0.07692308 0.07692308 0.07692308 0.07692308 0.07692308 ',
-  '         9         10         11 ', '0.07692308 0.30769231 0.07692308 '];
+/* --- les préludes : le code de la prof, tel quel --- */
+const PRE_EXO1 = 'exo1 <- c(\n 40.34, 52.22, 58.68, 31.23, 53.43, 54.05, 45.40, 45.63, 45.48, 42.88, 46.18, 42.01,\n 43.79, 50.52, 57.68, 49.12, 45.91, 42.71, 43.30, 69.33, 51.07, 46.07, 46.48, 53.68,\n 44.45, 38.41, 54.60, 41.81, 49.88, 42.51, 58.82, 46.20, 44.32, 45.99, 36.97\n)';
+const PRE_X = 'set.seed(31)\nx <- rnorm(30, mean = 10.7, sd = 2)';
+const PRE_NI = 'ni <- c(18, 15, 17, 20, 14, 16)\npi <- rep(1/6, 6)';
+const L_CREA = ['creationSabot <- function(jeu, nb_jeux = 6) {', '  return(rep(jeu, nb_jeux))', '}'];
+const L_ACTU = ['actuSabot <- function(sabot, idx = 1){', '    return(sabot[-idx])', '}'];
+const PRE_SABOT = ['set.seed(30)', 'valeurs_cartes <- c(2:9, 10, 10, 10, 10, 11)', 'jeu <- rep(valeurs_cartes, 4)', ...L_CREA, 'sabot <- sample(creationSabot(jeu, 1))'].join('\n');
+const PRE_P = 'p <- c(0.0008,0.004,0.009,0.013,0.021,0.031,0.044,0.071,0.18,0.62)\nalpha <- 0.05\nm <- length(p)';
+const PRE_POWER = ['power_variance_unknown_mean_two_sided <- function(', '    n, sigma0_sq, sigma1_sq, alpha = 0.05) {', '  df <- n - 1',
+  '  lower <- qchisq(alpha / 2, df = df)', '  upper <- qchisq(1 - alpha / 2, df = df)', '  ratio <- sigma0_sq / sigma1_sq', '  pchisq(ratio * lower, df = df) +',
+  '    (1 - pchisq(ratio * upper, df = df))', '}', 'candidate_n <- 2:200', 'candidate_power <- vapply(', '  candidate_n,', '  power_variance_unknown_mean_two_sided,',
+  '  numeric(1),', '  sigma0_sq = 4,', '  sigma1_sq = 9,', '  alpha = 0.05', ')'].join('\n');
+const PRE_DIAB = 'diabete <- readRDS("./Diabete_dataset.rds")';
+const PRE_RES = 'set.seed(42)\nx <- rnorm(30, mean=0.5, sd=1)\nres <- t.test(x, mu=0, alternative="two.sided")';
+const L_TVMC = ['test_variance_mu_connue <- function(x, mu, sigma0_carre, alternative = "two.sided") {', '  n <- length(x)', '  Y_obs <- sum((x - mu)^2) / sigma0_carre',
+  '  if (alternative == "less") {', '    p_val <- pchisq(Y_obs, df = n)', '  } else if (alternative == "greater") {', '    p_val <- pchisq(Y_obs, df = n, lower.tail = FALSE)',
+  '  } else {', '    p_val <- 2 * min(pchisq(Y_obs, df = n), pchisq(Y_obs, df = n, lower.tail = FALSE))', '  }',
+  '  cat("--- Test d\'une variance avec moyenne connue ---\\n")', '  cat("Statistique du Khi-deux (Y obs) :", Y_obs, "\\n")',
+  '  cat("Degrés de liberté (df)          :", n, "\\n")', '  cat("p-value                         :", p_val, "\\n")',
+  '  return(invisible(list(statistic = Y_obs, df = n, p.value = p_val)))', '}'];
+const L_CP = ['compute_power <- function(n, p0=0.2, p1=0.3, alpha=0.05) {', '  kcrit <- NA', '  for (k in 0:n) {', '    a <- pbinom(k - 1, n, p0, lower.tail=FALSE)',
+  '    if (a <= alpha) {', '      kcrit <- k', '      break', '    }', '  }', '  power <- pbinom(kcrit - 1, n, p1, lower.tail=FALSE)', '  c(n=n, seuil=kcrit/n, puissance=power)', '}'];
 
-/* --- un vecteur : une rangée de cases, le rang écrit au-dessus de chaque case --- */
-function geo(o = {}) {
-  const { x = 60, y = 120, cw = 56, ch = 48, parLigne = 1e9, dy = 72 } = o;
-  return r => ({ x: x + ((r - 1) % parLigne) * cw, y: y + Math.floor((r - 1) / parLigne) * dy, w: cw, h: ch });
-}
-const croix = p => `<path d="M${p.x + 10} ${p.y + 7}L${p.x + p.w - 10} ${p.y + p.h - 7}M${p.x + p.w - 10} ${p.y + 7}L${p.x + 10} ${p.y + p.h - 7}" stroke="${ROUGE}" stroke-width="3.5" stroke-linecap="round"/>`;
-const halo = (p, c = ORANGE) => `<rect x="${p.x}" y="${p.y - 3}" width="${p.w}" height="${p.h + 6}" rx="10" fill="#ffd84d" fill-opacity=".28" stroke="${c}" stroke-width="3.5"/>`;
-/* o : x, y, cw, ch, parLigne, dy, taille, nom, on (rangs surlignés), barre (rangs barrés), vert, gris, k (rang → data-k), debut, rangs */
-function rangee(vals, o = {}) {
-  const g = geo(o), taille = o.taille || 20, on = new Set(o.on || []), barre = new Set(o.barre || []), vert = new Set(o.vert || []), gris = new Set(o.gris || []);
+/* --- un vecteur : des cases, le rang écrit au-dessus --- */
+function cases(vals, o = {}) {
+  const { x = 60, y = 100, cw = 60, ch = 44, parLigne = 1e9, dy = 70, taille = 17 } = o;
+  const on = new Set(o.on || []), vert = new Set(o.vert || []), gris = new Set(o.gris || []), rouge = new Set(o.rouge || []);
   let h = '';
-  if (o.nom) { const p = g(1); h += T(p.x - 12, p.y + p.h / 2 + 7, o.nom, gras(o.tailleNom || 19, ENCRE, `text-anchor="end" ${MONO}`)); }
+  if (o.nom) h += T(x - 10, y + ch / 2 + 6, o.nom, gras(o.tailleNom || 17, ENCRE, `text-anchor="end" ${MONO}`));
   vals.forEach((v, i) => {
-    const r = i + 1, p = g(r), bool = typeof v === 'boolean';
-    const fond = on.has(r) ? '#ffe680' : vert.has(r) ? '#d1fae5' : gris.has(r) ? '#eef1f6' : '#fff';
-    const bord = on.has(r) ? ORANGE : vert.has(r) ? VERT : PALE;
+    const r = i + 1, px = x + (i % parLigne) * cw, py = y + Math.floor(i / parLigne) * dy;
+    const bool = typeof v === 'boolean';
+    const fond = on.has(r) ? '#ffe680' : vert.has(r) ? '#d1fae5' : rouge.has(r) ? '#fde2e1' : gris.has(r) ? '#eef1f6' : '#fff';
+    const bord = on.has(r) ? ORANGE : vert.has(r) ? VERT : rouge.has(r) ? ROUGE : PALE;
     const coul = bool ? (v ? VERT : ROUGE) : gris.has(r) ? PALE : ENCRE;
-    const tt = bool ? (o.tailleBool || 13) : taille;
-    h += `<g ${o.k ? `data-k="${o.k(r)}"` : ''}><rect class="cadre" x="${p.x + 2}" y="${p.y}" width="${p.w - 4}" height="${p.h}" rx="8" fill="${fond}" stroke="${bord}" stroke-width="2.5"/>`
-      + T(p.x + p.w / 2, p.y + p.h / 2 + tt * .36, bool ? (v ? 'TRUE' : 'FALSE') : v, gras(tt, coul, MONO))
-      + (o.rangs === false ? '' : T(p.x + p.w / 2, p.y - 7, (o.debut || 0) + r, `font-size="${o.tailleRang || 12}" font-weight="700" fill="${GRIS}"`))
-      + (barre.has(r) ? croix(p) : '') + '</g>';
+    const tt = bool ? Math.min(taille, 13) : taille;
+    const txt = bool ? (v ? 'TRUE' : 'FALSE') : (o.fmt ? o.fmt(v) : v);
+    h += `<g><rect x="${px + 2}" y="${py}" width="${cw - 4}" height="${ch}" rx="8" fill="${fond}" stroke="${bord}" stroke-width="${on.has(r) ? 3 : 2}"/>`
+      + T(px + cw / 2, py + ch / 2 + tt * 0.36, txt, gras(tt, coul, MONO))
+      + (o.rangs === false ? '' : T(px + cw / 2, py - 6, r, `font-size="${o.tailleRang || 11}" font-weight="700" fill="${on.has(r) ? ORANGE : GRIS}"`)) + '</g>';
   });
   return `<g>${h}</g>`;
 }
 
-/* --- console R (APD.taper) et repères dans ses lignes --- */
-const rcons = (S, lignes, o = {}, anim = false) => APD.taper(S, { x: 40, y: 30, w: 520, titre: 'Console R', ...o, lignes }, anim);
-const colX = (o, c) => o.x + 14 + c * 0.602 * (o.taille || 14);
-const ligneY = (o, i) => o.y + 50 + i * 21;
-const surligne = (o, i, c0, c1, c = '#ffd84d', k = '') => `<rect ${k ? `data-k="${k}" class="cadre"` : ''} x="${colX(o, c0) - 3}" y="${ligneY(o, i) - (o.taille || 14) - 1}" width="${(c1 - c0) * 0.602 * (o.taille || 14) + 6}" height="${(o.taille || 14) + 8}" rx="5" fill="${c}" fill-opacity=".35" stroke="${c}" stroke-width="2"/>`;
+/* --- les 35 mesures exo1 en points sur un axe --- */
+const EXO1 = [40.34, 52.22, 58.68, 31.23, 53.43, 54.05, 45.40, 45.63, 45.48, 42.88, 46.18, 42.01,
+  43.79, 50.52, 57.68, 49.12, 45.91, 42.71, 43.30, 69.33, 51.07, 46.07, 46.48, 53.68,
+  44.45, 38.41, 54.60, 41.81, 49.88, 42.51, 58.82, 46.20, 44.32, 45.99, 36.97];
+const RX = APD.repere({ x: 60, y: 40, w: 780, h: 250, de: 28, a: 72, ymax: 1, grad: [30, 35, 40, 45, 50, 55, 60, 65, 70], titre: 'exo1 : 35 mesures' });
+async function nuage(S, o = {}) {
+  const piles = {};
+  let h = RX.svg + `<path d="M${RX.X(50)} ${RX.base}V${RX.base - 228}" stroke="${VERT}" stroke-width="3" stroke-dasharray="7 6"/>` + T(RX.X(50), RX.base - 234, 'μ = 50', gras(15, VERT));
+  const pts = EXO1.map(v => { const b = Math.round(v); piles[b] = (piles[b] || 0) + 1; return [RX.X(v), RX.base - 11 - (piles[b] - 1) * 18]; });
+  const g = S.dessine(`<g>${h}<g>${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="#99f6e4" stroke="${C1}" stroke-width="2.5"/>`).join('')}</g></g>`);
+  if (o.anim) { const c = [...g.querySelectorAll('circle')]; c.forEach(e => e.setAttribute('opacity', 0)); for (const e of c) { await S.pause(30); e.setAttribute('opacity', 1); } }
+}
 
-/* --- matrice ou tableau de données : cases[i][j], noms de lignes et de colonnes --- */
-function grille(cases, o = {}) {
-  const { x = 300, y = 90, cw = 110, ch = 44, lignes = [], cols = [], taille = 18, wNom = 120 } = o;
-  const on = new Set(o.on || []), off = new Set(o.off || []), rouge = new Set(o.rouge || []);
+/* --- matrice ou tableau : cases[i][j], noms de lignes et de colonnes --- */
+function grille(cases_, o = {}) {
+  const { x = 300, y = 90, cw = 100, ch = 40, lignes = [], cols = [], taille = 17, wNom = 70 } = o;
+  const on = new Set(o.on || []), off = new Set(o.off || []);
   let h = '';
-  if (o.titreC) h += T(x + wNom + cols.length * cw / 2, y - (o.indices ? 52 : 36), o.titreC, gras(14, GRIS));
-  if (o.titreL) h += T(x + wNom / 2, y - 12, o.titreL, gras(14, GRIS));
-  cols.forEach((c, j) => {
-    h += T(x + wNom + j * cw + cw / 2, y - 12, c, gras(o.tailleCol || 15, ENCRE, MONO));
-    if (o.indices) h += T(x + wNom + j * cw + cw / 2, y - 32, `[,${j + 1}]`, `font-size="12" font-weight="700" fill="${GRIS}"`);
-  });
-  cases.forEach((row, i) => {
+  cols.forEach((c, j) => { h += T(x + wNom + j * cw + cw / 2, y - 12, c, gras(o.tailleCol || 15, o.colOn === j + 1 ? ORANGE : ENCRE, MONO)); });
+  cases_.forEach((row, i) => {
     const yy = y + i * ch;
-    h += T(x + wNom - 12, yy + ch / 2 + 6, lignes[i] ?? '', gras(15, ENCRE, `text-anchor="end" ${MONO}`));
-    if (o.indices) h += T(x - 8, yy + ch / 2 + 5, `[${i + 1},]`, `font-size="12" font-weight="700" fill="${GRIS}" text-anchor="end"`);
+    h += T(x + wNom - 12, yy + ch / 2 + 6, lignes[i] ?? '', gras(14, o.ligneOn === i + 1 ? ORANGE : GRIS, `text-anchor="end" ${MONO}`));
     row.forEach((v, j) => {
-      const xx = x + wNom + j * cw, id = `${i + 1}-${j + 1}`;
-      const fond = on.has(id) ? '#ffe680' : rouge.has(id) ? '#fdebea' : off.has(id) ? '#eef1f6' : o.colOn === j + 1 || o.ligneOn === i + 1 ? '#fff4c2' : '#fff';
-      const bord = on.has(id) ? ORANGE : rouge.has(id) ? ROUGE : PALE;
-      h += `<g ${o.k ? `data-k="${o.k(i + 1, j + 1)}"` : ''}><rect class="cadre" x="${xx + 2}" y="${yy + 2}" width="${cw - 4}" height="${ch - 4}" rx="7" fill="${fond}" stroke="${bord}" stroke-width="2"/>`
-        + T(xx + cw / 2, yy + ch / 2 + taille * .36, v, `font-size="${taille}" font-weight="700" fill="${off.has(id) ? PALE : rouge.has(id) ? ROUGE : ENCRE}" ${MONO}`) + '</g>';
+      const xx = x + wNom + j * cw, id = `${i + 1}-${j + 1}`, gr = off.has(i + 1);
+      const lum = on.has(id) || o.colOn === j + 1 || o.ligneOn === i + 1;
+      h += `<rect x="${xx + 2}" y="${yy + 2}" width="${cw - 4}" height="${ch - 4}" rx="7" fill="${on.has(id) ? '#ffe680' : lum ? '#fff4c2' : gr ? '#eef1f6' : '#fff'}" stroke="${lum ? ORANGE : PALE}" stroke-width="${on.has(id) ? 3 : 2}"/>`
+        + T(xx + cw / 2, yy + ch / 2 + taille * .36, v, `font-size="${taille}" font-weight="700" fill="${gr ? PALE : ENCRE}" ${MONO}`);
     });
   });
   return `<g>${h}</g>`;
 }
-/* centre de la case (i, j) d'une grille */
-const caseG = (o, i, j) => [o.x + (o.wNom ?? 120) + (j - 1) * (o.cw ?? 110) + (o.cw ?? 110) / 2, o.y + (i - 1) * (o.ch ?? 44) + (o.ch ?? 44) / 2];
 
-/* --- la mémoire de R : des boîtes étiquetées --- */
-const memoire = (x, y, w, h) => `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>${T(x + w / 2, y + 30, 'La mémoire de R', gras(16, GRIS))}</g>`;
-function boite(x, y, nom, val, o = {}) {
-  const w = o.w || 170, lt = nom.length * 10 + 24;
-  return `<g><rect x="${x}" y="${y}" width="${w}" height="62" rx="12" fill="${o.vide ? '#f8fafc' : '#fff'}" stroke="${C1}" stroke-width="3" ${o.vide ? 'stroke-dasharray="7 5"' : ''}/>`
-    + `<rect x="${x + 10}" y="${y - 14}" width="${lt}" height="26" rx="8" fill="${C1}"/>` + T(x + 10 + lt / 2, y + 4, nom, gras(15, '#fff', MONO))
-    + T(x + w / 2, y + 44, val, gras(22, o.vide ? PALE : ENCRE, MONO)) + '</g>';
-}
-
-/* --- une fonction vue comme une machine : on la nourrit d'arguments, elle rend un résultat --- */
-function machine(x, y, w, h, nom, corps) {
+/* --- une fonction vue comme une machine --- */
+function machine(x, y, w, h, nom, corps = []) {
   return `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16" fill="#e6f4f1" stroke="${C1}" stroke-width="3"/>`
     + `<path d="M${x} ${y + 34}V${y + 16}a16 16 0 0 1 16 -16H${x + w - 16}a16 16 0 0 1 16 16V${y + 34}Z" fill="${C1}"/>`
-    + T(x + w / 2, y + 23, nom, gras(15, '#fff', MONO)) + (corps ? T(x + w / 2, y + h / 2 + 24, corps, gras(14, ENCRE, MONO)) : '') + '</g>';
+    + T(x + w / 2, y + 23, nom, gras(15, '#fff', MONO))
+    + corps.map((l, i) => T(x + 16, y + 60 + i * 22, l, `font-size="14" font-weight="700" fill="${ENCRE}" ${MONO} text-anchor="start"`)).join('') + '</g>';
 }
 const etiq = (x, y, s, o = {}) => {
-  const w = o.w || String(s).replace(/<[^>]+>|&[a-z]+;/g, '·').length * (o.taille || 15) * .6 + 24;
-  return `<g><rect x="${x - w / 2}" y="${y - 20}" width="${w}" height="34" rx="10" fill="${o.fond || '#fff'}" stroke="${o.couleur || C1}" stroke-width="2.5" ${o.pointille ? 'stroke-dasharray="6 5"' : ''}/>${T(x, y + 3, s, gras(o.taille || 15, o.couleurTexte || ENCRE, MONO))}</g>`;
+  const w = o.w || String(s).length * (o.taille || 15) * .62 + 24;
+  return `<g><rect x="${x - w / 2}" y="${y - 21}" width="${w}" height="34" rx="10" fill="${o.fond || '#fff'}" stroke="${o.couleur || C1}" stroke-width="2.5"/>${T(x, y + 2, s, gras(o.taille || 15, o.couleurTexte || ENCRE, MONO))}</g>`;
 };
-/* un paquet de 52 cartes (petite pile) */
-const paquet = (x, y) => `<g transform="translate(${x} ${y})"><rect x="-15" y="-27" width="34" height="46" rx="5" fill="#fff" stroke="${PALE}" stroke-width="2"/><rect x="-19" y="-23" width="34" height="46" rx="5" fill="#fff" stroke="${ENCRE}" stroke-width="2"/>${T(-2, 6, '52', gras(14, ENCRE))}</g>`;
+function fscene(nom, corps, o = {}) {
+  const w = o.w || 460, h = 50 + corps.length * 22, x = 450 - w / 2, y = o.y || 100;
+  let s = machine(x, y, w, h, nom, corps);
+  if (o.entree) s += etiq(450, y - 50, o.entree, { couleur: BLEU }) + D.fleche(450, y - 32, 450, y - 4, { couleur: BLEU, ep: 2.5 });
+  if (o.sortie != null) s += D.fleche(450, y + h + 4, 450, y + h + 34, { couleur: ORANGE, ep: 3 }) + etiq(450, y + h + 58, o.sortie, { couleur: ORANGE, fond: '#fff4c2', taille: 17 });
+  return `<g>${s}</g>`;
+}
 
-/* --- panneau « Le dossier » : des rubriques qui se remplissent au fil des étapes ---
-   rubriques : [{ type, titre, sous, items: [[étape, aprèsRéponse, nom, valeur], …] }] */
-function dossier(rubriques, vide) {
+/* --- organigramme d'une condition --- */
+function orga(test, branches, actif) {
+  const x0 = 450, yT = 70, n = branches.length, pas = n === 2 ? 340 : 270;
+  let h = `<g><rect x="${x0 - 210}" y="${yT - 28}" width="420" height="52" rx="26" fill="#eef4ff" stroke="${BLEU}" stroke-width="3"/>` + T(x0, yT + 5, test, gras(16, BLEU, MONO));
+  branches.forEach(([lab, res], k) => {
+    const bx = x0 + (k - (n - 1) / 2) * pas, on = actif === k, c = on ? ORANGE : PALE;
+    h += D.fleche(x0 + (k - (n - 1) / 2) * 60, yT + 26, bx, 205, { couleur: c, ep: on ? 4 : 2.5 })
+      + T((x0 + (k - (n - 1) / 2) * 60 + bx) / 2 + (k < (n - 1) / 2 ? -40 : k > (n - 1) / 2 ? 40 : 0), 150, lab, gras(14, on ? ORANGE : GRIS))
+      + etiq(bx, 240, res, { couleur: on ? ORANGE : PALE, fond: on ? '#fff4c2' : '#fff', taille: 15 });
+  });
+  return h + '</g>';
+}
+
+/* --- barres d'une table d'effectifs ou de fréquences --- */
+function barres(noms, vals, o = {}) {
+  const { x = 120, base = 300, w = 660, haut = 200, max = Math.max(...vals) } = o;
+  const cw = w / noms.length, on = new Set(o.on || []);
+  let h = `<path d="M${x - 10} ${base}H${x + w + 10}" stroke="${GRIS}" stroke-width="2"/>`;
+  noms.forEach((nm, i) => {
+    const v = vals[i], hh = v / max * haut, xx = x + i * cw, lum = on.has(i + 1);
+    h += `<rect x="${xx + cw * 0.15}" y="${base - hh}" width="${cw * 0.7}" height="${hh}" rx="4" fill="${lum ? ORANGE : '#7fb8ae'}"/>`
+      + T(xx + cw / 2, base - hh - 8, o.fmt ? o.fmt(v) : v, gras(13, lum ? ORANGE : ENCRE))
+      + T(xx + cw / 2, base + 22, nm, gras(15, ENCRE, MONO))
+      + (o.rangs ? T(xx + cw / 2, base + 44, `[${i + 1}]`, `font-size="12" font-weight="700" fill="${lum ? ORANGE : GRIS}"`) : '');
+  });
+  if (o.titre) h += T(x + w / 2, 40, o.titre, gras(16, C1, MONO));
+  return `<g>${h}</g>`;
+}
+
+/* --- console R dessinée --- */
+const rcons = (S, lignes, o = {}) => S.dessine(APD.console({ x: 40, y: 20, w: 820, titre: 'Console R', taille: 14, ...o, lignes }));
+/* --- la mémoire de R : des boîtes étiquetées --- */
+function memoire(S, boites) {
+  let h = `<rect x="140" y="60" width="620" height="260" rx="18" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>` + T(450, 92, 'la mémoire de R', gras(16, GRIS));
+  boites.forEach(([nom, val], i) => {
+    const x = 450 - boites.length * 110 + 20 + i * 220, y = 160, lt = nom.length * 10 + 24;
+    h += `<rect x="${x}" y="${y}" width="180" height="70" rx="12" fill="#fff" stroke="${C1}" stroke-width="3"/><rect x="${x + 10}" y="${y - 14}" width="${lt}" height="26" rx="8" fill="${C1}"/>`
+      + T(x + 10 + lt / 2, y + 4, nom, gras(15, '#fff', MONO)) + T(x + 90, y + 50, val ?? '?', gras(22, val == null ? PALE : ENCRE, MONO));
+  });
+  S.dessine(`<g>${h}</g>`);
+}
+
+/* --- panneau « Ton script » : les lignes apparaissent quand l'étape k est réussie ; k = -1 : déjà écrites --- */
+const fait = (r, k) => r.i > k || (r.i === k && r.repondu);
+function script(LIGNES, champs) {
   return r => {
-    const vu = ([k, apres]) => r.i > k || (r.i === k && (!apres || r.repondu));
-    const neuf = ([k, apres]) => (r.i === k && (!apres || r.repondu) ? 'new' : '');
-    const h = rubriques.map(ru => {
-      const l = ru.items.filter(vu);
-      return l.length ? H.env(ru.type, ru.titre, ru.sous, l.map(e => H.champ(e[2], e[3], neuf(e))).join('')) : '';
-    }).join('');
-    return h || H.vide(vide);
+    const lignes = LIGNES.filter(([k]) => fait(r, k)).map(([, l]) => l);
+    const neuves = LIGNES.filter(([k]) => r.i === k && r.repondu).length;
+    const ch = champs ? champs(r).filter(Boolean) : [];
+    return H.code(lignes, neuves ? lignes.length - 1 : -1) + (ch.length ? H.env('data', 'Dans R', 'ce que valent tes objets', ch.join('')) : '');
   };
 }
-
-/* --- courbe de la loi normale centrée réduite --- */
-const fN = x => APD.loi.dnorm(x);
-const RN = APD.repere({ x: 60, y: 60, w: 780, h: 250, de: -4, a: 4, ymax: 0.42, grad: [-3, -2, -1, 0, 1, 2, 3], titre: 'x' });
-async function aireAnim(S, R, f, u, v, c, anim) {
-  const a = S.dessine(R.aire(f, u, anim ? u : v, c));
-  if (anim) await S.tween(900, k => a.setAttribute('d', R.aireD(f, u, u + (v - u) * k)));
-  return a;
-}
-const bulleTxt = (x, y, s, c = ENCRE, taille = 16) => {
-  const w = String(s).length * taille * .58 + 20;
-  return `<g><rect x="${x - w / 2}" y="${y - taille - 4}" width="${w}" height="${taille + 14}" rx="9" fill="#fff" stroke="${c}" stroke-width="2"/>${T(x, y + 1, s, gras(taille, c))}</g>`;
-};
+const neuf = (r, k) => (r.i === k && r.repondu ? 'new' : '');
 
 /* =====================================================================
-   Niveau 1 · La console — la console et le [1], affectation <-, <- ou =, commentaires, vecteur c(), suite a:b,
-   les 13 valeurs d'une famille, rep, length, lire une longue sortie, fonctions de résumé, var (÷ n − 1).
-   S1 étapes 1-2 (jeu de 52 cartes), S5a partie 6 (alpha <- 0.05), S6b parties 1-4 (n <- 40, var).
+   Niveau 1 · La console et les vecteurs — calcul et priorités, sqrt, <-, c(), calcul case par case, rep, a:b,
+   length, sum, mean, var, sqrt(var(x)), round, emboîter. Nouveau : vecteurs, résumés, calcul (menus au mot près).
    ===================================================================== */
-const G52 = { x: 150, y: 80, cw: 46, ch: 36, parLigne: 13, dy: 64, taille: 15, tailleRang: 10 };
-const FAM = ['♠', '♥', '♦', '♣'];
-const familles = G => FAM.map((f, i) => T(G.x - 24, G.y + i * G.dy + G.ch / 2 + 7, f, gras(20, i % 2 ? ROUGE : ENCRE))).join('');
-const FIG = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'V', 'D', 'R', 'A'];
+const SCRIPT1 = [
+  [-1, '# Déjà rangés : exo1, x, ni, pi'],
+  [1, '(1.80-1.52)/.5*sqrt(25)'],
+  [2, 'alpha <- 0.05'], [2, 'm <- 20'], [2, '1 - (1 - alpha)^m'],
+  [3, 'note <- c(12,34,54,67,45,12)'],
+  [4, 'jeu <- rep(valeurs_cartes, 4)'],
+  [5, 'n <- sum(ni)'],
+  [6, 'n <- length(x)'], [6, 'm_hat <- mean(x)'], [6, 'sigma_hat <- sqrt(var(x))'],
+  [7, 'round(sum((exo1-50)^2),2)']
+];
+const panneau1 = script(SCRIPT1, r => [
+  fait(r, 1) && H.champ('calcul', '2,8', neuf(r, 1)),
+  fait(r, 2) && H.champ('1 - (1 - alpha)^m', '0,6415', neuf(r, 2)),
+  fait(r, 3) && H.champ('note', '12 34 54 67 45 12', neuf(r, 3)),
+  fait(r, 4) && H.champ('jeu', '52 cartes', neuf(r, 4)),
+  fait(r, 5) && H.champ('n', '100', neuf(r, 5)),
+  fait(r, 6) && H.champ('m_hat ; sigma_hat', '10,71 ; 1,83', neuf(r, 6)),
+  fait(r, 7) && H.champ('vérif', '1993,24', neuf(r, 7))]);
+function priorites(S, a, b, ra, rb) {
+  const bloc = (x, titre, res, c) => `<g><rect x="${x}" y="90" width="380" height="180" rx="16" fill="#fff" stroke="${c}" stroke-width="3"/>`
+    + T(x + 190, 140, titre, gras(19, c, MONO)) + T(x + 190, 220, res, gras(24, c, MONO)) + '</g>';
+  S.dessine(bloc(50, a, ra, VERT) + bloc(470, b, rb, ROUGE) + T(450, 330, 'ordre : ( ) puis ^ puis * / puis + -', gras(16, GRIS)));
+}
+const NI = [18, 15, 17, 20, 14, 16];
 
 JEU.niveau('m1-n1', {
-  panneauTitre: 'Le dossier',
-  description: 'La console R, la mémoire de R, puis les cartes du blackjack rangées dans des vecteurs',
-  astuce: 'Lis « Le cours » avant de répondre. Le dossier, à droite, garde les objets que tu as rangés dans R. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier([
-    { type: 'data', titre: 'L\'environnement', sous: 'les objets rangés', items: [
-      [2, false, 'alpha', '0.05'], [3, true, 'n', '40'], [5, false, 'x', 'c(2, 5, 9)'],
-      [7, true, 'valeurs_cartes', '2 … 9, 10 ×4, 11'], [8, true, 'jeu', '52 valeurs']] },
-    { type: 'paquet', titre: 'La boîte à outils', sous: 'ce que tu sais écrire', items: [
-      [1, false, 'calculer', '16 / 52'], [2, false, 'ranger', 'nom &lt;- valeur'], [4, false, 'commenter', '# texte'],
-      [5, false, 'coller en vecteur', 'c(2, 5, 9)'], [6, true, 'entiers de a à b', 'a:b'], [8, true, 'répéter', 'rep(v, k)'],
-      [9, true, 'longueur', 'length(x)'], [11, true, 'résumer', 'sum, mean, min, max…'], [12, true, 'variance (÷ n − 1)', 'var(x)']] }
-  ], 'Les objets que tu rangeras dans R s\'afficheront ici.'),
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: [PRE_EXO1, PRE_X, PRE_NI].join('\n') },
+  description: 'Des calculs dans la console, des valeurs rangées dans la mémoire de R, des vecteurs en cases numérotées, les résumés d\'un échantillon',
+  astuce: 'Choisis le code dans les menus : il tourne pour de vrai dans R (▶ Exécuter, gratuit). Seul « Vérifier » compte. À droite, ton script se construit.',
+  panneau: panneau1,
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Le cours d'<b>Analyse probabiliste des données</b> fait tous ses calculs en <b>R</b>, un langage fait pour les statistiques. À l'examen, tu devras <b>lire</b> des lignes de R et en <b>écrire</b>.
-        <p>Ta première mission vient de la session 1, celle du blackjack : construire, dans la <b>console R</b>, le jeu de <b>52 cartes</b>, en ne gardant que leur valeur. La scène montre où tu vas arriver : trois lignes de R.</p>
-        <p>Chaque étape t'apprend une notion dans l'encadré <b>« Le cours »</b>, puis une question vérifie que tu l'as comprise.</p>`,
-      async scene(S, r) {
-        S.dessine(`<g>${[['2', -18, 0], ['10', -6, 1], ['R', 6, 1], ['A', 18, 0]].map(([v, a, rouge], i) =>
-          `<g transform="translate(${690 + i * 42} 200) rotate(${a})">${APD.carte(v, { rouge: !!rouge })}</g>`).join('')}${T(753, 290, '52 cartes', gras(17, GRIS))}</g>`);
-        await rcons(S, ['> valeurs_cartes <- c(2:9, 10, 10, 10, 10, 11)', '> jeu <- rep(valeurs_cartes, 4)', '> length(jeu)', '[1] 52'], { x: 40, y: 110, w: 540, taille: 15 }, r.anim);
-      } },
+      texte: `Avant tout test, il faut savoir faire calculer <b>R</b>, le logiciel de l'examen, et résumer des données. Trois jeux de données sont déjà rangés dans R :
+        <ul><li><code>exo1</code> : 35 mesures d'une grandeur dont la moyenne vaut μ = 50 (les points de la scène) ;</li>
+        <li><code>x</code> : 30 autres mesures ;</li>
+        <li><code>ni</code> : les effectifs des 6 faces d'un dé lancé plusieurs fois.</li></ul>
+        <p>Ta mission : calculer, ranger des valeurs, fabriquer des vecteurs, compter, puis résumer <code>x</code> (moyenne, écart-type) et calculer Σ (exo1<sub>i</sub> − 50)².</p>`,
+      scene: (S, r) => nuage(S, { anim: r.anim }) },
 
-    { titre: 'La console', source: 'S1 · étape 2',
-      texte: 'R se pilote dans une <b>console</b> : on tape une ligne, R répond.',
-      lecon: '<p>Après l\'invite <b>&gt;</b>, on tape une instruction et on valide ; R affiche le résultat sur la ligne suivante.</p>'
-        + APD.r(['16 / 52'], ['[1] 0.3076923'])
-        + '<p>16 / 52 est la probabilité de tirer un 10 dans le jeu (session 1). Le <b>[1]</b> devant la réponse n\'est pas un calcul : c\'est le <b>rang</b> du premier élément affiché sur la ligne. '
-        + 'Le séparateur décimal est le <b>point</b> : on écrit <code>0.05</code>, jamais <code>0,05</code>.</p>',
-      q: { p: 'Que veut dire le [1] devant 0.3076923 ?', colonne: true, o: [
-        ['C\'est le rang du premier élément affiché sur la ligne', true, 'R numérote les éléments qu\'il affiche. Ici il n\'y en a qu\'un, le résultat 0.3076923 : c\'est l\'élément de rang 1. Tu verras plus loin des lignes qui commencent par [26] ou [51].'],
-        ['C\'est le numéro de la commande tapée', false, 'R ne numérote pas les commandes. [1] est le rang du premier élément affiché sur la ligne : ici le résultat 0.3076923.'],
-        ['Le résultat vaut 1, puis 0.3076923', false, '[1] n\'est pas un résultat : c\'est un repère d\'affichage, le rang de l\'élément qui suit. Le seul résultat est 0.3076923.']] },
-      async scene(S, r) {
-        const o = { x: 60, y: 80, w: 420, taille: 18 };
-        S.dessine(`<g>${T(700, 150, '16 / 52', gras(40, ENCRE, MONO))}${T(700, 192, 'cartes de valeur 10 / cartes du jeu', gras(15, GRIS))}${T(700, 250, '≈ 0,308 = 30,8 %', gras(22, C1))}</g>`);
-        await rcons(S, ['> 16 / 52', '[1] 0.3076923'], o, false);
-        if (!r.repondu) return;
-        const g = S.dessine(`<g>${surligne(o, 1, 0, 3)}${D.fleche(170, 270, colX(o, 1.5), ligneY(o, 1) + 12, { couleur: ORANGE })}${T(190, 300, 'le rang du 1er élément affiché', gras(16, ORANGE))}</g>`);
-        if (r.anim) await S.apparait(g, 400);
-      } },
+    { titre: 'Calculer dans la console',
+      cours: [
+        { texte: '<p>R se pilote dans une <b>console</b> (console) : on écrit une instruction, R calcule et répond. Les opérations : <code>+</code>, <code>-</code>, <code>*</code> (fois), <code>/</code> (divisé par), <code>^</code> (puissance), et <code>sqrt</code> pour la <b>racine carrée</b> (square root). Les décimales s\'écrivent avec un <b>point</b> : <code>1.67</code>, et <code>.5</code> veut dire 0,5.</p>',
+          faire: 'Exécute.', action: { r: '(1.67-1.80)/.5*sqrt(25)' },
+          apres: '<p>R répond <code>[1] -1.3</code> : (1,67 − 1,80) / 0,5 × √25 = −0,26 × 5. Le <code>[1]</code> est le <b>rang</b> du premier nombre affiché.</p>',
+          scene: (S, c) => S.dessine(etiq(450, 160, '(1.67-1.80)/.5*sqrt(25)', { taille: 20 }) + (c.fait ? D.fleche(450, 180, 450, 240, { couleur: ORANGE, ep: 3 }) + etiq(450, 270, '[1] -1.3', { couleur: ORANGE, fond: '#fff4c2', taille: 20 }) : '')) },
+        { texte: '<p>R suit les <b>priorités</b> des maths : d\'abord <code>^</code>, puis <code>*</code> et <code>/</code>, enfin <code>+</code> et <code>-</code>. Les <b>parenthèses</b> passent avant tout.</p>',
+          faire: 'Exécute, puis choisis l\'écriture sans parenthèses et relance.', action: { r: '___', choix: [['(1.67-1.80)/.5*sqrt(25)', '1.67-1.80/.5*sqrt(25)']] },
+          apres: '<p>Sans parenthèses, R calcule d\'abord 1,80 / 0,5 × 5 = 18, puis 1,67 − 18 = −16,33. Une parenthèse oubliée est l\'erreur la plus fréquente à l\'examen.</p>',
+          scene: (S) => priorites(S, '(1.67-1.80)/.5*sqrt(25)', '1.67-1.80/.5*sqrt(25)', '-1.3', '-16.33') }
+      ],
+      q: { p: 'Calcule (1,80 − 1,52) divisé par 0,5, fois la racine de 25.', r: {
+        depart: '___/.5*sqrt(___)',
+        choix: [
+          ['(1.80-1.52)', ['1.80-1.52', 'Sans parenthèses, <code>/</code> passe avant <code>-</code> : R calcule 1,80 − 1,52 / 0,5 × 5 = −13,4.']],
+          ['25', ['25^2', '<code>sqrt(25^2)</code> vaut 25, pas 5 : R trouve 14.'], ['5', '<code>sqrt(5)</code> vaut 2,24 : on veut √25 = 5.']]
+        ],
+        indices: ['La différence d\'abord, entre parenthèses ; puis la racine du bon nombre.', '(1.80-1.52) et sqrt(25).'],
+        ex: '(1,80 − 1,52) / 0,5 × 5 = 0,56 × 5 = 2,8.' } },
+      scene: (S, r) => S.dessine(etiq(450, 160, '(1.80-1.52)/.5*sqrt(25)', { taille: 20 }) + (r.repondu ? D.fleche(450, 180, 450, 240, { couleur: ORANGE, ep: 3 }) + etiq(450, 270, '[1] 2.8', { couleur: ORANGE, fond: '#fff4c2', taille: 20 }) : '')) },
 
-    { titre: 'Ranger une valeur', source: 'S5a · partie 6',
-      texte: 'Pour réutiliser une valeur, on la <b>range</b> sous un nom.',
-      lecon: H.def('Affectation :', '<code>nom &lt;- valeur</code> range la valeur sous ce nom. La flèche <code>&lt;-</code> se tape avec « &lt; » puis « - ». R n\'affiche rien : il a seulement rangé.')
-        + APD.r(['alpha <- 0.05', 'alpha'], ['[1] 0.05'])
-        + '<p>Taper ensuite le <b>nom seul</b> affiche la valeur rangée. <code>alpha</code> est le nom du risque α, que tu rencontreras au monde 3.</p>',
-      q: { p: 'Tu tapes alpha &lt;- 0.05, puis alpha. Qu\'affiche R en tout ?', colonne: true, o: [
-        ['Rien après la 1re ligne, puis [1] 0.05', true, 'L\'affectation range la valeur sans rien afficher. C\'est la 2e ligne, le nom seul, qui demande à R d\'afficher ce qu\'il a rangé.'],
-        ['[1] 0.05 après chacune des deux lignes', false, 'Une affectation n\'affiche rien. Seule la ligne alpha, le nom seul, affiche [1] 0.05.'],
-        ['Le mot alpha', false, 'Taper un nom affiche la valeur rangée sous ce nom, pas le nom lui-même : [1] 0.05.']] },
-      async scene(S, r) {
-        const o = { x: 40, y: 80, w: 380, taille: 18 };
-        await rcons(S, ['> alpha <- 0.05', '> alpha', r.repondu ? '[1] 0.05' : '?'], o, false);
-        S.dessine(memoire(540, 70, 320, 230));
-        S.dessine(boite(615, 170, 'alpha', '0.05'));
-        if (!(r.repondu && r.anim)) return;
-        const tok = S.dessine(`<g>${T(0, 0, '0.05', gras(22, C1, MONO))}</g>`);
-        const x0 = colX(o, 11), y0 = ligneY(o, 0), x1 = 700, y1 = 214;
-        await S.tween(900, k => tok.setAttribute('transform', `translate(${x0 + (x1 - x0) * k} ${y0 + (y1 - y0) * k - 60 * Math.sin(Math.PI * k)})`));
-        tok.setAttribute('opacity', 0);
-      } },
+    { titre: 'Ranger une valeur : <-',
+      cours: [
+        { texte: '<p>Pour réutiliser une valeur, on la <b>range</b> sous un nom : c\'est l\'<b>affectation</b> (assignment). La flèche <code>&lt;-</code> s\'écrit avec « &lt; » puis « - ». R n\'affiche rien : il a seulement rangé. Écrire ensuite le <b>nom seul</b> affiche ce qui est rangé. R distingue majuscules et minuscules : <code>alpha</code> et <code>Alpha</code> sont deux noms différents.</p>',
+          faire: 'Exécute.', action: { r: 'alpha <- 0.05\nalpha\nm <- 20\nm' },
+          apres: '<p>Les lignes avec <code>&lt;-</code> n\'affichent rien ; <code>alpha</code> affiche <code>[1] 0.05</code>, <code>m</code> affiche <code>[1] 20</code>.</p>',
+          scene: (S, c) => memoire(S, [['alpha', c.fait ? '0.05' : null], ['m', c.fait ? '20' : null]]) }
+      ],
+      q: { p: 'Range 0,05 dans <code>alpha</code>, 20 dans <code>m</code>, puis calcule 1 − (1 − α)<sup>m</sup>.', r: {
+        depart: 'alpha ___ 0.05\nm <- 20\n1 - ___^m',
+        choix: [
+          ['<-', ['->', 'La flèche va de la valeur vers le nom : <code>alpha -&gt; 0.05</code> voudrait ranger alpha dans 0.05, R refuse.'], ['==', '<code>==</code> compare, il ne range pas : alpha n\'existe pas encore (object \'alpha\' not found).']],
+          ['(1 - alpha)', ['1 - alpha', 'Sans parenthèses, <code>^</code> passe avant <code>-</code> : R calcule 1 − 1 − 0,05<sup>20</sup>, presque 0.']]
+        ],
+        indices: ['Le nom à gauche, la flèche, la valeur ; puis ce qui est élevé à la puissance m, entre parenthèses.', 'alpha <- 0.05, puis (1 - alpha)^m.'],
+        ex: '1 − (1 − 0,05)<sup>20</sup> = 0,6415. (Ce nombre reviendra au monde 8 : avec 20 tests au risque 5 %, on a 64 % de chances d\'au moins une fausse alerte.)' } },
+      scene: (S, r) => memoire(S, [['alpha', r.repondu ? '0.05' : null], ['m', r.repondu ? '20' : null]]) },
 
-    { titre: '&lt;- ou =', source: 'S1 · étape 2',
-      texte: 'Le notebook de la session 1 range aussi avec un autre signe.',
-      lecon: '<p>Le signe <code>=</code> range aussi une valeur : la session 1 écrit <code>Px10 = table(jeu)[9] / sum(table(jeu))</code>. '
-        + 'Mais dans un <b>appel de fonction</b>, <code>=</code> sert à <b>nommer un argument</b>, par exemple <code>rnorm(30, mean = 0.5)</code> (niveau 5).</p>'
-        + '<p>Règle du cours : <b><code>&lt;-</code> pour ranger, <code>=</code> pour les arguments</b>. La session 6 range ainsi la taille de son échantillon :</p>'
-        + APD.r(['n <- 40', 'sigma <- 2']),
-      q: { p: 'Écris la ligne qui range la valeur 40 sous le nom n.', saisie: {
-        verifier: APD.codeR(['n <- 40'], 'Le nom à gauche, la flèche <-, puis la valeur : nom <- valeur.'), aide: 'nom <- valeur', essai: 'n <- 40',
-        ex: '<code>n &lt;- 40</code> range 40 sous le nom n, sans rien afficher. <code>n = 40</code> marche aussi, mais on garde <code>&lt;-</code> pour ranger.' } },
-      async scene(S, r) {
-        S.dessine(memoire(220, 60, 460, 250));
-        S.dessine(boite(260, 170, 'alpha', '0.05'));
-        const b = S.dessine(boite(470, 170, 'n', r.repondu ? '40' : '?', { vide: !r.repondu }));
-        if (r.repondu) S.dessine(T(450, 350, 'n <- 40   →   rien ne s\'affiche, la valeur est rangée', gras(15, GRIS)));
-        if (r.repondu && r.anim) await S.apparait(b, 450);
-      } },
+    { titre: 'Le vecteur : c()',
+      cours: [
+        { texte: '<p>Un <b>vecteur</b> (vector) est une suite ordonnée de valeurs. <code>c(…)</code> le fabrique en collant ses arguments, séparés par des virgules (c pour <i>combine</i>). Ici, le nombre de fois où chaque face d\'un dé est sortie :</p>',
+          faire: 'Exécute.', action: { r: 'ni <- c(18, 15, 17, 20, 14, 16)\nni' },
+          apres: '<p>Chaque valeur a un <b>rang</b> : 1, 2, 3… La face 1 est sortie 18 fois, la face 4 vingt fois.</p>',
+          scene: (S, c) => S.dessine(cases(c.fait ? NI : Array(6).fill('?'), { x: 210, y: 150, cw: 80, ch: 54, taille: 20, nom: 'ni', gris: c.fait ? [] : [1, 2, 3, 4, 5, 6] })) },
+        { texte: '<p>Un calcul avec un vecteur se fait <b>case par case</b>, sans boucle : <code>alpha/m</code> divise 0,05 par chacune des 6 valeurs de m.</p>',
+          faire: 'Exécute.', action: { r: 'alpha <- 0.05\nm <- c(2,5,10,20,50,100)\nalpha/m' },
+          apres: '<p>Six résultats d\'un coup : 0,025 0,01 0,005 0,0025 0,001 0,0005.</p>',
+          scene(S, c) {
+            const o = { x: 210, cw: 80, ch: 50, taille: 17 };
+            S.dessine(cases([2, 5, 10, 20, 50, 100], { ...o, y: 90, nom: 'm' }));
+            if (c.fait) S.dessine([0, 1, 2, 3, 4, 5].map(i => D.fleche(250 + i * 80, 146, 250 + i * 80, 196, { couleur: PALE, ep: 2.5 })).join('')
+              + cases([0.025, 0.01, 0.005, 0.0025, 0.001, 0.0005], { ...o, y: 210, rangs: false, nom: 'alpha/m', fmt: v => String(v), taille: 14 }));
+          } }
+      ],
+      q: { p: 'Range dans <code>note</code> les six notes 12, 34, 54, 67, 45 et 12.', r: {
+        depart: 'note ___ ___\nnote',
+        choix: [
+          ['<-', ['==', '<code>==</code> compare au lieu de ranger : note n\'existe pas (object \'note\' not found).']],
+          ['c(12,34,54,67,45,12)', ['c(12 34 54 67 45 12)', 'Sans virgules entre les valeurs, R ne comprend pas : erreur de syntaxe (unexpected numeric constant).'], ['(12,34,54,67,45,12)', 'Sans <code>c</code> devant, des parenthèses ne fabriquent pas un vecteur : erreur de syntaxe.']]
+        ],
+        indices: ['Un vecteur se fabrique avec c( ), les valeurs séparées par des virgules.', 'note <- c(12,34,54,67,45,12).'],
+        valeurs: ['length(note)'],
+        ex: '<code>note</code> contient 6 valeurs : <code>[1] 12 34 54 67 45 12</code>.' } },
+      scene: (S, r) => S.dessine(cases(r.repondu ? [12, 34, 54, 67, 45, 12] : Array(6).fill('?'), { x: 210, y: 150, cw: 80, ch: 54, taille: 20, nom: 'note', gris: r.repondu ? [] : [1, 2, 3, 4, 5, 6] })) },
 
-    { titre: 'Les commentaires', source: 'S1 · étape 1',
-      texte: 'Les notebooks sont pleins de lignes qui commencent par <code>#</code>.',
-      lecon: H.def('Commentaire :', 'tout ce qui suit <code>#</code> sur une ligne est <b>ignoré par R</b>. Il explique le code à celui qui le lit.')
-        + APD.r(['# Seuil de significativité', 'alpha <- 0.05  # 5 %', 'alpha'], ['[1] 0.05'])
-        + '<p>La session 1 écrit par exemple <code>jeu &lt;- rep(valeurs_cartes, 4) # 4 familles (52 cartes)</code>.</p>',
-      q: { p: 'Que fait R de « # 5 % » à la fin de la 2e ligne ?', colonne: true, o: [
-        ['Il l\'ignore : c\'est un commentaire', true, 'Tout ce qui suit # est pour le lecteur. R exécute alpha &lt;- 0.05 et s\'arrête au #.'],
-        ['Il calcule 5 % de alpha', false, 'Après #, R ne lit plus rien : « 5 % » n\'est qu\'une note pour le lecteur. alpha vaut 0.05.'],
-        ['Il affiche une erreur', false, 'Un commentaire n\'est jamais une erreur : R l\'ignore. La ligne range 0.05 sous le nom alpha.']] },
-      async scene(S, r) {
-        const o = { x: 60, y: 70, w: 520, taille: 18 };
-        await rcons(S, ['> # Seuil de significativité', '> alpha <- 0.05  # 5 %', '> alpha', '[1] 0.05'], o, false);
-        if (!r.repondu) return;
-        const voile = (i, c0, c1) => `<rect x="${colX(o, c0) - 3}" y="${ligneY(o, i) - 19}" width="${(c1 - c0) * 10.84 + 6}" height="25" rx="5" fill="#94a3b8" opacity=".6"/>`;
-        const g = S.dessine(`<g>${voile(0, 2, 28)}${voile(1, 17, 22)}${T(750, 150, 'ignoré par R', gras(22, GRIS))}`
-          + `${D.fleche(670, 140, colX(o, 28) + 10, ligneY(o, 0) - 6, { couleur: GRIS })}${D.fleche(670, 156, colX(o, 22) + 10, ligneY(o, 1) - 6, { couleur: GRIS })}</g>`);
-        if (r.anim) await S.apparait(g, 400);
-      } },
+    { titre: 'Des suites : a:b, rep',
+      cours: [
+        { texte: '<p>Deux façons de fabriquer une suite sans tout écrire : <code>a:b</code> donne les entiers de a à b ; <code>rep(v, k)</code> répète v, k fois. Les probabilités d\'un dé équilibré, une suite de 1 à 100, et les valeurs des 13 cartes d\'une couleur (2 à 9, puis 10 pour le 10, le valet, la dame, le roi, et 11 pour l\'as) :</p>',
+          faire: 'Exécute.', action: { r: 'pi <- rep(1/6, 6)\npi\nm_grid <- 1:100\nvaleurs_cartes <- c(2:9, 10, 10, 10, 10, 11)\nvaleurs_cartes' },
+          apres: '<p><code>rep(1/6, 6)</code> donne six fois 0,1666667. <code>1:100</code> range les entiers de 1 à 100. <code>2:9</code> s\'insère dans <code>c(…)</code> : 13 valeurs.</p>',
+          scene: (S, c) => S.dessine(c.fait ? cases([2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 10, 10, 11], { x: 80, y: 150, cw: 58, ch: 50, taille: 17, nom: '' }) + T(450, 260, 'valeurs_cartes : 13 cartes d\'une couleur', gras(17, C1)) : T(450, 200, 'Exécute pour voir les suites.', gras(17, GRIS))) }
+      ],
+      q: { p: 'Un jeu de 52 cartes, c\'est 4 couleurs : range dans <code>jeu</code> les valeurs des 13 cartes répétées 4 fois.', r: {
+        depart: 'valeurs_cartes <- c(2:9, 10, 10, 10, 10, 11)\njeu <- ___(valeurs_cartes, ___)\njeu',
+        choix: [
+          ['rep', ['c', '<code>c</code> colle tel quel : les 13 valeurs puis le nombre 4, soit 14 valeurs.'], ['sum', '<code>sum</code> additionne tout : 99.']],
+          ['4', ['13', '13 fois les 13 valeurs : 169 cartes.'], ['52', '52 fois les 13 valeurs : 676 cartes.']]
+        ],
+        indices: ['La fonction qui répète ; puis le nombre de couleurs.', 'rep(valeurs_cartes, 4).'],
+        valeurs: ['length(jeu)'],
+        ex: '<code>jeu</code> contient 52 valeurs : les 13 cartes, quatre fois de suite.' } },
+      scene: (S, r) => S.dessine(r.repondu ? cases([].concat(...Array(4).fill([2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 10, 10, 11])), { x: 72, y: 74, cw: 58, ch: 36, parLigne: 13, dy: 56, taille: 15, rangs: false }) + T(450, 330, 'jeu : 52 cartes', gras(17, C1, MONO)) : T(450, 200, 'jeu ?', gras(20, GRIS, MONO))) },
 
-    { titre: 'Le vecteur', source: 'S1 · étape 1',
-      texte: 'En R, presque tout est un <b>vecteur</b>.',
-      lecon: H.def('Vecteur :', 'une suite <b>ordonnée</b> de valeurs du même type. <code>c(…)</code> le construit en <b>collant</b> ses arguments (c pour combine).')
-        + APD.r(['x <- c(2, 5, 9)', 'x'], ['[1] 2 5 9'])
-        + '<p>Chaque élément a un <b>rang</b> : 1, 2, 3… (la scène l\'écrit au-dessus de chaque case). Un nombre seul est un vecteur de longueur 1 : d\'où le <code>[1]</code> devant 0.05.</p>',
-      q: { p: 'Que renvoie c(c(2, 5), 9) ?', o: [
-        ['[1] 2 5 9', true, 'c colle ses arguments bout à bout : le vecteur (2, 5), puis 9, donnent un seul vecteur de 3 éléments.'],
-        ['Deux vecteurs : (2, 5) et 9', false, 'c ne range pas les morceaux à part : il les colle en un seul vecteur, 2 5 9.'],
-        ['Une erreur', false, 'On peut coller des vecteurs entre eux avec c : le résultat est le vecteur 2 5 9.']] },
-      async scene(S, r) {
-        const G = { cw: 76, ch: 58, taille: 28 };
-        S.dessine(rangee([2, 5, 9], { ...G, x: 340, y: 90, nom: 'x', tailleNom: 24 }) + T(318, 83, 'rang', `font-size="12" font-weight="700" fill="${GRIS}" text-anchor="end"`));
-        if (!r.repondu) return;
-        const a = S.dessine(`<g>${rangee([2, 5], { ...G, x: 0, y: 0, rangs: false })}</g>`);
-        const b = S.dessine(`<g>${rangee([9], { ...G, x: 0, y: 0, rangs: false })}</g>`);
-        S.dessine(T(450, 345, 'c(c(2, 5), 9)  →  un seul vecteur : 2 5 9', gras(17, C1, MONO)));
-        const pose = k => { a.setAttribute('transform', `translate(${180 + 160 * k} 240)`); b.setAttribute('transform', `translate(${640 - 148 * k} 240)`); };
-        if (!r.anim) return pose(1);
-        pose(0); await S.pause(300); await S.tween(900, pose);
-      } },
+    { titre: 'Compter, additionner : length, sum',
+      cours: [
+        { texte: '<p>Pour résumer un vecteur, R a des <b>fonctions</b> (functions). On les appelle par leur nom, suivi de parenthèses qui contiennent l\'<b>argument</b> : ici, le vecteur. <code>length(v)</code> donne le nombre de valeurs, <code>sum(v)</code> leur somme.</p>',
+          faire: 'Exécute.', action: { r: 'length(ni)\nsum(ni)' },
+          apres: '<p><code>ni</code> a 6 valeurs (les 6 faces) et leur somme vaut 100.</p>',
+          scene: (S, c) => S.dessine(cases(NI, { x: 210, y: 130, cw: 80, ch: 54, taille: 20, nom: 'ni', on: c.fait ? [1, 2, 3, 4, 5, 6] : [] }) + (c.fait ? T(450, 260, 'length(ni) = 6 · sum(ni) = 100', gras(17, ORANGE, MONO)) : '')) }
+      ],
+      q: { p: 'Range dans <code>n</code> le <b>nombre total de lancers</b> du dé.', r: {
+        depart: 'n <- ___(ni)\nn',
+        choix: [
+          ['sum', ['length', '<code>length</code> donne 6, le nombre de faces, pas le nombre de lancers.'], ['max', '<code>max</code> donne le plus grand effectif, 20.']]
+        ],
+        indices: ['Chaque lancer est compté dans une des 6 cases : il faut les additionner.', 'sum(ni).'],
+        valeurs: ['n'],
+        ex: '<code>n</code> vaut 100 : le dé a été lancé 100 fois.' } },
+      scene: (S, r) => S.dessine(cases(NI, { x: 210, y: 130, cw: 80, ch: 54, taille: 20, nom: 'ni', on: r.repondu ? [1, 2, 3, 4, 5, 6] : [] }) + (r.repondu ? T(450, 260, 'n = 18 + 15 + 17 + 20 + 14 + 16 = 100', gras(17, ORANGE, MONO)) : '')) },
 
-    { titre: 'La suite a:b', source: 'S1 · étape 1',
-      texte: 'Pour les cartes de 2 à 9, inutile de tout taper.',
-      lecon: '<p><code>a:b</code> donne les <b>entiers de a à b</b>, de 1 en 1. La session 1 écrit <code>c(1:11)</code> pour nommer les valeurs de 1 à 11 :</p>'
-        + APD.r(['1:11'], [' [1]  1  2  3  4  5  6  7  8  9 10 11']),
-      q: { p: 'Écris le vecteur des entiers 2, 3, …, 9, sans les taper un par un.', saisie: {
-        verifier: APD.codeR(['2:9', 'c(2:9)'], 'Le premier entier, deux-points, le dernier.'), aide: 'a:b', essai: '2:9',
-        ex: '<code>2:9</code> donne <code>[1] 2 3 4 5 6 7 8 9</code>, 8 éléments. Attention : la valeur 2 est au rang 1. Le rang et la valeur ne se confondent pas.' } },
-      async scene(S, r) {
-        const o = { x: 226, y: 150, cw: 56, ch: 50, taille: 22 };
-        if (!r.repondu) {
-          S.dessine(rangee(Array(8).fill('?'), { ...o, gris: [1, 2, 3, 4, 5, 6, 7, 8] }) + T(450, 270, '2, 3, 4, 5, 6, 7, 8, 9 : comment l\'écrire vite ?', gras(17, GRIS)));
-          return;
-        }
-        S.dessine(rangee(Array(8).fill(''), o));
-        const g = geo(o);
-        for (let i = 1; i <= 8; i++) {
-          const p = g(i), t = S.dessine(T(p.x + p.w / 2, p.y + p.h / 2 + 8, i + 1, gras(22, ENCRE, MONO)));
-          if (r.anim) await S.apparait(t, 140);
-        }
-        S.dessine(T(450, 260, '2:9  →  [1] 2 3 4 5 6 7 8 9', gras(18, C1, MONO)) + T(450, 300, 'la valeur 2 est au rang 1, la valeur 9 au rang 8', gras(15, GRIS)));
-      } },
+    { titre: 'Moyenne, variance, écart-type',
+      cours: [
+        { texte: '<p>La <b>moyenne</b> (mean) : la somme des valeurs divisée par leur nombre.</p>' + APD.f(`m = ${APD.frac('Σ x<sub>i</sub>', 'n')}`),
+          faire: 'Exécute.', action: { r: 'mean(x)' },
+          apres: '<p>Les 30 mesures de <code>x</code> ont pour moyenne 10,70986.</p>',
+          scene: (S, c) => S.dessine(etiq(450, 180, c.fait ? 'mean(x) = 10.70986' : 'mean(x) = ?', { taille: 20, couleur: BLEU })) },
+        { texte: '<p>La <b>variance</b> (variance) mesure la dispersion autour de la moyenne : la somme des carrés des écarts à la moyenne, divisée par <b>n − 1</b>.</p>'
+            + APD.f(`s² = ${APD.frac('Σ (x<sub>i</sub> − m)²', 'n − 1')}`)
+            + '<p>L\'<b>écart-type</b> (standard deviation) est sa racine carrée. En R : <code>var(x)</code>, et l\'écart-type s\'écrit <code>sqrt(var(x))</code>.</p>',
+          faire: 'Exécute.', action: { r: 'var(x)\nsqrt(var(x))' },
+          apres: '<p>Variance 3,334692 ; écart-type √3,334692 = 1,826114.</p>',
+          scene: (S, c) => S.dessine(etiq(450, 140, c.fait ? 'var(x) = 3.334692' : 'var(x) = ?', { taille: 20, couleur: BLEU }) + etiq(450, 230, c.fait ? 'sqrt(var(x)) = 1.826114' : 'sqrt(var(x)) = ?', { taille: 20, couleur: BLEU })) }
+      ],
+      q: { p: 'Résume <code>x</code> : sa taille <code>n</code>, sa moyenne <code>m_hat</code> et son écart-type <code>sigma_hat</code>.', r: {
+        depart: 'n <- length(x)\nm_hat <- ___(x)\nsigma_hat <- ___(var(x))\nm_hat\nsigma_hat',
+        choix: [
+          ['mean', ['sum', '<code>sum</code> donne la somme, 321,30, pas la moyenne.'], ['max', '<code>max</code> donne la plus grande mesure, 15,38.']],
+          ['sqrt', ['abs', '<code>abs</code> retire le signe : la variance reste 3,33. L\'écart-type est sa racine.'], ['round', '<code>round</code> arrondit la variance : 3. Il faut la racine.']]
+        ],
+        indices: ['Moyenne se dit mean ; l\'écart-type est la racine carrée de la variance.', 'mean(x), puis sqrt(var(x)).'],
+        valeurs: ['m_hat', 'sigma_hat'],
+        ex: '<code>m_hat</code> = 10,70986 et <code>sigma_hat</code> = 1,826114. Le chapeau (hat) dit qu\'on <b>estime</b> la vraie moyenne et le vrai écart-type à partir de l\'échantillon.' } },
+      scene: (S, r) => S.dessine(etiq(450, 140, r.repondu ? 'm_hat = 10.70986' : 'm_hat = ?', { taille: 20, couleur: BLEU }) + etiq(450, 230, r.repondu ? 'sigma_hat = 1.826114' : 'sigma_hat = ?', { taille: 20, couleur: BLEU })) },
 
-    { titre: 'Les 13 valeurs d\'une famille', source: 'S1 · étape 1',
-      texte: 'Au blackjack, seule la valeur des cartes compte, pas leur couleur.',
-      lecon: '<p>Une famille a 13 cartes. Leurs valeurs au blackjack : <b>2 à 9</b> pour les cartes 2 à 9 ; <b>10</b> pour le 10 et pour les trois figures (valet, dame, roi), soit <b>quatre fois 10</b> ; '
-        + '<b>11</b> pour l\'as (le notebook le simplifie à 11).</p><p>On colle donc avec <code>c</code> la suite <code>2:9</code>, quatre <code>10</code> et un <code>11</code>, et on range le tout sous le nom <code>valeurs_cartes</code>.</p>',
-      q: { p: 'Écris l\'affectation qui range ces 13 valeurs sous le nom valeurs_cartes.', saisie: {
-        verifier: v => /^\s*valeurs_cartes\s*(<-|=)/.test(v)
-          ? APD.codeR(['valeurs_cartes <- c(2:9, 10, 10, 10, 10, 11)', 'valeurs_cartes <- c(2:10, 10, 10, 10, 11)'], 'Avec c : la suite 2:9, puis quatre fois 10, puis 11, séparés par des virgules.')(v)
-          : 'Commence par le nom et la flèche : valeurs_cartes <- c(…)',
-        aide: 'valeurs_cartes <- …', essai: 'valeurs_cartes <- c(2:9, 10, 10, 10, 10, 11)',
-        ex: 'C\'est la ligne de la session 1. Taper ensuite <code>valeurs_cartes</code> affiche <code>[1]  2  3  4  5  6  7  8  9 10 10 10 10 11</code>. (<code>c(2:10, 10, 10, 10, 11)</code> donne le même vecteur.)' } },
-      async scene(S, r) {
-        S.dessine(`<g>${FIG.map((f, i) => `<g transform="translate(${90 + i * 60} 130) scale(.85)">${APD.carte(f, { rouge: i >= 8 && i <= 11 })}</g>`).join('')}</g>`);
-        const o = { x: 60, y: 230, cw: 60, ch: 46, taille: 20 };
-        if (!r.repondu) { S.dessine(rangee(Array(13).fill('?'), { ...o, gris: VALEURS.map((_, i) => i + 1) })); return; }
-        const g = S.dessine(rangee(VALEURS, { ...o, on: [9, 10, 11, 12] }) + T(450, 330, 'valeurs_cartes : quatre fois 10 (10, valet, dame, roi), l\'as compté 11', gras(15, C1)));
-        if (r.anim) await S.apparait(g, 500);
-      } },
-
-    { titre: 'Répéter : rep', source: 'S1 · étape 1',
-      texte: 'Un jeu complet a <b>quatre familles</b>.',
-      lecon: H.def('rep(v, k) :', 'répète le vecteur <code>v</code> <b>k fois</b>, bout à bout.')
-        + APD.r(['jeu <- rep(valeurs_cartes, 4) # 4 familles (52 cartes)'])
-        + '<p>Les 13 valeurs reviennent 4 fois : c\'est le jeu de 52 cartes, sans les couleurs (cœur, carreau…), qui ne comptent pas au blackjack.</p>',
-      q: { p: 'Que renvoie rep(c(1, 2), 3) ?', o: [
-        ['[1] 1 2 1 2 1 2', true, 'Le vecteur entier (1, 2) est recopié 3 fois à la suite : 6 éléments. C\'est ainsi que les 13 valeurs deviennent 52 cartes.'],
-        ['[1] 1 1 1 2 2 2', false, 'rep(v, k) recopie le vecteur entier, bout à bout : 1 2, puis 1 2, puis 1 2. Il ne répète pas chaque élément sur place.'],
-        ['[1] 3 6', false, 'rep ne multiplie pas : il recopie. (1, 2) recopié 3 fois donne 1 2 1 2 1 2.']] },
-      async scene(S, r) {
-        S.dessine(familles(G52) + rangee(VALEURS, G52) + T(G52.x + 13 * G52.cw + 14, G52.y + 24, 'valeurs_cartes', gras(14, C1, `text-anchor="start" ${MONO}`)));
-        if (!r.repondu) {
-          S.dessine(`<g>${[1, 2, 3].map(f => `<rect x="${G52.x + 2}" y="${G52.y + f * G52.dy}" width="${13 * G52.cw - 4}" height="${G52.ch}" rx="8" fill="none" stroke="${PALE}" stroke-width="2" stroke-dasharray="7 6"/>`).join('')}</g>`);
-          return;
-        }
-        for (let f = 1; f < 4; f++) {
-          const e = S.dessine(rangee(VALEURS, { ...G52, y: G52.y + f * G52.dy, debut: f * 13 }));
-          if (r.anim) await S.apparait(e, 380);
-        }
-        S.dessine(T(450, 372, 'jeu <- rep(valeurs_cartes, 4)  →  52 valeurs', gras(16, C1, MONO)));
-      } },
-
-    { titre: 'Compter : length', source: 'S1 · étape 2',
-      texte: 'Combien d\'éléments dans <code>jeu</code> ? R a une fonction pour cela.',
-      lecon: H.def('length(x) :', 'le <b>nombre d\'éléments</b> du vecteur <code>x</code>, sa longueur.')
-        + APD.r(['length(valeurs_cartes)'], ['[1] 13'])
-        + '<p>Une <b>fonction</b> s\'appelle par son nom suivi de parenthèses, qui contiennent ses <b>arguments</b> : ici, le vecteur à mesurer.</p>',
-      q: { p: 'Écris l\'appel qui donne le nombre de cartes du vecteur jeu.', saisie: {
-        verifier: APD.codeR(['length(jeu)'], 'Le nom de la fonction, puis le vecteur entre parenthèses.'), aide: 'fonction(argument)', essai: 'length(jeu)',
-        ex: 'R répond <code>[1] 52</code> : 13 valeurs × 4 familles.' } },
-      async scene(S, r) {
-        S.dessine(familles(G52) + rangee(JEU52, G52));
-        if (!r.repondu) return;
-        const g = geo(G52);
-        if (r.anim) for (let i = 1; i <= 52; i++) { S.dessine(halo(g(i), C1)); await S.pause(22); }
-        else S.dessine(JEU52.map((_, i) => halo(g(i + 1), C1)).join(''));
-        S.dessine(T(450, 372, 'length(jeu)  →  [1] 52', gras(18, C1, MONO)));
-      } },
-
-    { titre: 'Lire une longue sortie', source: 'S1 · étape 1',
-      texte: 'Quand on affiche <code>jeu</code>, la sortie tient sur plusieurs lignes.',
-      lecon: '<p>Une sortie trop longue passe à la ligne. Chaque ligne commence par le <b>rang</b>, entre crochets, de son <b>premier élément</b> : '
-        + '<code>[26]</code> veut dire « le premier nombre de cette ligne est l\'élément de rang 26 ».</p>' + APD.r(['jeu'], SORTIE_JEU),
-      q: { p: 'Lis la sortie : quelle est la valeur de l\'élément de rang 26 de jeu ?', saisie: {
-        verifier: APD.nombre(11, 0, 'Cherche la ligne qui commence par [26] : son premier nombre est l\'élément de rang 26.'), aide: 'un nombre', essai: '11',
-        ex: 'La 2e ligne commence par <code>[26] 11</code> : l\'élément de rang 26 vaut 11. C\'est l\'as de la 2e famille (13 + 13 = 26).' } },
-      async scene(S, r) {
-        const o = { x: 40, y: 18, w: 820, taille: 14 };
-        await rcons(S, ['> jeu', ...SORTIE_JEU], o, false);
-        const G = { ...G52, y: 200, dy: 48, ch: 32 };
-        S.dessine(familles(G) + rangee(JEU52, G));
-        if (!r.repondu) return;
-        const g = S.dessine(`<g>${surligne(o, 2, 0, 7)}${halo(geo(G)(26))}</g>`);
-        if (r.anim) await S.apparait(g, 400);
-      } },
-
-    { titre: 'Résumer un vecteur', source: 'S6b · partie 1',
-      texte: 'R a une fonction pour chaque résumé courant d\'un vecteur.',
-      lecon: H.table(['Fonction', 'Rôle'], [['<code>sum(x)</code>', 'somme'], ['<code>mean(x)</code>', 'moyenne'], ['<code>sqrt(x)</code>', 'racine carrée'],
-        ['<code>abs(x)</code>', 'valeur absolue'], ['<code>min(x)</code>, <code>max(x)</code>', 'plus petit, plus grand'], ['<code>round(x, 2)</code>', 'arrondi à 2 décimales']])
-        + APD.r(['x <- c(2, 5, 9)', 'sum(x)'], ['[1] 16'])
-        + '<p>Les calculs se font <b>élément par élément</b>, sans boucle : <code>x * 2</code> donne <code>4 10 18</code>. La session 6 calcule ainsi <code>m_hat &lt;- mean(x)</code>.</p>',
-      q: { p: 'Écris l\'appel qui calcule la moyenne du vecteur x.', saisie: {
-        verifier: APD.codeR(['mean(x)', 'sum(x) / length(x)'], 'Moyenne se dit mean en anglais : nom de la fonction, puis x entre parenthèses.'), aide: 'fonction(x)', essai: 'mean(x)',
-        ex: 'R répond <code>[1] 5.333333</code>, soit (2 + 5 + 9) / 3. <code>sum(x) / length(x)</code> donne la même chose.' } },
-      async scene(S, r) {
-        S.dessine(rangee([2, 5, 9], { x: 110, y: 170, cw: 76, ch: 58, taille: 28, nom: 'x', tailleNom: 24 }));
-        const res = [['sum(x)', '16'], ['length(x)', '3'], ['mean(x)', r.repondu ? '5.333333' : '?']];
-        let dernier = null;
-        res.forEach(([f, v], i) => {
-          const y = 95 + i * 95;
-          S.dessine(D.fleche(350, 199, 470, y, { couleur: PALE, ep: 2.5 }));
-          dernier = S.dessine(`<g><rect x="480" y="${y - 30}" width="330" height="56" rx="14" fill="${i === 2 && r.repondu ? '#e6f4f1' : '#fff'}" stroke="${C1}" stroke-width="2.5"/>`
-            + T(500, y + 6, f, gras(19, ENCRE, `text-anchor="start" ${MONO}`)) + T(790, y + 6, '→ ' + v, gras(19, i === 2 && !r.repondu ? PALE : C1, `text-anchor="end" ${MONO}`)) + '</g>');
-        });
-        if (r.repondu && r.anim) await S.apparait(dernier, 400);
-      } },
-
-    { titre: 'La variance divise par n − 1', source: 'S6b · partie 4',
-      texte: 'Une fonction de résumé a un piège : <code>var</code>.',
-      lecon: H.def('var(x) :', 'la <b>variance</b> de x : la somme des carrés des écarts à la moyenne, divisée par <b>n − 1</b> (et non par n), n étant la longueur de x.')
-        + APD.r(['var(x)', 'sqrt(var(x))'], ['[1] 12.33333', '[1] 3.511885'])
-        + '<p>C\'est l\'estimateur de la variance quand la moyenne est inconnue (monde 5). Quand la moyenne m est connue, la session 6 écrit elle-même <code>mean((x - m)^2)</code>.</p>',
-      q: { p: 'Pour x = c(2, 5, 9), la somme des carrés des écarts à la moyenne vaut 24,67. Par quoi var(x) la divise-t-elle ?', colonne: true, o: [
-        ['Par 2, c\'est-à-dire n − 1', true, 'x a n = 3 éléments, donc var divise par 3 − 1 = 2 : 24,67 / 2 = 12,33, la sortie de R.'],
-        ['Par 3, la longueur de x', false, '24,67 / 3 = 8,22, ce n\'est pas la sortie 12.33333. var divise par n − 1 = 2.'],
-        ['Par rien : la variance est la somme des carrés', false, 'La somme vaut 24,67, or R affiche 12.33333, soit 24,67 / 2. var divise par n − 1.']] },
-      async scene(S, r) {
-        const X = v => 120 + v * 66, y0 = 150;
-        let h = `<path d="M${X(0) - 10} ${y0}H${X(10) + 10}" stroke="${GRIS}" stroke-width="2"/>` + [0, 2, 4, 6, 8, 10].map(v => `<path d="M${X(v)} ${y0}v7" stroke="${GRIS}" stroke-width="2"/>${T(X(v), y0 + 26, v, 'font-size="14" fill="#33415f"')}`).join('');
-        h += `<path d="M${X(16 / 3)} ${y0 + 4}V${y0 - 110}" stroke="${C1}" stroke-width="2.5" stroke-dasharray="6 5"/>` + T(X(16 / 3), y0 - 118, 'mean(x) = 5,33', gras(14, C1));
-        [[2, -3.33, 11.11], [5, -0.33, 0.11], [9, 3.67, 13.44]].forEach(([v, e], i) => {
-          const yy = y0 - 30 - i * 24;
-          h += `<path d="M${X(v)} ${yy}H${X(16 / 3)}" stroke="${ORANGE}" stroke-width="3"/>` + T((X(v) + X(16 / 3)) / 2, yy - 6, virg(e), gras(13, ORANGE));
-          h += `<circle cx="${X(v)}" cy="${y0}" r="9" fill="${ENCRE}"/>`;
-        });
-        h += T(450, 240, 'écarts : −3,33   −0,33   3,67', gras(17, ORANGE)) + T(450, 275, 'carrés : 11,11 + 0,11 + 13,44 = 24,67', gras(17, ENCRE));
-        h += T(450, 320, `var(x) = 24,67 ÷ ${r.repondu ? '(n − 1) = 24,67 ÷ 2' : '?'} = 12,33`, gras(19, r.repondu ? C1 : ENCRE, MONO));
-        const g = S.dessine(`<g>${h}</g>`);
-        if (r.repondu && r.anim) await S.apparait(g, 300);
-      } },
+    { titre: 'Emboîter et arrondir : round',
+      cours: [
+        { texte: '<p>On peut <b>emboîter</b> les calculs : R calcule de l\'intérieur vers l\'extérieur. Avec le dé : n lancers, les effectifs attendus n × 1/6, puis la somme des écarts au carré divisés par l\'attendu.</p>',
+          faire: 'Exécute.', action: { r: 'n <- sum(ni)\neffectifs_theoriques <- n * pi\nE <- sum((ni - effectifs_theoriques)^2 / effectifs_theoriques)\nE' },
+          apres: '<p>De l\'intérieur : les 6 écarts <code>ni - effectifs_theoriques</code>, leurs carrés, divisés par 16,67, puis leur somme : E = 1,4.</p>',
+          scene: (S, c) => S.dessine(cases(NI, { x: 210, y: 90, cw: 80, ch: 50, taille: 18, nom: 'ni' }) + cases(Array(6).fill('16.67'), { x: 210, y: 190, cw: 80, ch: 50, taille: 15, nom: 'attendus', rangs: false }) + (c.fait ? T(450, 310, 'E = 1.4', gras(20, ORANGE, MONO)) : '')) },
+        { texte: '<p><code>round(v, 2)</code> arrondit v à 2 décimales.</p>',
+          faire: 'Exécute.', action: { r: 'sum((exo1-50)^2)' },
+          apres: '<p>La somme des carrés des écarts des 35 mesures à 50 vaut 1993,243.</p>',
+          scene: (S, c) => nuage(S, {}) }
+      ],
+      q: { p: 'Écris la vérification : Σ (exo1<sub>i</sub> − 50)², arrondie à 2 décimales.', r: {
+        depart: 'round(___,___)',
+        choix: [
+          ['sum((exo1-50)^2)', ['sum(exo1-50)^2', 'Le carré est pris après la somme : R calcule (Σ (xᵢ − 50))² et trouve 7894,32.'], ['sum(exo1-50^2)', '<code>^</code> passe avant <code>-</code> : R retire 2500 à chaque mesure et trouve −85838,85.']],
+          ['2', ['0', '<code>round(…, 0)</code> arrondit à l\'unité : 1993.'], ['1', 'Une seule décimale : 1993,2.']]
+        ],
+        indices: ['De l\'intérieur : les écarts, leurs carrés, puis la somme.', 'round(sum((exo1-50)^2),2).'],
+        ex: '1993,24 : la valeur attendue. On n\'arrondit qu\'à la fin, pour l\'affichage.' } },
+      scene: (S, r) => S.dessine(etiq(450, 180, r.repondu ? 'round(sum((exo1-50)^2),2) = 1993.24' : 'round(…, 2) = ?', { taille: 18 })) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu as construit le jeu de 52 cartes dans R, et tu sais lire ce que la console répond.'
-        + H.cle('on range avec <code>nom &lt;- valeur</code> (R n\'affiche rien) et on affiche en tapant le nom ; <code>#</code> ouvre un commentaire ; '
-          + '<code>c(…)</code> colle des valeurs en un <b>vecteur</b>, <code>a:b</code> donne les entiers de a à b, <code>rep(v, k)</code> répète ; '
-          + '<code>length</code>, <code>sum</code>, <code>mean</code>, <code>var</code> (÷ n − 1) résument un vecteur. Dans une sortie, <code>[26]</code> est le <b>rang</b> du premier élément de la ligne. Les décimales s\'écrivent avec un point.'),
-      scene(S) {
-        rcons(S, ['> valeurs_cartes <- c(2:9, 10, 10, 10, 10, 11)', '> jeu <- rep(valeurs_cartes, 4) # 4 familles', '> length(jeu)', '[1] 52', '> mean(jeu)', '[1] 7.307692'], { x: 40, y: 60, w: 560, taille: 15 }, false);
-        S.dessine(`<g>${[['2', -18, 0], ['10', -6, 1], ['R', 6, 1], ['A', 18, 0]].map(([v, a, rouge], i) =>
-          `<g transform="translate(${690 + i * 42} 200) rotate(${a})">${APD.carte(v, { rouge: !!rouge })}</g>`).join('')}</g>`);
-      } }
+      texte: 'Tu sais calculer, ranger et résumer des données dans R : c\'est le début de tous les scripts de test.'
+        + H.cle('<code>nom &lt;- valeur</code> range (rien ne s\'affiche), le nom seul affiche ; décimales avec un point ; les parenthèses avant <code>^</code>, <code>*</code> <code>/</code>, <code>+</code> <code>-</code> ; <code>sqrt</code> la racine. '
+          + '<code>c(…)</code> fabrique un vecteur, <code>a:b</code> et <code>rep(v, k)</code> des suites ; un calcul sur un vecteur se fait case par case. '
+          + 'Résumer : <code>n &lt;- length(x)</code>, <code>m_hat &lt;- mean(x)</code>, <code>var(x)</code> (÷ n − 1), <code>sigma_hat &lt;- sqrt(var(x))</code>, <code>sum</code> ; <code>round(sum((exo1-50)^2),2)</code> se lit de l\'intérieur.'),
+      scene: (S) => rcons(S, ['> n <- length(x)', '> m_hat <- mean(x)', '> sigma_hat <- sqrt(var(x))', '> m_hat', '[1] 10.70986', '> sigma_hat', '[1] 1.826114', '> round(sum((exo1-50)^2),2)', '[1] 1993.24'], { x: 140, y: 50, w: 620, taille: 16 }) }
   ]
 });
 
 /* =====================================================================
-   Niveau 2 · Indexer et compter — x[i], plusieurs rangs, x[-i], comparaisons, x[condition], match, table,
-   rang et valeur d'une case, Px10 (le nom de la case), prop.table, additionner des cases, names / as.numeric / unname.
-   S1 étapes 1-3 : sabot de set.seed(30), P(X = 10) = 16/52, P(X < 10) = 0,6153846, probaX.
+   Niveau 2 · Choisir dans un vecteur — table, prop.table, [i], [a:b], match et rang négatif, comparaisons, which(…)[1].
+   Nouveau : indices, tables. Rappel : vecteurs.
    ===================================================================== */
-const VAL10 = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11], EFF10 = [4, 4, 4, 4, 4, 4, 4, 4, 16, 4];
-const TB = { x: 130, cw: 64, base: 282, yv: 292, yn: 332 };
-const num3 = f => f.toFixed(3).replace('.', ',');
-/* le tableau table(jeu) en barres : o.freq (0 effectifs → 1 fréquences), o.on (cases surlignées), o.k, o.rangs, o.guillemets */
-function tableauSVG(o = {}) {
-  const freq = o.freq ?? 0, on = new Set(o.on || []);
-  let h = T(TB.x - 12, TB.yv + 22, 'valeur', `font-size="13" font-weight="700" fill="${GRIS}" text-anchor="end"`)
-    + T(TB.x - 12, TB.yn + 22, freq > .5 ? 'fréquence' : 'effectif', `font-size="13" font-weight="700" fill="${GRIS}" text-anchor="end"`);
-  VAL10.forEach((v, i) => {
-    const r = i + 1, x = TB.x + i * TB.cw, e = EFF10[i], f = e / 52, haut = (1 - freq) * e * 11 + freq * f * 560;
-    h += `<g ${o.k ? `data-k="t${r}"` : ''}>`
-      + (on.has(r) ? `<rect x="${x}" y="${TB.base - 200}" width="${TB.cw}" height="${TB.yn + 38 - TB.base + 200}" rx="10" fill="#ffd84d" opacity=".32"/>` : '')
-      + `<rect class="cadre" x="${x + 12}" y="${(TB.base - haut).toFixed(1)}" width="${TB.cw - 24}" height="${haut.toFixed(1)}" rx="4" fill="${on.has(r) ? ORANGE : '#7fb8ae'}" stroke="none"/>`
-      + T(x + TB.cw / 2, TB.base - haut - 7, freq > .5 ? num3(f) : e, gras(13, ENCRE))
-      + `<rect x="${x + 2}" y="${TB.yv}" width="${TB.cw - 4}" height="32" rx="6" fill="#eef2f8"/>` + T(x + TB.cw / 2, TB.yv + 22, o.guillemets ? `"${v}"` : v, gras(16, ENCRE, MONO))
-      + T(x + TB.cw / 2, TB.yn + 22, freq > .5 ? num3(f) : e, `font-size="${freq > .5 ? 14 : 16}" font-weight="700" fill="${ENCRE}" ${MONO}`)
-      + (o.rangs ? T(x + TB.cw / 2, TB.yn + 56, `[${r}]`, `font-size="13" font-weight="700" fill="${GRIS}"`) : '') + '</g>';
-  });
-  return `<g>${h}</g>`;
-}
-const GX = { x: 315, y: 120, cw: 90, ch: 70, taille: 32, tailleRang: 16, tailleBool: 18 };
-const G13 = { x: 86, y: 130, cw: 56, ch: 48, taille: 20, tailleRang: 13 };
-const titre13 = () => T(86, 92, 'sabot : les 13 premières cartes (sur 52)', gras(15, GRIS, 'text-anchor="start"'));
-const GSAB = { x: 105, y: 80, cw: 53, ch: 40, parLigne: 13, dy: 74, taille: 17, tailleRang: 11 };
+const NOMS_EFF = ['2', '3', '4', '5', '6', '7', '8', '9', '10', '11'], EFF = [4, 4, 4, 4, 4, 4, 4, 4, 16, 4];
+const SABOT = [10, 10, 8, 11, 10, 11, 9, 4, 5, 4, 7, 11, 2, 5, 10, 10, 8, 6, 10, 2, 4, 10, 10, 6, 10, 10, 8, 8, 3, 7, 7, 5, 2, 5, 3, 3, 7, 3, 6, 2, 10, 10, 6, 9, 9, 10, 11, 10, 10, 9, 4, 10];   // sabot après set.seed(30)
+const PV = [0.0008, 0.004, 0.009, 0.013, 0.021, 0.031, 0.044, 0.071, 0.18, 0.62];
+const barresEff = (o = {}) => barres(NOMS_EFF, o.vals || EFF, { x: 130, base: 300, w: 640, haut: 190, ...o });
+const sabot52 = (o = {}) => cases(SABOT, { x: 72, y: 74, cw: 58, ch: 36, parLigne: 13, dy: 56, taille: 15, ...o });
+const SCRIPT2 = [
+  [-1, '# Déjà rangés : jeu, sabot (le jeu mélangé), p, alpha, m'],
+  [1, 'table(sabot)'], [2, 'prop.table(table(sabot))'],
+  [3, 'sabot_t1 <- sabot'], [3, 'P_A <- prop.table(table(sabot_t1))[9]'],
+  [4, 'sum(prop.table(table(jeu))[7:10])'],
+  [5, 'sabot_t1[-match(11, sabot_t1)]'],
+  [6, 'p<=1-(1-alpha)^(1/m)'],
+  [7, 'n_required <- candidate_n[which(candidate_power >= 0.95)[1]]']
+];
+const panneau2 = script(SCRIPT2, r => [
+  fait(r, 1) && H.champ('table(sabot)', '4 par valeur, 16 pour 10', neuf(r, 1)),
+  fait(r, 3) && H.champ('P_A', '0,3077', neuf(r, 3)),
+  fait(r, 4) && H.champ('P(X ≥ 8)', '0,5385', neuf(r, 4)),
+  fait(r, 5) && H.champ('sans le 1er as', '51 cartes', neuf(r, 5)),
+  fait(r, 6) && H.champ('rejets Šidák', 'TRUE TRUE puis FALSE', neuf(r, 6)),
+  fait(r, 7) && H.champ('n_required', '41', neuf(r, 7))]);
 
 JEU.niveau('m1-n2', {
-  panneauTitre: 'Le dossier',
-  description: 'Le sabot de la session 1 en cases numérotées, des filtres, puis le tableau des effectifs table(jeu) en barres',
-  astuce: 'Le petit numéro au-dessus d\'une case est son rang. Lis « Le cours » avant de répondre. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier([
-    { type: 'data', titre: 'L\'environnement', sous: 'les objets rangés', items: [
-      [0, false, 'jeu', '52 valeurs (niveau 1)'], [0, false, 'sabot', 'jeu mélangé (niveau 3)'], [1, false, 'x', 'c(2, 5, 9)'], [9, false, 'Px10', '0.3076923']] },
-    { type: 'paquet', titre: 'La boîte à outils', sous: 'ce que tu sais écrire', items: [
-      [1, false, 'prendre le rang i', 'x[i]'], [2, true, 'plusieurs rangs', 'x[1:3]'], [3, false, 'retirer le rang i', 'x[-i]'],
-      [4, false, 'comparer', '&lt; &lt;= &gt; &gt;= == !='], [5, true, 'filtrer', 'x[x &gt; 4]'], [6, true, 'rang de v dans x', 'match(v, x)'],
-      [7, false, 'effectifs', 'table(x)'], [10, true, 'fréquences', 'prop.table(t)'], [12, false, 'noms des cases', 'names(t)']] }
-  ], 'Les objets s\'afficheront ici.'),
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: [PRE_SABOT, PRE_P, PRE_POWER].join('\n') },
+  description: 'Un sabot de 52 cartes mélangées en cases numérotées, sa table des effectifs en barres, des p-valeurs comparées à un seuil',
+  astuce: 'Les crochets choisissent des cases par leur rang. Exécute pour voir quelles cases s\'allument.',
+  panneau: panneau2,
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Le jeu de 52 cartes est construit. La session 1 le <b>mélange</b> pour obtenir le <b>sabot</b>, la réserve de cartes du croupier (tu verras le mélange au niveau 3). La scène montre ce sabot, avec le <b>rang</b> de chaque carte au-dessus.
-        <p>Ta mission : <b>retrouver</b> des cartes par leur rang, <b>filtrer</b> celles qui t'intéressent, puis <b>compter</b> les valeurs pour calculer la probabilité de tirer un 10, P(X = 10) = 16 / 52, comme la session 1.</p>`,
-      async scene(S, r) {
-        S.dessine(T(GSAB.x, 50, 'sabot', gras(18, C1, `text-anchor="start" ${MONO}`)));
-        for (let l = 0; l < 4; l++) {
-          const e = S.dessine(rangee(SABOT.slice(l * 13, l * 13 + 13), { ...GSAB, y: GSAB.y + l * GSAB.dy, debut: l * 13 }));
-          if (r.anim) await S.apparait(e, 350);
-        }
-      } },
+      texte: `Un jeu de 52 cartes (valeurs 2 à 11) est rangé dans <code>jeu</code> ; mélangé, il forme le <code>sabot</code> du Black Jack (la scène). Dix p-valeurs de tests sont rangées dans <code>p</code>.
+        <p>Ta mission, dans R :</p>
+        <ul><li>compter les cartes de chaque valeur, puis leurs proportions ;</li>
+        <li>lire une case, plusieurs cases, retirer une carte ;</li>
+        <li>comparer les p-valeurs à un seuil ;</li>
+        <li>trouver le premier rang où une condition est vraie.</li></ul>`,
+      async scene(S, r) { const g = S.dessine(sabot52() + T(450, 330, 'sabot : 52 cartes mélangées, rangs 1 à 52', gras(16, C1))); if (r.anim) await S.apparait(g, 500); } },
 
-    { titre: 'Prendre un élément : x[i]', source: 'S1 · étape 1',
-      texte: 'Pour lire un élément, on donne son rang entre crochets.',
-      lecon: H.def('Indexation :', '<code>x[i]</code> renvoie l\'élément de <b>rang i</b>. Les rangs commencent à <b>1</b>.')
-        + APD.r(['x <- c(2, 5, 9)', 'x[2]'], ['[1] 5']),
-      q: { p: 'Que renvoie x[3] ? (tu peux cliquer sur la case)', o: [
-        ['[1] 9', true, 'Le rang 3 est la 3e case : elle contient 9.', 'c3'],
-        ['[1] 5', false, '5 est au rang 2 : c\'est x[2]. x[3] lit la 3e case, qui contient 9.', 'c2'],
-        ['[1] 2', false, '2 est au rang 1. En R, les rangs commencent à 1 : x[3] est la 3e case, 9.', 'c1']] },
-      async scene(S, r) {
-        S.dessine(rangee([2, 5, 9], { ...GX, nom: 'x', tailleNom: 26, k: i => 'c' + i, on: r.repondu ? [3] : [] }) + T(GX.x - 12, GX.y - 7, 'rang', `font-size="13" font-weight="700" fill="${GRIS}" text-anchor="end"`));
-        if (r.repondu) await rcons(S, ['> x[3]', '[1] 9'], { x: 330, y: 240, w: 240, taille: 16 }, r.anim);
-      } },
+    { titre: 'Compter les valeurs : table',
+      cours: [
+        { texte: '<p><code>table(v)</code> compte combien de fois chaque valeur apparaît : c\'est la <b>table des effectifs</b> (frequency table). En haut les valeurs, en dessous leurs effectifs. <code>sum(table(jeu))</code> redonne le nombre total de cartes.</p>',
+          faire: 'Exécute.', action: { r: 'table(jeu)\nsum(table(jeu))' },
+          apres: '<p>4 cartes pour chaque valeur, sauf 10 : 16 cartes (le 10, le valet, la dame, le roi, dans les 4 couleurs). Au total, 52.</p>',
+          scene: (S, c) => S.dessine(c.fait ? barresEff({ titre: 'table(jeu)', on: [9] }) : T(450, 200, 'jeu : 52 cartes', gras(18, GRIS, MONO))) }
+      ],
+      q: { p: 'Compte les cartes du <b>sabot</b> par valeur.', r: {
+        depart: '___(sabot)',
+        choix: [
+          ['table', ['sum', '<code>sum</code> additionne les valeurs des cartes : 380.'], ['length', '<code>length</code> donne 52, le nombre de cartes.']]
+        ],
+        indices: ['La fonction qui compte chaque valeur.', 'table(sabot).'],
+        valeurs: ['length(table(sabot))'],
+        ex: 'Mélanger ne change pas les effectifs : 4 par valeur, 16 pour 10.' } },
+      scene: (S, r) => S.dessine(r.repondu ? barresEff({ titre: 'table(sabot)', on: [9] }) : sabot52()) },
 
-    { titre: 'Plusieurs rangs d\'un coup', source: 'S1 · étape 3',
-      texte: 'On peut demander plusieurs rangs à la fois.',
-      lecon: '<p>Entre les crochets, on peut mettre un <b>vecteur de rangs</b> : <code>x[c(1, 3)]</code> renvoie les éléments de rangs 1 et 3, <code>x[1:2]</code> les deux premiers.</p>'
-        + APD.r(['x[1:2]'], ['[1] 2 5'])
-        + '<p>La session 1 tire ainsi les premières cartes du sabot : <code>cartes &lt;- sabot[1:nb_cartes]</code>.</p>',
-      q: { p: 'Écris l\'expression qui renvoie les 3 premières cartes du sabot.', saisie: {
-        verifier: APD.codeR(['sabot[1:3]', 'sabot[c(1, 2, 3)]'], 'Le nom du vecteur, puis entre crochets les rangs de 1 à 3.'), aide: 'nom[rangs]', essai: 'sabot[1:3]',
-        ex: 'R répond <code>[1] 10 10  8</code> : les trois premières cartes du sabot, celles que la session 1 distribue en début de manche.' } },
-      async scene(S, r) {
-        S.dessine(titre13() + rangee(SABOT.slice(0, 13), G13));
-        if (!r.repondu) return;
-        const g = geo(G13);
-        for (let i = 1; i <= 3; i++) { S.dessine(halo(g(i))); if (r.anim) await S.pause(250); }
-        await rcons(S, ['> sabot[1:3]', '[1] 10 10  8'], { x: 300, y: 230, w: 300, taille: 16 }, r.anim);
-      } },
+    { titre: 'Des proportions : prop.table',
+      cours: [
+        { texte: '<p>Diviser la table par le total donne les <b>proportions</b> : la probabilité de tirer chaque valeur.</p>',
+          faire: 'Exécute.', action: { r: 'table(jeu) / sum(table(jeu))' },
+          apres: '<p>Chaque valeur : 4 / 52 = 0,0769 ; le 10 : 16 / 52 = 0,3077.</p>',
+          scene: (S, c) => S.dessine(c.fait ? barresEff({ vals: EFF.map(v => v / 52), fmt: v => virg(v, 3), titre: 'table(jeu) / sum(table(jeu))', on: [9] }) : barresEff({ titre: 'table(jeu)' })) },
+        { texte: '<p><code>prop.table</code> le fait directement. La somme des proportions vaut 1.</p>',
+          faire: 'Exécute.', action: { r: 'prop.table(table(jeu))\nsum(prop.table(table(jeu)))' },
+          apres: '<p>Mêmes proportions, et leur somme vaut 1.</p>',
+          scene: (S) => S.dessine(barresEff({ vals: EFF.map(v => v / 52), fmt: v => virg(v, 3), titre: 'prop.table(table(jeu))', on: [9] })) }
+      ],
+      q: { p: 'Calcule les proportions de chaque valeur dans le <b>sabot</b>.', r: {
+        depart: '___(___(sabot))',
+        choix: [
+          ['prop.table', ['sum', '<code>sum</code> additionne les effectifs : 52.'], ['table', '<code>table(table(sabot))</code> compte les effectifs eux-mêmes : 9 fois l\'effectif 4, une fois 16.']],
+          ['table', ['sum', '<code>sum(sabot)</code> vaut 380, un seul nombre : sa proportion du total vaut 1.'], ['length', '<code>length(sabot)</code> vaut 52, un seul nombre : sa proportion vaut 1.']]
+        ],
+        indices: ['D\'abord les effectifs, puis on les divise par le total.', 'prop.table(table(sabot)).'],
+        valeurs: ['prop.table(table(sabot))[9]'],
+        ex: 'Mêmes proportions que pour le jeu : 0,0769 par valeur, 0,3077 pour le 10.' } },
+      scene: (S, r) => S.dessine(barresEff({ vals: r.repondu ? EFF.map(v => v / 52) : EFF, fmt: r.repondu ? v => virg(v, 3) : null, titre: r.repondu ? 'prop.table(table(sabot))' : 'table(sabot)', on: [9] })) },
 
-    { titre: 'Retirer un élément : x[-i]', source: 'S1 · étape 1',
-      texte: 'Un signe moins devant le rang fait l\'inverse : il <b>retire</b>.',
-      lecon: H.def('x[-i] :', 'renvoie le vecteur <b>sans</b> l\'élément de rang i. Le vecteur x lui-même ne change pas.')
-        + APD.r(['x[-1]'], ['[1] 5 9'])
-        + '<p>C\'est ainsi que la session 1 retire une carte du sabot : <code>sabot[-idx]</code>.</p>',
-      q: { p: 'Que renvoie x[-2] ?', o: [
-        ['[1] 2 9', true, 'La case de rang 2 (le 5) est retirée ; il reste 2 et 9.'],
-        ['[1] 5', false, 'x[2] renverrait 5. Le signe moins fait l\'inverse : tout sauf le rang 2, soit 2 9.'],
-        ['[1] 9', false, 'En R, x[-2] ne compte pas depuis la fin : il retire l\'élément de rang 2. Il reste 2 et 9.']] },
-      async scene(S, r) {
-        S.dessine(rangee([2, 5, 9], { ...GX, y: 80, nom: 'x', tailleNom: 26, barre: r.repondu ? [2] : [] }));
-        if (!r.repondu) return;
-        const g = S.dessine(`<g>${D.fleche(450, 165, 450, 238, { couleur: C1 })}${rangee([2, 9], { ...GX, x: 360, y: 260, nom: 'x[-2]', tailleNom: 20 })}${T(450, 375, 'les rangs sont renumérotés : 9 passe au rang 2', gras(14, GRIS))}</g>`);
-        if (r.anim) await S.apparait(g, 400);
-      } },
+    { titre: 'Une case par son rang : [i]',
+      cours: [
+        { texte: '<p>Les <b>crochets</b> choisissent une case par son <b>rang</b> (index), qui commence à 1 : <code>table(jeu)[9]</code> est la 9e case. Attention : les valeurs vont de 2 à 11, donc la 9e case est celle de la valeur <b>10</b>.</p>',
+          faire: 'Exécute.', action: { r: 'table(jeu)[9]\nPx10 = table(jeu)[9] / sum(table(jeu))\nPx10' },
+          apres: '<p>16 cartes valent 10 ; la probabilité de tirer un 10 vaut 16 / 52 = 0,3077. (<code>Px10 = …</code> range comme <code>&lt;-</code>.)</p>',
+          scene: (S, c) => S.dessine(barresEff({ rangs: true, on: c.fait ? [9] : [] }) + T(450, 40, c.fait ? 'table(jeu)[9] : 16' : 'table(jeu)', gras(16, c.fait ? ORANGE : C1, MONO))) }
+      ],
+      q: { p: 'On garde le sabot sous le nom <code>sabot_t1</code>. Range dans <code>P_A</code> la probabilité que la 1re carte tirée soit un <b>10</b>.', r: {
+        depart: 'sabot_t1 <- sabot\nP_A <- prop.table(table(sabot_t1))[___]\nP_A',
+        choix: [
+          ['9', ['10', 'La 10e case est celle de la valeur 11 (les as) : 0,0769.'], ['"9"', 'Entre guillemets, c\'est la case <b>nommée</b> 9, celle de la valeur 9 : 0,0769.']]
+        ],
+        indices: ['Les valeurs commencent à 2 : quel est le rang de la valeur 10 ?', 'La 9e case : [9].'],
+        valeurs: ['P_A'],
+        ex: '<code>P_A</code> vaut 0,3077 : 16 cartes sur 52 valent 10.' } },
+      scene: (S, r) => S.dessine(barresEff({ rangs: true, vals: EFF.map(v => v / 52), fmt: v => virg(v, 3), on: r.repondu ? [9] : [] })) },
 
-    { titre: 'Comparer', source: 'S1 · étape 3',
-      texte: 'Une comparaison pose une question à <b>chaque</b> élément.',
-      lecon: '<p>Les opérateurs <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>==</code> (égal) et <code>!=</code> (différent) comparent <b>chaque élément</b> '
-        + 'et renvoient un vecteur de valeurs <b>logiques</b> : <code>TRUE</code> (vrai) ou <code>FALSE</code> (faux).</p>'
-        + APD.r(['x > 4'], ['[1] FALSE  TRUE  TRUE']) + '<p>Attention : <code>==</code> compare, <code>=</code> range.</p>',
-      q: { p: 'Que renvoie x == 5 ?', o: [
-        ['[1] FALSE  TRUE FALSE', true, 'Une réponse par élément : 2 n\'est pas 5, 5 l\'est, 9 ne l\'est pas.'],
-        ['[1] 5', false, 'Une comparaison ne renvoie pas les valeurs, mais un TRUE ou un FALSE par élément. Pour garder les 5, il faudra x[x == 5] (étape suivante).'],
-        ['[1] TRUE', false, 'R compare chaque élément : x en a 3, donc 3 réponses, FALSE TRUE FALSE.']] },
-      async scene(S, r) {
-        S.dessine(rangee([2, 5, 9], { ...GX, y: 70, nom: 'x', tailleNom: 26 }));
-        const masque = r.repondu ? [false, true, false] : [false, true, true];
-        const g = S.dessine(`<g>${[0, 1, 2].map(i => D.fleche(GX.x + 45 + i * 90, 148, GX.x + 45 + i * 90, 212, { couleur: PALE, ep: 2.5 })).join('')}`
-          + rangee(masque, { ...GX, y: 225, ch: 60, rangs: false, nom: r.repondu ? 'x == 5' : 'x > 4', tailleNom: 19 }) + '</g>');
-        if (r.repondu && r.anim) await S.apparait(g, 400);
-      } },
+    { titre: 'Plusieurs cases : [a:b]',
+      cours: [
+        { texte: '<p>Entre les crochets, on peut mettre <b>plusieurs rangs</b> : <code>[1:8]</code> garde les cases 1 à 8, c\'est-à-dire les valeurs 2 à 9. Leur somme est la probabilité de tirer une carte de 2 à 9.</p>',
+          faire: 'Exécute.', action: { r: 'sum(prop.table(table(jeu))[1:8])' },
+          apres: '<p>8 × 4/52 = 0,6154.</p>',
+          scene: (S, c) => S.dessine(barresEff({ rangs: true, vals: EFF.map(v => v / 52), fmt: v => virg(v, 3), on: c.fait ? [1, 2, 3, 4, 5, 6, 7, 8] : [] })) }
+      ],
+      q: { p: 'Calcule la probabilité de tirer une carte de valeur <b>8 ou plus</b> (8, 9, 10 ou 11).', r: {
+        depart: 'sum(prop.table(table(jeu))[___])',
+        choix: [
+          ['7:10', ['7', 'Seulement la 7e case (la valeur 8) : 0,0769.'], ['c(7, 10)', 'Les cases 7 et 10 seulement (valeurs 8 et 11) : 0,1538.'], ['-7', 'Un rang négatif <b>retire</b> la case : tout sauf la valeur 8, 0,9231.']]
+        ],
+        indices: ['La valeur 8 est à la 7e case, la valeur 11 à la 10e.', '[7:10].'],
+        ex: '4/52 + 4/52 + 16/52 + 4/52 = 28/52 = 0,5385.' } },
+      scene: (S, r) => S.dessine(barresEff({ rangs: true, vals: EFF.map(v => v / 52), fmt: v => virg(v, 3), on: r.repondu ? [7, 8, 9, 10] : [] })) },
 
-    { titre: 'Filtrer : x[condition]', source: 'S1 · étape 3',
-      texte: 'Mettre une comparaison entre crochets <b>filtre</b> le vecteur.',
-      lecon: H.def('x[condition] :', 'garde les éléments pour lesquels la condition vaut <code>TRUE</code>.')
-        + APD.r(['x[x > 4]'], ['[1] 5 9']),
-      q: { p: 'Écris l\'expression qui garde les éléments de x strictement inférieurs à 6.', saisie: {
-        verifier: APD.codeR(['x[x < 6]', 'x[x <= 5]', 'x[6 > x]'], 'Le vecteur, puis entre crochets la condition sur x.'), aide: 'x[condition]', essai: 'x[x < 6]',
-        ex: '<code>x &lt; 6</code> vaut TRUE TRUE FALSE : R garde 2 et 5, et répond <code>[1] 2 5</code>.' } },
-      async scene(S, r) {
-        const G = { ...GX, cw: 90, ch: 56, taille: 28 };
-        const masque = r.repondu ? [true, true, false] : [false, true, true], garde = r.repondu ? [2, 5] : [5, 9];
-        S.dessine(rangee([2, 5, 9], { ...G, y: 46, nom: 'x', tailleNom: 24 }));
-        const m = S.dessine(rangee(masque, { ...G, y: 165, rangs: false, nom: r.repondu ? 'x < 6' : 'x > 4', tailleNom: 19 }));
-        const fl = masque.map((b, i) => b ? D.fleche(G.x + 45 + i * 90, 228, 360 + 45 + garde.indexOf([2, 5, 9][i]) * 90, 284, { couleur: VERT, ep: 2.5 }) : '').join('');
-        const res = S.dessine(`<g>${fl}${rangee(garde, { ...G, x: 360, y: 300, nom: r.repondu ? 'x[x < 6]' : 'x[x > 4]', tailleNom: 19 })}</g>`);
-        if (r.repondu && r.anim) { m.style.opacity = 0; res.style.opacity = 0; await S.apparait(m, 400); await S.apparait(res, 400); }
-      } },
+    { titre: 'Retirer une carte : match et rang négatif',
+      cours: [
+        { texte: '<p><code>match(valeur, v)</code> donne le rang de la <b>première</b> case de v égale à cette valeur.</p>',
+          faire: 'Exécute.', action: { r: 'note <- c(12,34,54,67,45,12)\nidx <- match(12,note)\nidx' },
+          apres: '<p>12 est aux rangs 1 et 6 : <code>match</code> renvoie le premier, 1.</p>',
+          scene: (S, c) => S.dessine(cases([12, 34, 54, 67, 45, 12], { x: 210, y: 150, cw: 80, ch: 54, taille: 20, nom: 'note', on: c.fait ? [1] : [] })) },
+        { texte: '<p>Un rang <b>négatif</b> retire la case : <code>v[-4]</code> donne tout sauf la 4e. Où est le premier as (11) du sabot ?</p>',
+          faire: 'Exécute.', action: { r: 'sabot_t1 <- sabot\nmatch(11, sabot_t1)' },
+          apres: '<p>Le premier as est à la 4e place du sabot.</p>',
+          scene: (S, c) => S.dessine(sabot52({ on: c.fait ? [4] : [] })) }
+      ],
+      q: { p: 'Écris le sabot <b>sans son premier as</b>.', r: {
+        depart: 'sabot_t1 <- sabot\nsabot_t1[___]',
+        choix: [
+          ['-match(11, sabot_t1)', ['match(11, sabot_t1)', 'Sans le signe moins, on <b>garde</b> seulement cette carte : 11.'], ['-11', 'On retirerait la 11e carte (un 7), pas le premier as.']]
+        ],
+        indices: ['Le rang du premier as, avec un signe moins pour le retirer.', '[-match(11, sabot_t1)].'],
+        valeurs: ['length(sabot_t1[-match(11, sabot_t1)])'],
+        ex: 'Il reste 51 cartes : la 4e (le premier as) a disparu.' } },
+      scene: (S, r) => S.dessine(sabot52({ gris: r.repondu ? [4] : [], on: r.repondu ? [] : [4] }) + (r.repondu ? T(450, 330, 'sabot_t1[-4] : 51 cartes', gras(16, ORANGE, MONO)) : '')) },
 
-    { titre: 'Trouver un rang : match', source: 'S1 · étape 3',
-      texte: 'Où est le premier as du sabot ? <code>match</code> le dit.',
-      lecon: H.def('match(v, x) :', 'le <b>rang</b> de la <b>première</b> apparition de la valeur v dans x.')
-        + APD.r(['match(10, sabot)'], ['[1] 1'])
-        + '<p>Avec un signe moins, on retire cette carte : la session 1 écrit <code>sabot_t1[-match(11, sabot_t1)]</code>, le sabot sans son premier as (51 cartes).</p>',
-      q: { p: 'Lis les cartes du sabot dans la scène. Que renvoie match(11, sabot) ?', saisie: {
-        verifier: APD.nombre(4, 0, 'Cherche le premier 11 en partant de la gauche, et lis son rang (le petit numéro au-dessus).'), aide: 'un rang', essai: '4',
-        ex: 'Le premier 11 est la 4e carte : <code>[1] 4</code>. Il y a un autre 11 au rang 6, mais match ne donne que la première apparition.' } },
-      async scene(S, r) {
-        S.dessine(titre13() + rangee(SABOT.slice(0, 13), G13));
-        if (!r.repondu) return;
-        const g = geo(G13);
-        for (let i = 1; i <= 4; i++) { S.dessine(halo(g(i), i === 4 ? VERT : ORANGE)); if (r.anim) await S.pause(260); }
-        const p6 = g(6);
-        S.dessine(T(g(4).x + 28, 215, 'premier 11 : rang 4', gras(15, VERT)) + T(p6.x + 28, 250, 'un autre 11 (ignoré)', gras(13, GRIS)) + `<path d="M${p6.x + 28} 183V232" stroke="${PALE}" stroke-width="2" stroke-dasharray="4 4"/>`);
-        await rcons(S, ['> match(11, sabot)', '[1] 4'], { x: 300, y: 270, w: 300, taille: 16 }, r.anim);
-      } },
+    { titre: 'Comparer : TRUE ou FALSE',
+      cours: [
+        { texte: '<p>Une <b>comparaison</b> (comparison) répond TRUE ou FALSE, <b>case par case</b> : <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code> (plus petit ou égal), <code>&gt;=</code>, <code>==</code> (égal), <code>!=</code> (différent). Les 10 p-valeurs comparées au seuil α = 0,05 :</p>',
+          faire: 'Exécute.', action: { r: 'p<=alpha' },
+          apres: '<p>Les 7 premières p-valeurs sont sous 0,05 : TRUE ; les 3 dernières : FALSE.</p>',
+          scene: (S, c) => S.dessine(cases(PV, { x: 110, y: 100, cw: 70, ch: 46, taille: 13, nom: 'p', fmt: v => String(v) }) + (c.fait ? cases(PV.map(v => v <= 0.05), { x: 110, y: 200, cw: 70, ch: 46, rangs: false, nom: 'p<=alpha' }) : '')) },
+        { texte: '<p>Le seuil peut être un calcul : avec m = 10 tests, la correction de Bonferroni compare chaque p-valeur à α / m.</p>',
+          faire: 'Exécute.', action: { r: 'p<=alpha/m' },
+          apres: '<p>Seuil 0,005 : seules les deux premières p-valeurs restent TRUE.</p>',
+          scene: (S, c) => S.dessine(cases(PV, { x: 110, y: 100, cw: 70, ch: 46, taille: 13, nom: 'p', fmt: v => String(v) }) + (c.fait ? cases(PV.map(v => v <= 0.005), { x: 110, y: 200, cw: 70, ch: 46, rangs: false, nom: 'p<=alpha/m' }) : '')) }
+      ],
+      q: { p: 'Compare chaque p-valeur au seuil de Dunn-Šidák, 1 − (1 − α)<sup>1/m</sup>.', r: {
+        depart: 'p ___ 1-(1-alpha)^___',
+        choix: [
+          ['<=', ['>=', 'C\'est l\'inverse : FALSE pour les 2 premières, TRUE pour les autres.'], ['=', '<code>=</code> range au lieu de comparer : p serait écrasé par le seuil, et R n\'affiche rien.']],
+          ['(1/m)', ['1/m', 'Sans parenthèses, <code>^</code> passe avant <code>/</code> : le seuil devient 0,905 et tout est TRUE.']]
+        ],
+        indices: ['« Plus petit ou égal » ; l\'exposant 1/m entre parenthèses.', 'p<=1-(1-alpha)^(1/m).'],
+        valeurs: ['sum(p<=1-(1-alpha)^(1/m))'],
+        ex: 'Seuil 0,00512 : TRUE TRUE puis 8 FALSE, comme Bonferroni ici.' } },
+      scene: (S, r) => S.dessine(cases(PV, { x: 110, y: 100, cw: 70, ch: 46, taille: 13, nom: 'p', fmt: v => String(v) }) + (r.repondu ? cases(PV.map(v => v <= 0.005116197), { x: 110, y: 200, cw: 70, ch: 46, rangs: false, nom: 'Šidák' }) : '')) },
 
-    { titre: 'Compter : table', source: 'S1 · étape 2',
-      texte: 'Pour une probabilité, il faut compter les cartes de chaque valeur.',
-      lecon: H.def('table(x) :', 'compte combien de fois chaque valeur apparaît dans x : c\'est le tableau des <b>effectifs</b>. La ligne du haut donne les valeurs, rangées dans l\'ordre ; celle du bas, les effectifs.')
-        + APD.r(['table(jeu)'], ['jeu', ' 2  3  4  5  6  7  8  9 10 11 ', ' 4  4  4  4  4  4  4  4 16  4 ']),
-      q: { p: 'Que renvoie table(c(10, 10, 8)) ?', colonne: true, o: [
-        ['Les valeurs 8 et 10, avec les effectifs 1 et 2', true, 'table range les valeurs dans l\'ordre, 8 puis 10, et compte : un 8, deux 10. R affiche <code>8 10</code> au-dessus de <code>1 2</code>.'],
-        ['Les valeurs 10, 10, 8, avec l\'effectif 1 chacune', false, 'table regroupe les valeurs égales : les deux 10 forment une seule case, d\'effectif 2.'],
-        ['Le nombre 3', false, '3 est la longueur, length(c(10, 10, 8)). table donne un effectif par valeur : 8 → 1, 10 → 2.']] },
-      async scene(S, r) {
-        S.dessine(tableauSVG() + T(450, 40, 'table(jeu)', gras(17, C1, MONO)));
-        if (!r.repondu) return;
-        const g = S.dessine(`<g><rect x="40" y="60" width="230" height="120" rx="14" fill="#fff" stroke="${C1}" stroke-width="2.5"/>${T(155, 88, 'table(c(10, 10, 8))', gras(14, C1, MONO))}`
-          + grille([['1', '2']], { x: 50, y: 130, cw: 80, ch: 40, wNom: 30, cols: ['8', '10'], taille: 17 }) + '</g>');
-        if (r.anim) await S.apparait(g, 400);
-      } },
-
-    { titre: 'Le rang n\'est pas la valeur', source: 'S1 · étape 2',
-      texte: 'Un tableau se lit lui aussi par rang, avec des crochets.',
-      lecon: '<p>Les cases de <code>table(jeu)</code> ont un rang, comme celles d\'un vecteur : la case 1 est celle de la valeur 2, la case 2 celle de la valeur 3, etc. La session 1 écrit <code>table(jeu)[9]</code>.</p>'
-        + '<p><b>Le piège</b> : le rang et la valeur ne sont pas la même chose. Compte les cases depuis la gauche.</p>',
-      q: { p: 'Quelle valeur de carte est dans la case table(jeu)[9] ? (tu peux cliquer sur la case)', colonne: true, o: [
-        ['La valeur 10, d\'effectif 16', true, 'Les cases sont 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 : la 9e est celle de la valeur 10. R répond <code>10</code> au-dessus de <code>16</code>.', 't9'],
-        ['La valeur 9', false, 'La valeur 9 est dans la 8e case, car la 1re case est celle de la valeur 2. Le rang n\'est pas la valeur.', 't8'],
-        ['La valeur 11', false, 'La valeur 11 est la 10e et dernière case. La 9e est celle de la valeur 10.', 't10']] },
-      async scene(S, r) {
-        const g = S.dessine(tableauSVG({ rangs: true, k: true, on: r.repondu ? [9] : [] }) + T(450, 40, r.repondu ? 'table(jeu)[9]  →  la case de la valeur 10 : 16 cartes' : 'table(jeu) : les rangs des cases sont écrits en dessous', gras(16, C1)));
-        if (r.repondu && r.anim) await S.apparait(g, 300);
-      } },
-
-    { titre: 'Une case garde son nom', source: 'S1 · étape 2',
-      texte: 'La session 1 calcule ainsi la probabilité de tirer un 10.',
-      lecon: '<p>Une probabilité s\'estime par le nombre de cas favorables sur le nombre de cas possibles. <code>sum(table(jeu))</code> additionne les effectifs : 52 cartes.</p>'
-        + APD.r(['Px10 = table(jeu)[9] / sum(table(jeu))', 'Px10'], ['       10 ', '0.3076923 '])
-        + '<p>Une case de tableau garde son <b>nom</b>, et R l\'affiche au-dessus du nombre.</p>',
-      q: { p: 'Dans cette sortie, que signifie le « 10 » au-dessus de 0.3076923 ?', colonne: true, o: [
-        ['C\'est le nom de la case : la valeur de carte 10', true, 'Px10 vient de la case nommée « 10 » de table(jeu) ; R garde ce nom et l\'écrit au-dessus. Le résultat est 16 / 52 = 0.3076923.'],
-        ['C\'est le rang de la case', false, 'La case est au rang 9, pas 10. Le « 10 » est son nom : la valeur de carte.'],
-        ['C\'est un pourcentage : 10 %', false, 'Ce n\'est pas un résultat, c\'est le nom de la case. La probabilité vaut 0.3076923, environ 30,8 %.']] },
-      async scene(S, r) {
-        const o = { x: 40, y: 14, w: 440, taille: 14 };
-        S.dessine(tableauSVG({ on: [9] }));
-        await rcons(S, ['> Px10 = table(jeu)[9] / sum(table(jeu))', '> Px10', '       10 ', '0.3076923 '], o, false);
-        S.dessine(T(720, 70, '16 / 52 = 0,308', gras(20, ORANGE)));
-        if (!r.repondu) return;
-        const g = S.dessine(`<g>${surligne(o, 2, 7, 9)}${D.fleche(560, 80, colX(o, 9) + 8, ligneY(o, 2) - 6, { couleur: ORANGE })}${T(600, 105, 'le nom de la case', gras(15, ORANGE))}</g>`);
-        if (r.anim) await S.apparait(g, 400);
-      } },
-
-    { titre: 'Les fréquences : prop.table', source: 'S1 · étape 2',
-      texte: 'Toutes les probabilités d\'un coup.',
-      lecon: H.def('prop.table(t) :', 'divise chaque effectif du tableau t par le total : c\'est le tableau des <b>fréquences</b>, dont la somme vaut 1.')
-        + APD.r(['prop.table(table(jeu))'], SORTIE_FREQ)
-        + '<p>Le notebook écrit aussi <code>table(jeu) / sum(table(jeu))</code>, qui donne la même chose. Une fréquence dans le paquet est une probabilité de tirage.</p>',
-      q: { p: 'Écris l\'appel qui donne directement le tableau des fréquences des cartes de jeu.', saisie: {
-        verifier: APD.codeR(['prop.table(table(jeu))'], 'prop.table s\'applique à un tableau d\'effectifs : prop.table(table(…)).'), aide: 'fonction(fonction(jeu))', essai: 'prop.table(table(jeu))',
-        ex: 'Chaque case vaut effectif / 52 : 4 / 52 = 0.07692308 et 16 / 52 = 0.30769231. <code>sum(prop.table(table(jeu)))</code> vaut 1.' } },
-      async scene(S, r) {
-        const g = S.dessine(`<g>${tableauSVG({ freq: r.repondu ? 1 : 0 })}</g>`);
-        S.dessine(T(450, 40, r.repondu ? 'prop.table(table(jeu)) : la somme des fréquences vaut 1' : 'table(jeu) : les effectifs', gras(16, C1)));
-        if (r.repondu && r.anim) await S.tween(1100, k => { g.innerHTML = tableauSVG({ freq: k }); });
-      } },
-
-    { titre: 'Additionner des cases', source: 'S1 · étape 2',
-      texte: 'Un exercice de la session 1 : la probabilité de tirer une carte de valeur inférieure à 10.',
-      lecon: '<p>On prend les cases voulues par leurs <b>rangs</b>, puis on additionne avec <code>sum</code>.</p>'
-        + APD.r(['sum(prop.table(table(jeu))[1:8])'], ['[1] 0.6153846']),
-      q: { p: 'Que calcule cette ligne ?', colonne: true, o: [
-        ['La probabilité de tirer une carte de valeur inférieure à 10', true, 'Les cases de rangs 1 à 8 sont les valeurs 2 à 9 : 8 × 4 = 32 cartes, et 32 / 52 = 0,6153846.'],
-        ['La probabilité de tirer une carte de valeur 1 à 8', false, 'Piège du rang : les cases 1 à 8 sont les valeurs 2 à 9 (la case 1 est celle de la valeur 2). Et aucune carte ne vaut 1.'],
-        ['La probabilité de tirer un 8', false, '[1:8] prend 8 cases, pas la seule case de la valeur 8 ; et sum les additionne.']] },
-      async scene(S, r) {
-        const g = S.dessine(tableauSVG({ freq: 1, rangs: true, on: r.repondu ? [1, 2, 3, 4, 5, 6, 7, 8] : [] }) + T(450, 40, r.repondu ? 'cases [1] à [8] = valeurs 2 à 9 : somme 0,6153846' : 'prop.table(table(jeu))', gras(16, C1)));
-        if (r.repondu && r.anim) await S.apparait(g, 400);
-      } },
-
-    { titre: 'Les noms des cases', source: 'S1 · étape 3',
-      texte: 'Pour choisir des cases par leur <b>valeur</b> plutôt que par leur rang, il faut leurs noms.',
-      lecon: '<p><code>names(t)</code> renvoie les noms des cases sous forme de <b>textes</b> (entre guillemets). <code>as.numeric</code> les change en nombres ; <code>unname</code> enlève les noms.</p>'
-        + APD.r(['names(table(jeu))', 'unname(Px10)'], [' [1] "2"  "3"  "4"  "5"  "6"  "7"  "8"  "9"  "10" "11"', '[1] 0.3076923'])
-        + '<p>La fonction <code>probaX</code> de la session 1 filtre ainsi par valeur : <code>sum(distrib[as.numeric(names(distrib)) &lt; val])</code>.</p>',
-      q: { p: 'Que renvoie names(table(c(10, 10, 8))) ?', o: [
-        ['[1] "8"  "10"', true, 'Les noms sont les valeurs, rangées dans l\'ordre, et ce sont des textes : d\'où les guillemets.'],
-        ['[1] 8 10', false, 'names renvoie des textes, écrits entre guillemets : "8" "10". Pour en faire des nombres, il faut as.numeric.'],
-        ['[1] 1 2', false, '1 et 2 sont les effectifs, pas les noms. Les noms sont les valeurs "8" et "10".']] },
-      async scene(S, r) {
-        const G = { x: 190, cw: 64, ch: 40, rangs: false, taille: 16 };
-        const ligne = (y, lab) => T(G.x, y - 12, lab, gras(14, C1, `text-anchor="start" ${MONO}`));
-        S.dessine(ligne(70, 'names(p)   (p <- prop.table(table(jeu)))') + rangee(VAL10.map(v => `"${v}"`), { ...G, y: 70 })
-          + ligne(160, 'as.numeric(names(p))') + rangee(VAL10, { ...G, y: 160 }));
-        if (!r.repondu) return;
-        const g = S.dessine(`<g>${ligne(250, 'as.numeric(names(p)) < 10')}${rangee(VAL10.map(v => v < 10), { ...G, y: 250, tailleBool: 14 })}`
-          + T(450, 340, 'sum(p[as.numeric(names(p)) < 10])  →  [1] 0.6153846', gras(16, VERT, MONO)) + T(450, 370, 'le même résultat que [1:8], mais choisi par la valeur', gras(14, GRIS)) + '</g>');
-        if (r.anim) await S.apparait(g, 450);
-      } },
+    { titre: 'Le premier rang vrai : which(…)[1]',
+      cours: [
+        { texte: '<p><code>candidate_power</code> contient la puissance d\'un test (un nombre entre 0 et 1, qui grandit avec n) pour chaque taille d\'échantillon de <code>candidate_n</code> = 2, 3, …, 200 ; elle a été calculée pour toi. <code>which(condition)</code> donne les <b>rangs</b> où la condition vaut TRUE ; <code>[1]</code> garde le premier.</p>',
+          faire: 'Exécute.', action: { r: 'which(candidate_power >= 0.95)\nwhich(candidate_power >= 0.95)[1]' },
+          apres: '<p>La puissance atteint 0,95 à partir du rang 40, et le reste ensuite.</p>',
+          scene: (S, c) => S.dessine(cases(['0.15', '0.21', '0.25', '…', '0.94', '0.952', '…'], { x: 200, y: 150, cw: 80, ch: 50, taille: 15, nom: 'candidate_power', on: c.fait ? [6] : [] }) + T(560, 140, c.fait ? 'rang 40' : '', gras(14, ORANGE))) }
+      ],
+      q: { p: 'Range dans <code>n_required</code> la plus petite taille d\'échantillon dont la puissance atteint 0,95.', r: {
+        depart: 'n_required <- candidate_n[___(candidate_power >= 0.95)[1]]\nn_required',
+        choix: [
+          ['which', ['sum', '<code>sum</code> compte les TRUE (160) : candidate_n[160] vaut 161.'], ['max', 'Le max de TRUE / FALSE vaut 1 (TRUE) : candidate_n[1] vaut 2.']]
+        ],
+        indices: ['La fonction qui donne les rangs des TRUE.', 'which(…)[1].'],
+        valeurs: ['n_required'],
+        ex: 'Rang 40 dans candidate_n = 2, 3, … : n = 41 (puissance 0,952).' } },
+      scene: (S, r) => S.dessine(etiq(450, 180, r.repondu ? 'n_required = 41' : 'n_required = ?', { taille: 22, couleur: ORANGE })) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu sais retrouver, filtrer et compter des cartes, et tu as calculé P(X = 10) comme la session 1.'
-        + H.cle('<code>x[i]</code> prend le rang i (les rangs commencent à 1), <code>x[-i]</code> le retire, <code>x[condition]</code> filtre ; une comparaison (<code>&lt;</code>, <code>==</code>, <code>!=</code>…) renvoie un TRUE ou un FALSE par élément ; '
-          + '<code>match(v, x)</code> donne le rang de la première apparition de v ; <code>table</code> compte les effectifs, <code>prop.table</code> les change en fréquences (somme 1). '
-          + 'Une case a un rang <b>et</b> un nom : <code>table(jeu)[9]</code> est la case de la valeur 10, et <code>names</code> rend les noms sous forme de textes.'),
-      scene(S) { S.dessine(tableauSVG({ freq: 1, on: [9] }) + T(450, 40, 'P(X = 10) = prop.table(table(jeu))[9] = 0,3076923', gras(17, C1))); } }
+      texte: 'Tu sais compter, lire des cases et comparer : c\'est ce qui sert à lire des données et des p-valeurs.'
+        + H.cle('<code>table(v)</code> les effectifs, <code>prop.table(table(v))</code> les proportions (somme 1). '
+          + '<code>t[9]</code> la 9e case (le rang commence à 1), <code>t[7:10]</code> plusieurs cases, <code>v[-4]</code> tout sauf la 4e ; <code>match(11, v)</code> le rang de la première case égale à 11. '
+          + 'Une comparaison (<code>&lt;=</code>, <code>&gt;=</code>, <code>==</code>…) répond TRUE / FALSE case par case ; <code>which(…)[1]</code> donne le premier rang vrai.'),
+      scene: (S) => rcons(S, ['> prop.table(table(sabot_t1))[9]', '       10 ', '0.3076923 ', '> sum(prop.table(table(jeu))[7:10])', '[1] 0.5384615', '> candidate_n[which(candidate_power >= 0.95)[1]]', '[1] 41'], { x: 110, y: 60, w: 680, taille: 16 }) }
   ]
 });
 
 /* =====================================================================
-   Niveau 3 · Le hasard et les fonctions — sample, set.seed, la suite des tirages, function et valeur par défaut,
-   appel avec arguments, écrire le corps d'actuSabot, if / else, NA / is.na / opérateurs logiques, for, break,
-   lire une fonction du notebook (tirerCarte : return(carte) au lieu de cartes, <<-).
-   S1 étapes 1 et 3, S5a parties 4 et 6, Entraînement (creer_sabot). Sorties vérifiées : set.seed(30) puis
-   a <- sample(jeu) ; b <- sample(jeu) donnent a[1:3] = 10 10 8 et b[1:3] = 9 6 2.
+   Niveau 3 · Les tableaux de données — matrix, rownames, colnames, sum, data.frame, readRDS, str, summary, head, ncol,
+   names, d[, c("I", "D")], table croisée et margin, diabete[diabete$D == "OUI",].
+   Nouveau : données. Rappel : tables, calcul.
    ===================================================================== */
-const G52S = { x: 112, y: 80, cw: 52, ch: 38, parLigne: 13, dy: 68 };
-/* rang dans le sabot de chaque carte du jeu rangé (pour animer le mélange de la session 1) */
-const VERS_SABOT = (() => {
-  const pris = new Set(), t = [];
-  SABOT.forEach((v, j) => { const i = JEU52.findIndex((w, k) => w === v && !pris.has(k)); pris.add(i); t[i] = j; });
-  return t;
-})();
-async function melange(S, etat, anim) {
-  const g = geo(G52S);
-  S.dessine(`<g>${JEU52.map((_, i) => { const p = g(i + 1); return T(p.x + p.w / 2, p.y - 7, i + 1, `font-size="10" font-weight="700" fill="${GRIS}"`); }).join('')}</g>`);
-  const els = JEU52.map(v => S.dessine(`<g><rect x="2" y="0" width="${G52S.cw - 4}" height="${G52S.ch}" rx="8" fill="#fff" stroke="${PALE}" stroke-width="2.5"/>${T(G52S.cw / 2, G52S.ch / 2 + 6, v, gras(16, ENCRE, MONO))}</g>`));
-  const pose = k => els.forEach((e, i) => { const a = g(i + 1), b = g(VERS_SABOT[i] + 1); e.setAttribute('transform', `translate(${a.x + (b.x - a.x) * k} ${a.y + (b.y - a.y) * k})`); });
-  if (!anim) return pose(etat);
-  pose(0); await S.pause(450); await S.tween(1700, pose);
-}
-const etiquette13 = (t, c = GRIS) => T(G52S.x, 50, t, gras(16, c, `text-anchor="start" ${MONO}`));
-function machineSabot(S, nb, dejaVu) {
-  let h = machine(330, 110, 240, 150, 'creationSabot', 'rep(jeu, nb_jeux)')
-    + etiq(170, 150, 'jeu : 52 cartes') + D.fleche(262, 150, 326, 160, { couleur: C1 })
-    + etiq(170, 230, nb === 6 ? 'nb_jeux = 6' : nb ? `nb_jeux = ${nb}` : 'nb_jeux = ?', { pointille: nb === 6 }) + D.fleche(250, 230, 326, 215, { couleur: C1 })
-    + (nb === 6 ? T(170, 268, 'valeur par défaut', gras(13, GRIS)) : '') + D.fleche(574, 185, 630, 185, { couleur: C1 });
-  if (!dejaVu) h += T(720, 195, '?', gras(40, PALE));
-  return S.dessine(`<g>${h}</g>`);
-}
-async function paquets(S, n, anim) {
-  for (let i = 0; i < n; i++) { const e = S.dessine(paquet(668 + (i % 3) * 62, 150 + Math.floor(i / 3) * 70)); if (anim) await S.apparait(e, 200); }
-  S.dessine(T(730, 330, `${n} × 52 = ${n * 52} cartes`, gras(19, C1)));
-}
-/* un organigramme de if / else */
-function organigramme(S, faux) {
-  const vert = faux ? VERT : PALE;
-  return S.dessine(`<g>${T(450, 36, 'p_valeur = 0.2     alpha = 0.05', gras(15, GRIS, MONO))}`
-    + `<path d="M290 110L450 58L610 110L450 162Z" fill="#fff" stroke="${C1}" stroke-width="3"/>${T(450, 116, 'p_valeur < alpha ?', gras(17, ENCRE, MONO))}`
-    + `<path d="M290 110H170V222" fill="none" stroke="${PALE}" stroke-width="3"/>${T(230, 100, 'TRUE', gras(14, VERT))}`
-    + `<path d="M610 110H730V222" fill="none" stroke="${vert}" stroke-width="${faux ? 5 : 3}"/>${T(670, 100, 'FALSE', gras(14, ROUGE))}`
-    + `<rect x="50" y="224" width="240" height="56" rx="14" fill="#fff" stroke="${PALE}" stroke-width="2.5"/>${T(170, 258, '"Rejet de H0"', gras(16, ENCRE, MONO))}`
-    + `<rect x="590" y="224" width="280" height="56" rx="14" fill="${faux ? '#e3f6ec' : '#fff'}" stroke="${vert}" stroke-width="${faux ? 3.5 : 2.5}"/>${T(730, 258, '"H0 n\'est pas rejetée"', gras(16, ENCRE, MONO))}</g>`);
-}
+const COLS_D = ['C', 'D', 'H', 'Hy', 'I', 'S'];
+const HEAD6 = [['OUI', 'OUI', 'NON', 'NON', 'OUI', 'OUI'], ['OUI', 'OUI', 'NON', 'NON', 'NON', 'OUI'], ['OUI', 'OUI', 'NON', 'NON', 'NON', 'OUI'],
+  ['NON', 'NON', 'NON', 'NON', 'NON', 'NON'], ['OUI', 'OUI', 'NON', 'OUI', 'NON', 'OUI'], ['OUI', 'OUI', 'NON', 'NON', 'NON', 'OUI']];
+const tete = (o = {}) => grille(HEAD6, { x: 160, y: 80, cw: 90, ch: 32, taille: 15, wNom: 60, lignes: ['1', '2', '3', '4', '5', '6'], cols: COLS_D, ...o });
+const SCRIPT3 = [
+  [1, 'exo2 <- matrix(c(115,120,15,12,10,8),nrow=2)'],
+  [2, 'exo3 <- matrix(c(870,122,98,86,73,10),nrow=2)'], [2, 'rownames(exo3) <- c("A","B")'], [2, 'colnames(exo3) <- c("Satisfaisant","Médiocre","Défectueux")'], [2, 'sum(exo3)'],
+  [3, 'data.frame(m=m, Bonferroni=alpha/m, Dunn_Sidak=1-(1-alpha)^(1/m))'],
+  [4, 'diabete <- readRDS("./Diabete_dataset.rds")'], [4, 'nb_variables <- ncol(diabete)'], [4, 'noms_variables <- names(diabete)'],
+  [5, 'prop.table(table(diabete[, c("I", "D")]), margin = 2)'],
+  [6, 'diabeteDnon <- diabete[diabete$D == "NON",]'],
+  [7, 'summary(diabeteDnon)']
+];
+const panneau3 = script(SCRIPT3, r => [
+  fait(r, 1) && H.champ('exo2', '2 lignes × 3 colonnes', neuf(r, 1)),
+  fait(r, 2) && H.champ('sum(exo3)', '1259', neuf(r, 2)),
+  fait(r, 4) && H.champ('nb_variables', '6 : C D H Hy I S', neuf(r, 4)),
+  fait(r, 5) && H.champ('I = OUI sachant D', 'OUI 0,156 · NON 0,012', neuf(r, 5)),
+  fait(r, 6) && H.champ('diabeteDnon', '4975 lignes', neuf(r, 6)),
+  fait(r, 7) && H.champ('S chez D = NON', 'OUI 305 · NON 4670', neuf(r, 7))]);
 
 JEU.niveau('m1-n3', {
-  panneauTitre: 'Le dossier',
-  description: 'Le jeu de 52 cartes mélangé en sabot, des fonctions dessinées comme des machines, un organigramme de if / else et des boucles sur le sabot',
-  astuce: 'Lis « Le cours » avant de répondre. Le dossier, à droite, garde les objets et les fonctions créés. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier([
-    { type: 'data', titre: 'L\'environnement', sous: 'les objets rangés', items: [
-      [0, false, 'jeu', '52 valeurs (niveau 1)'], [2, false, 'sabot', 'sample(jeu), set.seed(30)'], [4, false, 'creationSabot', 'function(jeu, nb_jeux = 6)'],
-      [6, true, 'actuSabot', 'function(sabot, idx = 1)'], [9, false, 'cartes_vues', 'c(10, 10, 8)'], [9, true, 'new_sabot', '49 cartes']] },
-    { type: 'paquet', titre: 'La boîte à outils', sous: 'ce que tu sais écrire', items: [
-      [1, false, 'mélanger', 'sample(x)'], [2, false, 'hasard reproductible', 'set.seed(30)'], [4, false, 'créer une fonction', 'function(a, b = 6) { … }'],
-      [4, false, 'renvoyer', 'return(v)'], [7, false, 'condition', 'if (test) { … } else { … }'], [8, false, 'valeur manquante', 'NA, is.na(x)'],
-      [8, false, 'non, et, ou', '! &amp;&amp; ||'], [9, false, 'boucle', 'for (k in v) { … }'], [10, false, 'sortir de la boucle', 'break']] }
-  ], 'Les objets s\'afficheront ici.'),
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRE_DIAB },
+  description: 'Des matrices en cases avec leurs noms de lignes et de colonnes, un tableau de données, les premières lignes du fichier diabète',
+  astuce: 'Dans les crochets d\'un tableau : d\'abord les lignes, puis une virgule, puis les colonnes. Une place vide veut dire « tout ».',
+  panneau: panneau3,
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Au blackjack, le croupier ne distribue pas un jeu rangé : il le <b>mélange</b>. La scène montre les 52 cartes du jeu qui deviennent le sabot de la session 1.
-        <p>Ta mission : mélanger le jeu <b>de façon reproductible</b>, puis lire et écrire les petites <b>fonctions</b> du notebook (créer un sabot, retirer une carte), décider avec un <code>if</code> et parcourir les cartes vues avec une boucle <code>for</code>.</p>`,
-      async scene(S, r) { S.dessine(etiquette13('jeu  →  sabot', C1)); await melange(S, 1, r.anim); } },
+      texte: `Les données d'un test sont souvent un <b>tableau</b>. Le fichier <code>Diabete_dataset.rds</code> décrit <b>10000 personnes</b> par 6 variables codées OUI ou NON, nommées C, D, H, Hy, I et S (la scène montre ses premières lignes).
+        <p>Ta mission, dans R :</p>
+        <ul><li>ranger des tableaux de comptages (des matrices) et nommer leurs lignes et colonnes ;</li>
+        <li>fabriquer un tableau de données à colonnes nommées ;</li>
+        <li>charger le fichier et le décrire ;</li>
+        <li>croiser deux variables ; garder seulement certaines personnes et les résumer.</li></ul>`,
+      async scene(S, r) { const g = S.dessine(tete() + T(450, 330, 'diabete : 10000 lignes, 6 colonnes (ici les 6 premières lignes)', gras(15, C1))); if (r.anim) await S.apparait(g, 500); } },
 
-    { titre: 'Mélanger : sample', source: 'S1 · étape 1',
-      texte: 'R sait mélanger un vecteur.',
-      lecon: H.def('sample(x) :', 'renvoie les éléments de x dans un <b>ordre aléatoire</b>, chacun une fois : c\'est un mélange.')
-        + APD.r(['sabot <- sample(jeu)'])
-        + '<p>Le sabot contient donc les mêmes cartes que le jeu : <code>table(sabot)</code> donne les mêmes effectifs que <code>table(jeu)</code>.</p>',
-      q: { p: 'Que contient sabot après sabot &lt;- sample(jeu) ?', colonne: true, o: [
-        ['Les 52 mêmes cartes, dans un autre ordre', true, 'sample(x) mélange : chaque carte de jeu est là une fois, seul l\'ordre change.'],
-        ['Une seule carte tirée au hasard', false, 'Sans autre argument, sample(jeu) renvoie tout le vecteur, mélangé : 52 cartes.'],
-        ['52 cartes tirées au hasard, avec des répétitions possibles', false, 'sample(x) ne remet pas les cartes : chaque élément de jeu apparaît une fois et une seule. C\'est un mélange.']] },
-      async scene(S, r) { S.dessine(etiquette13(r.repondu ? 'sabot <- sample(jeu)' : 'jeu', r.repondu ? C1 : GRIS)); await melange(S, r.repondu ? 1 : 0, r.repondu && r.anim); } },
+    { titre: 'La matrice : matrix',
+      cours: [
+        { texte: '<p>Une <b>matrice</b> (matrix) range des nombres en lignes et colonnes. <code>matrix(v, nrow=3)</code> range les valeurs de v sur 3 lignes en remplissant <b>colonne par colonne</b>. <code>nrow=3</code> est un argument <b>nommé</b> : son nom, le signe =, sa valeur.</p>',
+          faire: 'Exécute.', action: { r: 'exo1 <- matrix(c(470,350,380,27,50,73),nrow=3)\nexo1' },
+          apres: '<p>La 1re colonne reçoit 470 350 380, la 2e 27 50 73.</p>',
+          scene: (S, c) => S.dessine(grille(c.fait ? [[470, 27], [350, 50], [380, 73]] : [['?', '?'], ['?', '?'], ['?', '?']], { x: 300, y: 120, cw: 110, ch: 54, taille: 20, wNom: 80, lignes: ['[1,]', '[2,]', '[3,]'], cols: ['[,1]', '[,2]'] })
+            + (c.fait ? D.fleche(435, 140, 435, 270, { couleur: ORANGE, ep: 3 }) + D.fleche(545, 140, 545, 270, { couleur: ORANGE, ep: 3 }) + T(450, 330, 'remplie colonne par colonne', gras(16, ORANGE)) : '')) }
+      ],
+      q: { p: 'Range les 6 comptages 115, 120, 15, 12, 10, 8 dans une matrice <code>exo2</code> de <b>2 lignes</b>.', r: {
+        depart: 'exo2 <- ___(c(115,120,15,12,10,8),nrow=___)\nexo2',
+        choix: [
+          ['matrix', ['c', '<code>c</code> colle tout : les 6 nombres puis un 7e, nommé nrow, qui vaut 2. Pas de lignes ni de colonnes.'], ['sum', '<code>sum</code> additionne tout, y compris le 2 : 282.']],
+          ['2', ['3', '3 lignes de 2 colonnes : ce n\'est pas le tableau demandé.'], ['6', '6 lignes d\'une seule colonne.']]
+        ],
+        indices: ['La fonction qui range en lignes et colonnes ; puis le nombre de lignes.', 'matrix(…, nrow=2).'],
+        valeurs: ['ncol(exo2)'],
+        ex: '2 lignes, 3 colonnes : (115, 15, 10) puis (120, 12, 8).' } },
+      scene: (S, r) => S.dessine(grille(r.repondu ? [[115, 15, 10], [120, 12, 8]] : [['?', '?', '?'], ['?', '?', '?']], { x: 250, y: 130, cw: 110, ch: 54, taille: 20, wNom: 80, lignes: ['[1,]', '[2,]'], cols: ['[,1]', '[,2]', '[,3]'] })) },
 
-    { titre: 'Un hasard reproductible : set.seed', source: 'S1 · étape 1',
-      texte: 'Mais alors, chaque exécution donne-t-elle un autre sabot ?',
-      lecon: H.def('set.seed(k) :', 'fixe le <b>point de départ</b> du générateur de hasard de R. Après le même <code>set.seed</code>, les mêmes appels donnent <b>les mêmes tirages</b>.')
-        + APD.r(['# Pour la reproductibilité', 'set.seed(30)', 'sabot <- sample(jeu)', 'sabot[1:3]'], ['[1] 10 10  8'])
-        + '<p>Sans <code>set.seed</code>, les nombres du cours ne pourraient pas être retrouvés : tous les notebooks commencent par un <code>set.seed</code>.</p>',
-      q: { p: 'Demain, tu relances set.seed(30) puis sabot &lt;- sample(jeu). Que vaut sabot[1:3] ?', colonne: true, o: [
-        ['[1] 10 10  8, comme aujourd\'hui', true, 'Même point de départ, mêmes appels : même mélange. C\'est pour cela que le sabot de la session 1 se retrouve à l\'identique.'],
-        ['Trois autres cartes, au hasard', false, 'Ce serait vrai sans set.seed. Avec set.seed(30) juste avant, le mélange est reproduit à l\'identique : 10 10 8.'],
-        ['[1] 30 30 30', false, '30 n\'est pas une carte : c\'est le point de départ du générateur. Le sabot obtenu commence par 10 10 8.']] },
-      async scene(S, r) {
-        const l = ['> set.seed(30)', '> sabot <- sample(jeu)', '> sabot[1:3]'];
-        await rcons(S, [...l, '[1] 10 10  8'], { x: 40, y: 70, w: 390, taille: 16, titre: 'Aujourd\'hui' }, false);
-        await rcons(S, [...l, r.repondu ? '[1] 10 10  8' : '?'], { x: 470, y: 70, w: 390, taille: 16, titre: 'Demain' }, false);
-        if (!r.repondu) return;
-        const g = S.dessine(`<g>${T(450, 290, '= le même sabot', gras(22, VERT))}<path d="M410 320l22 22 40-46" fill="none" stroke="${VERT}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>`);
-        if (r.anim) await S.apparait(g, 400);
-      } },
+    { titre: 'Nommer les lignes et les colonnes',
+      cours: [
+        { texte: '<p><code>rownames(m) &lt;- c(…)</code> nomme les lignes, <code>colnames(m) &lt;- c(…)</code> les colonnes : il faut autant de noms que de lignes (ou de colonnes). <code>sum(m)</code> additionne toutes les cases.</p>',
+          faire: 'Exécute.', action: { r: 'exo1 <- matrix(c(470,350,380,27,50,73),nrow=3)\nrownames(exo1) <- c("Court","Moyen","Long")\ncolnames(exo1) <- c("Faible","Importante")\nexo1\nsum(exo1)' },
+          apres: '<p>Les lignes s\'appellent Court, Moyen, Long ; les colonnes Faible, Importante. Total : 1350.</p>',
+          scene: (S, c) => S.dessine(grille([[470, 27], [350, 50], [380, 73]], { x: 260, y: 120, cw: 140, ch: 54, taille: 20, wNom: 100, lignes: c.fait ? ['Court', 'Moyen', 'Long'] : ['[1,]', '[2,]', '[3,]'], cols: c.fait ? ['Faible', 'Importante'] : ['[,1]', '[,2]'] }) + (c.fait ? T(450, 330, 'sum(exo1) = 1350', gras(17, ORANGE, MONO)) : '')) }
+      ],
+      q: { p: 'La matrice <code>exo3</code> a 2 lignes (A, B) et 3 colonnes. Nomme-les, puis calcule le total.', r: {
+        depart: 'exo3 <- matrix(c(870,122,98,86,73,10),nrow=2)\n___(exo3) <- c("A","B")\n___(exo3) <- c("Satisfaisant","Médiocre","Défectueux")\nsum(exo3)',
+        choix: [
+          ['rownames', ['colnames', '2 noms pour 3 colonnes : R refuse (length of \'dimnames\' [2] not equal to array extent).']],
+          ['colnames', ['rownames', '3 noms pour 2 lignes : R refuse (length of \'dimnames\' [1] not equal to array extent).']]
+        ],
+        indices: ['A et B sont les 2 lignes ; les 3 qualités sont les colonnes.', 'rownames, puis colnames.'],
+        valeurs: ['sum(exo3)'],
+        ex: '870 + 122 + 98 + 86 + 73 + 10 = 1259.' } },
+      scene: (S, r) => S.dessine(grille([[870, 98, 73], [122, 86, 10]], { x: 200, y: 130, cw: 150, ch: 54, taille: 19, wNom: 60, lignes: r.repondu ? ['A', 'B'] : ['[1,]', '[2,]'], cols: r.repondu ? ['Satisfaisant', 'Médiocre', 'Défectueux'] : ['[,1]', '[,2]', '[,3]'] }) + (r.repondu ? T(450, 300, 'sum(exo3) = 1259', gras(17, ORANGE, MONO)) : '')) },
 
-    { titre: 'Le piège : une suite de tirages', source: 'S1 · étape 1',
-      texte: 'Le piège de <code>set.seed</code>.',
-      lecon: '<p><code>set.seed</code> fixe la <b>suite</b> des tirages, pas un tirage. Deux <code>sample</code> à la suite, après un seul <code>set.seed</code>, donnent deux mélanges <b>différents</b> ; '
-        + 'mais toute la suite se retrouve à l\'identique si l\'on recommence depuis le <code>set.seed</code>.</p>'
-        + '<p>C\'est pourquoi une cellule de notebook exécutée deux fois peut afficher autre chose que la sortie enregistrée : le générateur avait avancé.</p>',
-      q: { p: 'set.seed(30), puis a &lt;- sample(jeu), puis b &lt;- sample(jeu). Les mélanges a et b sont-ils les mêmes ?', colonne: true, o: [
-        ['Non : b est le tirage suivant de la suite', true, 'Le générateur a avancé pendant le 1er sample. En R : a[1:3] vaut 10 10 8, b[1:3] vaut 9 6 2.'],
-        ['Oui : set.seed(30) fixe tous les mélanges', false, 'set.seed fixe le point de départ de la suite, pas chaque tirage. Le 2e sample prend la suite : b[1:3] vaut 9 6 2, pas 10 10 8.'],
-        ['On ne peut pas savoir', false, 'Tout est reproductible depuis le set.seed : a commence par 10 10 8 et b par 9 6 2, à chaque exécution.']] },
-      async scene(S, r) {
-        const o = { x: 60, y: 40, w: 420, taille: 16 };
-        await rcons(S, ['> set.seed(30)', '> a <- sample(jeu)', '> b <- sample(jeu)', '> a[1:3]', '[1] 10 10  8', '> b[1:3]', r.repondu ? '[1] 9 6 2' : '?'], o, false);
-        S.dessine(`<g>${T(690, 100, 'la suite des tirages', gras(16, GRIS))}<path d="M560 140H840" stroke="${C1}" stroke-width="4"/>`
-          + `<circle cx="580" cy="140" r="9" fill="${C1}"/>${T(580, 175, 'set.seed(30)', gras(13, C1, MONO))}<rect x="610" y="122" width="100" height="36" rx="8" fill="#e6f4f1" stroke="${C1}" stroke-width="2"/>${T(660, 146, 'a', gras(17, ENCRE, MONO))}`
-          + `<rect x="720" y="122" width="100" height="36" rx="8" fill="${r.repondu ? '#fff4c2' : '#fff'}" stroke="${r.repondu ? ORANGE : PALE}" stroke-width="2"/>${T(770, 146, 'b', gras(17, ENCRE, MONO))}</g>`);
-        if (!r.repondu) return;
-        const g = S.dessine(`<g>${T(700, 230, 'a et b : deux mélanges différents', gras(16, ORANGE))}${T(700, 260, 'mais toujours les mêmes depuis set.seed(30)', gras(14, GRIS))}</g>`);
-        if (r.anim) await S.apparait(g, 400);
-      } },
+    { titre: 'Le tableau de données : data.frame',
+      cours: [
+        { texte: '<p>Un <b>tableau de données</b> (data frame) a des colonnes <b>nommées</b>, de même longueur. <code>data.frame(nom1=v1, nom2=v2)</code> le fabrique. Les seuils de Bonferroni pour m = 2, 5, …, 100 tests :</p>',
+          faire: 'Exécute.', action: { r: 'alpha <- 0.05\nm <- c(2,5,10,20,50,100)\ndata.frame(m=m, seuil_Bonferroni=alpha/m)' },
+          apres: '<p>6 lignes, 2 colonnes nommées m et seuil_Bonferroni.</p>',
+          scene: (S, c) => S.dessine(grille([[2, '0.0250'], [5, '0.0100'], [10, '0.0050'], [20, '0.0025'], [50, '0.0010'], [100, '0.0005']], { x: 270, y: 80, cw: 170, ch: 38, taille: 16, wNom: 40, lignes: ['1', '2', '3', '4', '5', '6'], cols: ['m', c.fait ? 'seuil_Bonferroni' : '?'] })) }
+      ],
+      q: { p: 'Ajoute une troisième colonne, <code>Dunn_Sidak</code>, égale à 1 − (1 − α)<sup>1/m</sup>.', r: {
+        depart: 'alpha <- 0.05\nm <- c(2,5,10,20,50,100)\n___(\n  m=m,\n  Bonferroni=alpha/m,\n  Dunn_Sidak=___\n)',
+        choix: [
+          ['data.frame', ['c', '<code>c</code> colle tout en un seul vecteur de 18 nombres, sans colonnes.'], ['matrix', '<code>matrix</code> n\'accepte pas des colonnes nommées ainsi : unused arguments.']],
+          ['1-(1-alpha)^(1/m)', ['1-(1-alpha)^1/m', 'Sans parenthèses autour de 1/m, R divise après la puissance : 0,525 … 0,9905.'], ['(1-alpha)^(1/m)', 'Il manque « 1 − » : 0,975 … 0,9995.']]
+        ],
+        indices: ['La fonction qui fabrique un tableau à colonnes nommées ; la formule, exposant entre parenthèses (un seul menu : tu la connais).'],
+        ex: 'Dunn-Šidák donne 0,02532 pour m = 2 … 0,000513 pour m = 100 : à peine plus que Bonferroni.' } },
+      scene: (S, r) => S.dessine(grille([[2, '0.0250', '0.02532'], [5, '0.0100', '0.01021'], [10, '0.0050', '0.00512'], [20, '0.0025', '0.00256'], [50, '0.0010', '0.00103'], [100, '0.0005', '0.00051']].map(l => (r.repondu ? l : [l[0], l[1], '?'])), { x: 200, y: 80, cw: 150, ch: 38, taille: 16, wNom: 40, lignes: ['1', '2', '3', '4', '5', '6'], cols: ['m', 'Bonferroni', 'Dunn_Sidak'], colOn: r.repondu ? 3 : null })) },
 
-    { titre: 'Écrire une fonction', source: 'S1 · étape 1',
-      texte: 'Un calcul qui revient souvent se range dans une <b>fonction</b>.',
-      lecon: H.def('Fonction :', '<code>nom &lt;- function(arguments) { corps }</code> crée une fonction ; dans le corps, <code>return(v)</code> renvoie la valeur v. Un argument écrit <code>nom = valeur</code> a une <b>valeur par défaut</b>, utilisée si on ne le donne pas.')
-        + APD.r(['# Pour le Black Jack, on joue souvent avec plusieurs jeux (ex: 6 jeux)', 'creationSabot <- function(jeu, nb_jeux = 6) {', '  return(rep(jeu, nb_jeux))', '}'])
-        + '<p>On l\'appelle ensuite comme les fonctions de R : <code>creationSabot(jeu)</code>.</p>',
-      q: { p: 'Que renvoie length(creationSabot(jeu)) ?', saisie: {
-        verifier: APD.nombre(312, 0, 'nb_jeux n\'est pas donné : il prend sa valeur par défaut. Combien de fois 52 cartes ?'), aide: 'un nombre', essai: '312',
-        ex: 'nb_jeux vaut 6 par défaut : rep(jeu, 6) contient 6 × 52 = <code>312</code> cartes, un sabot de casino.' } },
-      async scene(S, r) { machineSabot(S, 6, r.repondu); if (r.repondu) await paquets(S, 6, r.anim); } },
+    { titre: 'Charger un fichier : readRDS, str, head',
+      cours: [
+        { texte: '<p>Un fichier <code>.rds</code> contient un objet R enregistré ; <code>readRDS("fichier")</code> le relit. <code>str(d)</code> décrit sa <b>structure</b> : nombre de lignes (obs.), de variables, et leur type.</p>',
+          faire: 'Exécute.', action: { r: 'diabete <- readRDS("./Diabete_dataset.rds")\nstr(diabete)' },
+          apres: '<p>10000 observations de 6 variables. Chacune est un <b>facteur</b> (Factor) à 2 niveaux (levels), "OUI" et "NON" : une variable qualitative.</p>',
+          scene: (S, c) => S.dessine(c.fait ? tete() + T(450, 330, '10000 obs. of 6 variables : Factor w/ 2 levels "OUI","NON"', gras(15, C1, MONO)) : T(450, 200, 'Diabete_dataset.rds', gras(22, GRIS, MONO))) },
+        { texte: '<p><code>head(d)</code> affiche les 6 premières lignes ; <code>summary(d)</code> compte les OUI et les NON de chaque variable.</p>',
+          faire: 'Exécute.', action: { r: 'head(diabete)\nsummary(diabete)' },
+          apres: '<p>Par exemple, 4694 personnes ont S = OUI et 5306 S = NON.</p>',
+          scene: (S) => S.dessine(tete()) }
+      ],
+      q: { p: 'Range dans <code>nb_variables</code> le nombre de variables (de colonnes), et dans <code>noms_variables</code> leurs noms.', r: {
+        depart: 'nb_variables <- ___(diabete)\nnb_variables\nnoms_variables <- ___(diabete)\nnoms_variables',
+        choix: [
+          ['ncol', ['nrow', '<code>nrow</code> donne le nombre de lignes : 10000.'], ['str', '<code>str</code> décrit le tableau mais ne renvoie rien : nb_variables vaut NULL.']],
+          ['names', ['head', '<code>head</code> renvoie les 6 premières lignes, pas les noms.'], ['summary', '<code>summary</code> renvoie le résumé des effectifs, pas les noms.']]
+        ],
+        indices: ['Le nombre de colonnes : number of columns ; les noms : names.', 'ncol, puis names.'],
+        valeurs: ['nb_variables'],
+        ex: '6 variables : "C" "D" "H" "Hy" "I" "S".' } },
+      scene: (S, r) => S.dessine(tete({ colOn: r.repondu ? null : null }) + T(450, 330, r.repondu ? 'nb_variables = 6 · noms_variables = C D H Hy I S' : 'diabete', gras(15, r.repondu ? ORANGE : C1, MONO))) },
 
-    { titre: 'Donner les arguments', source: 'S1 · étape 1',
-      texte: 'Pour changer le nombre de jeux, on donne le 2e argument.',
-      lecon: '<p>Les arguments se donnent <b>dans l\'ordre</b> (<code>creationSabot(jeu, 1)</code>) ou <b>par leur nom</b> (<code>creationSabot(jeu, nb_jeux = 1)</code>). Un argument donné remplace la valeur par défaut.</p>'
-        + APD.r(['sabot <- sample(creationSabot(jeu, 1))', 'length(sabot)'], ['[1] 52'])
-        + '<p>C\'est la ligne de la session 1 : un sabot d\'<b>un seul</b> jeu, mélangé.</p>',
-      q: { p: 'Écris l\'appel de creationSabot qui fabrique un sabot de 4 jeux.', saisie: {
-        verifier: APD.codeR(['creationSabot(jeu, 4)', 'creationSabot(jeu, nb_jeux = 4)', 'creationSabot(jeu = jeu, nb_jeux = 4)'], 'Le nom de la fonction, puis entre parenthèses jeu et le nombre de jeux.'),
-        aide: 'fonction(argument1, argument2)', essai: 'creationSabot(jeu, 4)',
-        ex: '<code>creationSabot(jeu, 4)</code> contient 4 × 52 = 208 cartes. Le script d\'Entraînement a sa propre fonction, <code>creer_sabot(nb_jeux = 4)</code>, qui fait 4 jeux par défaut.' } },
-      async scene(S, r) { machineSabot(S, r.repondu ? 4 : 0, r.repondu); if (r.repondu) await paquets(S, 4, r.anim); } },
+    { titre: 'Choisir des colonnes, croiser : d[, c(…)]',
+      cours: [
+        { texte: '<p><code>diabete[, c("I", "D")]</code> garde <b>toutes les lignes</b> (place vide avant la virgule) et les colonnes nommées I et D. <code>table</code> sur deux colonnes donne un <b>tableau croisé</b> : combien de personnes pour chaque couple de réponses.</p>',
+          faire: 'Exécute.', action: { r: 'table(diabete[, c("I", "D")])' },
+          apres: '<p>786 personnes ont I = OUI et D = OUI ; 60 ont I = OUI et D = NON ; etc. Les colonnes (D) totalisent 5025 et 4975.</p>',
+          scene: (S, c) => S.dessine(grille(c.fait ? [[786, 60], [4239, 4915]] : [['?', '?'], ['?', '?']], { x: 280, y: 130, cw: 130, ch: 54, taille: 20, wNom: 90, lignes: ['I = OUI', 'I = NON'], cols: ['D = OUI', 'D = NON'] })) }
+      ],
+      q: { p: 'Calcule, <b>dans chaque colonne D</b>, la proportion de I = OUI et de I = NON.', r: {
+        depart: 'prop.table(table(diabete[, ___]), margin = ___)',
+        choix: [
+          ['c("I", "D")', ['"I", "D"', 'Sans <code>c(…)</code>, "D" est pris pour un 3e indice : R refuse.'], ['c(I, D)', 'Sans guillemets, I et D ne sont pas des noms de colonnes : invalid subscript type \'list\'.']],
+          ['2', ['1', '<code>margin = 1</code> divise par le total de chaque <b>ligne</b> (I) : on obtiendrait la répartition de D sachant I.'], ['3', 'Le tableau n\'a que 2 dimensions : \'MARGIN\' does not match dim(X).']]
+        ],
+        indices: ['Les deux colonnes dans c( ) ; margin = 2 : chaque colonne totalise 1.', 'c("I", "D") et margin = 2.'],
+        ex: 'Chez D = OUI, 15,6 % ont I = OUI ; chez D = NON, 1,2 %. Chaque colonne totalise 1.' } },
+      scene: (S, r) => S.dessine(grille(r.repondu ? [['0.156', '0.012'], ['0.844', '0.988']] : [[786, 60], [4239, 4915]], { x: 280, y: 130, cw: 130, ch: 54, taille: 20, wNom: 90, lignes: ['I = OUI', 'I = NON'], cols: ['D = OUI', 'D = NON'] }) + (r.repondu ? T(450, 300, 'chaque colonne totalise 1', gras(16, ORANGE)) : '')) },
 
-    { titre: 'Le corps d\'une fonction', source: 'S1 · étape 1',
-      texte: 'La session 1 écrit une fonction pour retirer une carte du sabot. À toi d\'écrire ce qu\'elle renvoie.',
-      lecon: '<p>Dans le corps, les arguments s\'utilisent comme des objets ordinaires. On veut le sabot <b>sans</b> la carte de rang <code>idx</code> (par défaut la 1re) : c\'est l\'indexation négative du niveau 2.</p>'
-        + APD.r(['# Fonction qui retire une carte au sabot (par défaut la première carte du paquet)', 'actuSabot <- function(sabot, idx = 1){', '    return(______)', '}']),
-      q: { p: 'Complète le trou : qu\'est-ce qu\'actuSabot doit renvoyer ?', saisie: {
-        verifier: APD.codeR(['sabot[-idx]'], 'Le sabot, avec entre crochets le rang idx précédé d\'un signe moins.'), aide: 'une expression', essai: 'sabot[-idx]',
-        ex: '<code>return(sabot[-idx])</code> : le sabot sans sa carte de rang idx. <code>actuSabot(c(7, 8, 9))</code> renvoie <code>[1] 8 9</code>, car idx vaut 1 par défaut ; <code>length(actuSabot(sabot))</code> vaut 51.' } },
-      async scene(S, r) {
-        await rcons(S, ['> actuSabot <- function(sabot, idx = 1){', `+     return(${r.repondu ? 'sabot[-idx]' : '______'})`, '+ }'], { x: 140, y: 30, w: 620, taille: 17 }, false);
-        if (!r.repondu) return;
-        const G = { cw: 70, ch: 52, taille: 24 };
-        S.dessine(T(450, 205, 'actuSabot(c(7, 8, 9))   (idx vaut 1 par défaut)', gras(15, GRIS, MONO)));
-        const a = S.dessine(rangee([7, 8, 9], { ...G, x: 150, y: 250, barre: [1] }));
-        const b = S.dessine(`<g>${D.fleche(380, 276, 470, 276, { couleur: C1 })}${rangee([8, 9], { ...G, x: 500, y: 250 })}${T(570, 345, '[1] 8 9', gras(17, C1, MONO))}</g>`);
-        if (r.anim) { b.style.opacity = 0; await S.apparait(a, 300); await S.apparait(b, 400); }
-      } },
+    { titre: 'Garder des lignes : d[condition,]',
+      cours: [
+        { texte: '<p><code>diabete$D</code> (avec le dollar) est la colonne D, comme un vecteur. Pour garder des <b>lignes</b>, on met une condition <b>avant la virgule</b> : <code>diabete[diabete$D == "OUI",]</code> garde les personnes avec D = OUI, toutes les colonnes. Les valeurs texte s\'écrivent entre guillemets.</p>',
+          faire: 'Exécute.', action: { r: 'diabeteDoui <- diabete[diabete$D == "OUI",]\nhead(diabeteDoui)' },
+          apres: '<p>Les numéros de ligne d\'origine sont gardés : 1 2 3 5 6 8… (la ligne 4 a D = NON).</p>',
+          scene: (S, c) => S.dessine(tete({ colOn: 2, off: c.fait ? [4] : [] })) }
+      ],
+      q: { p: 'Garde dans <code>diabeteDnon</code> les personnes avec <b>D = NON</b>.', r: {
+        depart: 'diabeteDnon <- diabete[___ == ___,]\nhead(diabeteDnon)',
+        choix: [
+          ['diabete$D', ['D', 'Seul, D n\'est pas la colonne (c\'est une fonction de R) : comparison (==) is possible only for atomic and list types.'], ['diabete$S', 'C\'est la variable S : 5306 personnes ont S = NON.']],
+          ['"NON"', ['NON', 'Sans guillemets, NON est cherché comme un objet : object \'NON\' not found.'], ['"non"', 'R distingue majuscules et minuscules : aucune réponse ne vaut "non", il reste 0 ligne.']]
+        ],
+        indices: ['La colonne D du tableau, comparée au texte NON.', 'diabete$D == "NON".'],
+        valeurs: ['nrow(diabeteDnon)'],
+        ex: '4975 personnes ont D = NON.' } },
+      scene: (S, r) => S.dessine(tete({ colOn: 2, off: r.repondu ? [1, 2, 3, 5, 6] : [] })) },
 
-    { titre: 'Une condition : if / else', source: 'S5a · partie 6',
-      texte: 'Une décision se programme avec une <b>condition</b>.',
-      lecon: H.def('if (test) { … } else { … } :', 'si le test vaut <code>TRUE</code>, R exécute le premier bloc ; sinon, le bloc après <code>else</code>. La valeur renvoyée est celle du bloc exécuté.')
-        + APD.r(['# Décision explicite au seuil alpha = 5 %', 'alpha <- 0.05', 'if (p_valeur < alpha) {', '  "Rejet de H0"', '} else {', '  "H0 n\'est pas rejetée"', '}'])
-        + '<p>C\'est la décision d\'un test (S5a écrit <code>res$p.value</code> là où on a mis <code>p_valeur</code>) ; son sens viendra au monde 3. Ici, seule la condition compte. Un texte s\'écrit entre guillemets.</p>',
-      q: { p: 'Avec p_valeur &lt;- 0.2, que renvoie ce code ?', colonne: true, o: [
-        ['[1] "H0 n\'est pas rejetée"', true, '0.2 &lt; 0.05 est faux (FALSE) : R saute le premier bloc et exécute celui du else.'],
-        ['[1] "Rejet de H0"', false, 'Ce bloc ne s\'exécute que si p_valeur &lt; alpha est vrai. Or 0.2 n\'est pas plus petit que 0.05.'],
-        ['Les deux textes', false, 'if / else n\'exécute qu\'un seul des deux blocs : ici celui du else, car 0.2 &lt; 0.05 est faux.']] },
-      async scene(S, r) {
-        organigramme(S, r.repondu);
-        if (!r.repondu) return;
-        const tok = S.dessine(`<circle r="11" fill="${VERT}" stroke="#fff" stroke-width="3"/>`);
-        const chemin = [[610, 110], [730, 110], [730, 222]];
-        const place = (x, y) => tok.setAttribute('transform', `translate(${x} ${y})`);
-        if (r.anim) for (let s = 0; s + 1 < chemin.length; s++) {
-          const [a, b] = [chemin[s], chemin[s + 1]];
-          await S.tween(500, k => place(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k));
-        } else place(730, 222);
-        S.dessine(T(730, 320, '[1] "H0 n\'est pas rejetée"', gras(16, VERT, MONO)));
-      } },
-
-    { titre: 'NA, is.na et la logique', source: 'S1 · étape 3',
-      texte: 'Avant de retirer une carte, la session 1 vérifie qu\'elle est bien dans le sabot.',
-      lecon: '<p><code>NA</code> veut dire « pas de valeur » : <code>match</code> le renvoie quand la valeur cherchée est absente. <code>is.na(x)</code> vaut <code>TRUE</code> si x est <code>NA</code>.</p>'
-        + APD.r(['match(1, sabot)'], ['[1] NA'])
-        + H.table(['Écriture', 'Sens'], [['<code>!</code>', 'non : <code>!TRUE</code> vaut FALSE'], ['<code>&amp;&amp;</code>', 'et'], ['<code>||</code>', 'ou'], ['<code>%in%</code>', 'appartient à'],
-          ['<code>all(v)</code>, <code>any(v)</code>', 'tout est vrai dans v, au moins un est vrai']]),
-      q: { p: 'Aucune carte ne vaut 1. Que vaut !is.na(match(1, sabot)) ?', o: [
-        ['FALSE', true, 'match(1, sabot) vaut NA, is.na(NA) vaut TRUE, et ! le change en FALSE. Dans la session 1, la condition if (!is.na(idx)) est alors fausse : on ne retire rien.'],
-        ['TRUE', false, 'is.na(NA) vaut TRUE, mais le ! devant l\'inverse : FALSE.'],
-        ['NA', false, 'is.na renvoie toujours TRUE ou FALSE, jamais NA. Ici TRUE, puis ! donne FALSE.']] },
-      async scene(S, r) {
-        S.dessine(T(86, 62, 'sabot : aucune des 52 cartes ne vaut 1', gras(15, GRIS, 'text-anchor="start"')) + rangee(SABOT.slice(0, 13), { ...G13, y: 92, ch: 40, taille: 17 }));
-        const lignes = [['match(1, sabot)', 'NA', true], ['is.na(NA)', 'TRUE', r.repondu], ['!is.na(NA)', 'FALSE', r.repondu]];
-        for (let i = 0; i < 3; i++) {
-          const [a, b, vu] = lignes[i], y = 205 + i * 64;
-          S.dessine(etiq(260, y, a, { w: 230 }) + D.fleche(380, y - 3, 470, y - 3, { couleur: PALE }));
-          const e = S.dessine(etiq(560, y, vu ? b : '?', { w: 130, couleur: vu ? (b === 'FALSE' ? ROUGE : C1) : PALE, couleurTexte: vu ? ENCRE : PALE }));
-          if (r.repondu && r.anim && i > 0) await S.apparait(e, 400);
-        }
-      } },
-
-    { titre: 'Répéter : for', source: 'S1 · étape 3',
-      texte: 'La session 1 retire du sabot <b>chaque</b> carte déjà vue. Pour répéter, on écrit une boucle.',
-      lecon: H.def('for (k in v) { … } :', 'répète le bloc une fois <b>pour chaque élément</b> de v ; à chaque tour, k vaut l\'élément suivant.')
-        + APD.r(['cartes_vues <- c(10, 10, 8)', 'new_sabot <- sabot', 'for (c in cartes_vues) {', '  idx <- match(c, new_sabot)', '  if (!is.na(idx)) {', '    new_sabot <- actuSabot(new_sabot, idx)', '  }', '}'])
-        + '<p>Le notebook appelle la variable de boucle <code>c</code>, comme la fonction <code>c()</code> : R s\'y retrouve, mais un autre nom serait plus clair.</p>',
-      q: { p: 'Combien de cartes contient new_sabot après la boucle ? (sabot en a 52)', saisie: {
-        verifier: APD.nombre(49, 0, 'La boucle fait un tour par carte vue, et chaque tour retire une carte.'), aide: 'un nombre', essai: '49',
-        ex: 'Trois tours, trois cartes retirées : <code>length(new_sabot)</code> vaut 49. À chaque tour, idx vaut 1, car la carte vue est chaque fois la 1re du sabot restant.' } },
-      async scene(S, r) {
-        const GC = { x: 380, y: 60, cw: 62, ch: 46, taille: 20, rangs: false };
-        const GS = { x: 120, y: 200, cw: 56, ch: 46, taille: 19, tailleRang: 12 };
-        S.dessine(rangee([10, 10, 8], { ...GC, nom: 'cartes_vues', tailleNom: 16 }) + T(GS.x, 168, 'new_sabot : les 12 premières cartes', gras(14, GRIS, 'text-anchor="start"')) + rangee(SABOT.slice(0, 12), GS));
-        if (!r.repondu) { S.dessine(T(450, 320, 'for (c in cartes_vues) : un tour par carte vue', gras(16, C1, MONO))); return; }
-        const gc = geo(GC), gs = geo(GS);
-        for (let j = 0; j < 3; j++) {
-          const h1 = S.dessine(halo(gc(j + 1)));
-          const lab = S.dessine(T(450, 310, `tour ${j + 1} : c = ${[10, 10, 8][j]}, idx = match(c, new_sabot) = 1`, gras(16, ORANGE, MONO)));
-          if (r.anim) await S.pause(500);
-          S.dessine(croix(gs(j + 1)));
-          if (r.anim) { await S.pause(500); h1.setAttribute('opacity', 0); lab.setAttribute('opacity', 0); }
-          else { h1.setAttribute('opacity', 0); lab.setAttribute('opacity', 0); }
-        }
-        S.dessine(T(450, 310, '3 tours, 3 cartes retirées', gras(16, ORANGE)) + T(450, 350, 'length(new_sabot)  →  [1] 49', gras(18, C1, MONO)));
-      } },
-
-    { titre: 'Arrêter une boucle : break', source: 'S5a · partie 4',
-      texte: 'On peut aussi arrêter une boucle avant la fin.',
-      lecon: H.def('break :', 'sort de la boucle tout de suite. S5a s\'en sert pour s\'arrêter au premier seuil qui convient : <code>if (a &lt;= alpha) { kcrit &lt;- k ; break }</code>.')
-        + APD.r(['for (i in 1:52) {', '  if (sabot[i] == 11) {', '    break', '  }', '}', 'i']),
-      q: { p: 'Que vaut i après la boucle ? (regarde les cartes du sabot dans la scène)', saisie: {
-        verifier: APD.nombre(4, 0, 'La boucle s\'arrête au premier i pour lequel sabot[i] vaut 11.'), aide: 'un nombre', essai: '4',
-        ex: 'sabot[4] est le premier 11 : break arrête la boucle et i vaut <code>[1] 4</code>. C\'est le même résultat que match(11, sabot), vu au niveau 2.' } },
-      async scene(S, r) {
-        S.dessine(titre13() + rangee(SABOT.slice(0, 13), G13));
-        if (!r.repondu) return;
-        const g = geo(G13);
-        const fin = r.anim ? 1 : 4;
-        for (let i = fin; i <= 4; i++) {
-          const p = g(i), oui = i === 4;
-          if (!r.anim) for (let j = 1; j < 4; j++) { const q = g(j); S.dessine(T(q.x + q.w / 2, 210, 'FALSE', gras(12, ROUGE, MONO))); }
-          S.dessine(`<path d="M${p.x + p.w / 2} 110l-9 -14h18z" fill="${ORANGE}"/>` + T(p.x + p.w / 2, p.y + p.h + 32, oui ? 'TRUE' : 'FALSE', gras(12, oui ? VERT : ROUGE, MONO)));
-          if (r.anim) await S.pause(450);
-        }
-        const p = g(4);
-        S.dessine(halo(p, VERT) + APD.tampon(p.x + 120, 270, 'break', ORANGE) + T(450, 360, 'sabot[4] == 11 : la boucle s\'arrête, i vaut 4', gras(16, C1)));
-      } },
-
-    { titre: 'Lire une fonction du notebook', source: 'S1 · étape 1',
-      texte: 'Lire une fonction, c\'est aussi y trouver une erreur. Voici celle de la session 1 qui tire des cartes.',
-      lecon: APD.r(['tirerCarte <- function(sabot, nb_cartes = 1, actualiser_sabot=FALSE) {', '    cartes <- sabot[1:nb_cartes]', '    if(actualiser_sabot){', '        sabot <<- actuSabot(sabot, match(cartes, sabot))', '    }', '    return(carte)', '}'])
-        + '<p>Un objet créé dans une fonction (ici <code>cartes</code>) n\'existe qu\'à l\'intérieur. Le signe <code>&lt;&lt;-</code> modifie au contraire un objet <b>en dehors</b> de la fonction : à éviter, car la fonction change alors le sabot sans le dire.</p>',
-      q: { p: 'Dans une session R neuve (aucun objet nommé carte), que donne tirerCarte(sabot, 3) ?', colonne: true, o: [
-        ['Une erreur : objet \'carte\' introuvable', true, 'La fonction range les cartes sous le nom cartes, puis renvoie carte, sans s. R répond : Error in tirerCarte(sabot, 3) : objet \'carte\' introuvable. Il faudrait return(cartes). La sortie 10 10 8 du notebook ne vient donc pas de ce code relu tel quel.'],
-        ['[1] 10 10  8', false, 'C\'est ce que la fonction devrait renvoyer, et ce qu\'affiche le notebook. Mais elle renvoie carte, un objet qui n\'existe pas : R s\'arrête sur une erreur.'],
-        ['Le sabot sans ses 3 premières cartes', false, 'actualiser_sabot vaut FALSE par défaut : le if ne s\'exécute pas. Et return(carte) provoque une erreur, car carte n\'existe pas.']] },
-      async scene(S, r) {
-        const o = { x: 30, y: 30, w: 840, taille: 14 };
-        const l = ['> tirerCarte <- function(sabot, nb_cartes = 1, actualiser_sabot=FALSE) {', '+     cartes <- sabot[1:nb_cartes]', '+     if(actualiser_sabot){',
-          '+         sabot <<- actuSabot(sabot, match(cartes, sabot))', '+     }', '+     return(carte)', '+ }', '> tirerCarte(sabot, 3)'];
-        await rcons(S, r.repondu ? [...l, 'Error in tirerCarte(sabot, 3) : objet \'carte\' introuvable'] : [...l, '?'], o, false);
-        if (!r.repondu) return;
-        const g = S.dessine(`<g>${surligne(o, 1, 6, 12, '#34d399')}${surligne(o, 5, 13, 18, '#f87171')}${surligne(o, 8, 0, 57, '#f87171')}`
-          + T(560, 102, 'cartes : avec un s', gras(15, '#34d399', 'text-anchor="start"')) + T(400, 186, 'carte : sans s !', gras(15, '#fca5a5', 'text-anchor="start"')) + '</g>');
-        if (r.anim) await S.apparait(g, 400);
-      } },
+    { titre: 'Résumer un sous-groupe : summary',
+      cours: [
+        { texte: '<p><code>summary</code> sur un sous-tableau compte les OUI et les NON <b>dans ce sous-groupe</b>.</p>',
+          faire: 'Exécute.', action: { r: 'diabeteDoui <- diabete[diabete$D == "OUI",]\nsummary(diabeteDoui)' },
+          apres: '<p>Chez les 5025 personnes avec D = OUI : S = OUI 4389, S = NON 636. Sur tout le fichier, c\'était 4694 et 5306.</p>',
+          scene: (S, c) => S.dessine(c.fait ? barres(['S = OUI', 'S = NON'], [4389, 636], { x: 300, w: 300, titre: 'S chez D = OUI' }) : tete({ colOn: 6 })) }
+      ],
+      q: { p: 'Résume le sous-tableau des personnes avec D = NON.', r: {
+        depart: 'diabeteDnon <- diabete[diabete$D == "NON",]\n___(___)',
+        choix: [
+          ['summary', ['str', '<code>str</code> donne la structure (types, premières valeurs), pas les effectifs.'], ['head', '<code>head</code> montre les 6 premières lignes seulement.']],
+          ['diabeteDnon', ['diabete', 'C\'est tout le fichier : S = OUI 4694, S = NON 5306.'], ['diabeteDoui', 'C\'est le groupe D = OUI : 4389 et 636.']]
+        ],
+        indices: ['La fonction qui compte les OUI et les NON de chaque colonne, sur le sous-tableau D = NON.', 'summary(diabeteDnon).'],
+        ex: 'Chez D = NON : S = OUI 305, S = NON 4670. La variable S ne se répartit pas du tout pareil selon D.' } },
+      scene: (S, r) => S.dessine(r.repondu ? barres(['S = OUI', 'S = NON'], [305, 4670], { x: 300, w: 300, titre: 'S chez D = NON' }) : tete({ colOn: 6 })) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu sais mélanger un sabot de façon reproductible, écrire et lire des fonctions, des conditions et des boucles.'
-        + H.cle('<code>sample(x)</code> mélange ; <code>set.seed(k)</code> rend la <b>suite</b> des tirages reproductible ; <code>nom &lt;- function(arguments) { … return(v) }</code> crée une fonction, un argument <code>nom = valeur</code> a une valeur par défaut ; '
-          + '<code>if (test) { … } else { … }</code> n\'exécute qu\'un bloc ; <code>NA</code> = pas de valeur, testé par <code>is.na</code> ; <code>!</code>, <code>&amp;&amp;</code>, <code>||</code> combinent des tests ; '
-          + '<code>for (k in v)</code> répète pour chaque élément de v, <code>break</code> sort de la boucle.'),
-      scene(S) {
-        rcons(S, ['> set.seed(30)', '> sabot <- sample(creationSabot(jeu, 1))', '> sabot[1:3]', '[1] 10 10  8', '> length(actuSabot(sabot))', '[1] 51'], { x: 40, y: 60, w: 470, taille: 15 }, false);
-        S.dessine(machine(580, 110, 260, 130, 'actuSabot', 'sabot[-idx]'));
-      } }
+      texte: 'Tu sais ranger, charger et découper un tableau de données : la matière première de tous les tests.'
+        + H.cle('<code>matrix(v, nrow=2)</code> remplit colonne par colonne ; <code>rownames</code>, <code>colnames</code> nomment ; <code>sum</code> additionne tout. '
+          + '<code>data.frame(a=…, b=…)</code> a des colonnes nommées. <code>readRDS("fichier.rds")</code> charge ; <code>str</code>, <code>head</code>, <code>summary</code> décrivent ; <code>ncol</code>, <code>names</code>. '
+          + '<code>d[, c("I", "D")]</code> garde des colonnes, <code>prop.table(table(…), margin = 2)</code> des proportions par colonne ; <code>d[d$D == "OUI",]</code> garde des lignes.'),
+      scene: (S) => rcons(S, ['> diabeteDnon <- diabete[diabete$D == "NON",]', '> summary(diabeteDnon)', '   C          D          H          Hy         I          S       ', ' OUI: 984   OUI:   0   OUI: 171   OUI: 787   OUI:  60   OUI: 305  ', ' NON:3991   NON:4975   NON:4804   NON:4188   NON:4915   NON:4670  '], { x: 40, y: 80, w: 820, taille: 14 }) }
   ]
 });
 
 /* =====================================================================
-   Niveau 4 · Ranger les données — la liste et $, la matrice (matrix, byrow, m[i, j], m[i, ], m[, j], nrow, ncol),
-   rownames / colnames / diag, le data.frame et d$col, readRDS / str, facteur et summary, head, filtrer des lignes,
-   sapply, apply, combn. S1 étape 3, S8 association (tab_souris, exo1), S8 tests multiples parties 3 et 13,
-   Chapitre 3 étapes 1 et 2 (diabete, aretes, paires). Sorties vérifiées avec Rscript (R 4.6.1).
+   Niveau 4 · Écrire une fonction — function, arguments, corps, return, valeur par défaut, if / else, else if,
+   argument texte. Fonctions de la prof : creationSabot, actuSabot, test_variance_mu_connue ; décision de S5a.
+   Nouveau : fonctions, si. Acquis : vecteurs, résumés. Rappel : indices, calcul.
    ===================================================================== */
-const NV = ['C', 'D', 'H', 'Hy', 'I', 'S'];
-const TAB = [[19, 13], [21, 2]];
-/* les 10 premières lignes de diabete (head(diabete, 10)) */
-const DIAB10 = ['OONNOO', 'OONNNO', 'OONNNO', 'NNNNNN', 'OONONO', 'OONNNO', 'NNNNON', 'OONNOO', 'NNNNNN', 'NNNNNN']
-  .map(l => [...l].map(c => (c === 'O' ? 'OUI' : 'NON')));
-const DIAB_OUI = [4889, 5025, 547, 1861, 846, 4694];
-const GTS = { x: 230, y: 150, cw: 140, ch: 66, wNom: 150, lignes: ['Contrôle', 'Traitement'], cols: ['Présente', 'Absente'], titreC: 'Tumeur', titreL: 'Groupe', indices: true, taille: 28 };
-/* une liste vue comme une armoire à tiroirs nommés */
-function armoire(x, y, w, nom, tiroirs, xc = 140) {
-  let h = `<rect x="${x}" y="${y}" width="${w}" height="${44 + tiroirs.length * 70}" rx="14" fill="#f1f5f9" stroke="${C1}" stroke-width="3"/>`
-    + `<path d="M${x} ${y + 34}V${y + 14}a14 14 0 0 1 14 -14H${x + w - 14}a14 14 0 0 1 14 14V${y + 34}Z" fill="${C1}"/>` + T(x + w / 2, y + 23, nom, gras(15, '#fff', MONO));
-  tiroirs.forEach((t, i) => {
-    const yy = y + 46 + i * 70, dx = t.ouvert ? 30 : 0;
-    h += `<g transform="translate(${dx} 0)"><rect x="${x + 12}" y="${yy}" width="${w - 24}" height="58" rx="10" fill="${t.ouvert ? '#fff4c2' : '#fff'}" stroke="${t.ouvert ? ORANGE : PALE}" stroke-width="2.5"/>`
-      + `<rect x="${x + 24}" y="${yy + 24}" width="24" height="10" rx="5" fill="${PALE}"/>`
-      + T(x + 58, yy + 35, t.nom, gras(16, C1, `text-anchor="start" ${MONO}`))
-      + T(x + xc, yy + 35, t.contenu, gras(14, ENCRE, `text-anchor="start" ${MONO}`)) + '</g>';
-  });
-  return `<g>${h}</g>`;
-}
-/* bandeau d'en-tête d'un data.frame dessiné avec grille() */
-const entete = (o, n) => `<rect x="${o.x + o.wNom}" y="${o.y - 34}" width="${n * o.cw}" height="30" rx="7" fill="#e6f4f1" stroke="${C1}" stroke-width="1.5"/>`;
-async function troisObjets(S, anim) {
-  const a = S.dessine(`<g>${T(155, 70, 'une liste', gras(17, C1))}${armoire(30, 110, 250, 'res', [{ nom: '$sabot', contenu: '49 cartes' }, { nom: '$proba', contenu: '10 probas' }], 128)}</g>`);
-  const gm = { x: 296, y: 160, cw: 80, ch: 50, wNom: 112, lignes: ['Contrôle', 'Traitement'], cols: ['Présente', 'Absente'], taille: 20, tailleCol: 13 };
-  const m = S.dessine(`<g>${T(432, 70, 'une matrice', gras(17, C1))}${T(432, 96, 'tab_souris', gras(14, GRIS, MONO))}${grille(TAB, gm)}</g>`);
-  const gd = { x: 590, y: 160, cw: 46, ch: 32, wNom: 30, lignes: ['1', '2', '3', '4', '5'], cols: NV, taille: 13, tailleCol: 14 };
-  const d = S.dessine(`<g>${T(746, 70, 'un data.frame', gras(17, C1))}${T(746, 96, 'diabete', gras(14, GRIS, MONO))}${entete(gd, 6)}${grille(DIAB10.slice(0, 5), gd)}</g>`);
-  if (!anim) return;
-  for (const e of [a, m, d]) e.style.opacity = 0;
-  for (const e of [a, m, d]) await S.apparait(e, 450);
-}
+const SCRIPT4 = [
+  [-1, '# Déjà rangés : jeu, sabot, exo1, res (un test déjà fait)'],
+  ...L_ACTU.map(l => [1, l]), [1, 'sabot_t1 <- sabot'], [1, 'sabot_t2 <- actuSabot(sabot_t1)'],
+  ...L_CREA.map(l => [2, l]),
+  [3, 'alpha <- 0.05'], [3, 'if (res$p.value < alpha) {'], [3, '  "Rejet de H0"'], [3, '} else {'], [3, '  "H0 n\'est pas rejetée"'], [3, '}'],
+  [4, 'test_variance_mu_connue <- function(x, mu, sigma0_carre, alternative = "two.sided") { … }'],
+  [4, 'test_variance_mu_connue(x = exo1, mu = 50, sigma0_carre = 100, alternative = "less")']
+];
+const panneau4 = script(SCRIPT4, r => [
+  fait(r, 1) && H.champ('sabot_t2', '51 cartes', neuf(r, 1)),
+  fait(r, 2) && H.champ('creationSabot(jeu)', '312 cartes (6 jeux)', neuf(r, 2)),
+  fait(r, 3) && H.champ('décision', '"Rejet de H0"', neuf(r, 3)),
+  fait(r, 4) && H.champ('p-value (less)', '0,0192', neuf(r, 4))]);
 
 JEU.niveau('m1-n4', {
-  panneauTitre: 'Le dossier',
-  description: 'Une liste dessinée comme une armoire à tiroirs, des matrices en grilles numérotées, le jeu de données diabète en tableau, et des fonctions appliquées à chaque élément',
-  astuce: 'Lis « Le cours » avant de répondre. Dans m[i, j], la ligne vient toujours d\'abord. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier([
-    { type: 'data', titre: 'L\'environnement', sous: 'les objets rangés', items: [
-      [1, false, 'res', 'liste : $sabot, $proba'], [2, false, 'tab_souris', 'matrice 2 × 2'], [3, true, 'exo1', 'matrice 3 × 2'], [5, false, 'aretes', 'matrice 6 × 6'],
-      [6, false, 'd', 'data.frame : 6 lignes, 2 colonnes'], [7, false, 'diabete', 'data.frame : 10000 lignes, 6 colonnes'], [10, false, 'diabeteDoui', 'les 5025 patients D = OUI'],
-      [13, true, 'paires', 'matrice 2 × 15']] },
-    { type: 'paquet', titre: 'La boîte à outils', sous: 'ce que tu sais écrire', items: [
-      [1, false, 'liste', 'list(a = …, b = …) ; res$a'], [2, false, 'matrice', 'matrix(v, nrow = 2, byrow = TRUE)'], [2, false, 'une case', 'm[i, j]'],
-      [4, false, 'une ligne, une colonne', 'm[i, ] ; m[, j]'], [4, false, 'dimensions', 'nrow(m), ncol(m)'], [5, false, 'noms, diagonale', 'rownames, colnames, diag'],
-      [6, false, 'tableau de données', 'data.frame(…) ; d$colonne'], [7, false, 'lire, décrire', 'readRDS(…), str(d)'], [8, false, 'compter les modalités', 'summary(d)'],
-      [9, false, 'les premières lignes', 'head(d)'], [10, false, 'filtrer des lignes', 'd[condition, ]'], [11, false, 'pour chaque élément', 'sapply(v, f)'],
-      [12, false, 'pour chaque ligne ou colonne', 'apply(m, 1 ou 2, f)'], [13, false, 'combinaisons', 'combn(v, k)']] }
-  ], 'Les objets s\'afficheront ici.'),
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: [PRE_SABOT, PRE_EXO1, PRE_RES, ...L_TVMC].join('\n') },
+  description: 'Une fonction dessinée comme une machine : l\'appel entre en haut, le corps est dedans, le résultat sort en bas ; les conditions en organigramme dont la branche prise s\'allume',
+  astuce: 'Une fonction s\'écrit une fois et s\'appelle autant qu\'on veut. Regarde ce qui sort de la machine.',
+  panneau: panneau4,
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Jusqu'ici, chaque objet était un vecteur. Les données du cours sont rangées autrement : une <b>liste</b> (ce que renvoient distributionCondi et toutes les fonctions de test), une <b>matrice</b> (un tableau de contingence, la matrice d'adjacence d'un réseau bayésien), un <b>data.frame</b> (le jeu de données diabète).
-        <p>Ta mission : construire ces objets, y prendre une case, une ligne ou une colonne, puis appliquer une fonction à chaque élément d'un coup.</p>`,
-      async scene(S, r) { await troisObjets(S, r.anim); } },
+      texte: `Pour le Black Jack, on manipule sans cesse le sabot : le fabriquer, retirer une carte. Plutôt que de recopier ces lignes, on les écrit une fois dans une <b>fonction</b> : une machine qui reçoit des valeurs et renvoie un résultat.
+        <p>Ta mission, dans R :</p>
+        <ul><li>écrire <code>actuSabot</code>, qui retire une carte du sabot, et <code>creationSabot</code>, qui fabrique un sabot de plusieurs jeux ;</li>
+        <li>décider avec <code>if</code> / <code>else</code> ;</li>
+        <li>compléter une fonction de test qui choisit son calcul selon un argument texte.</li></ul>`,
+      async scene(S, r) { const g = S.dessine(fscene('actuSabot(sabot, idx = 1)', ['return(sabot[-idx])'], { entree: 'sabot : 52 cartes', sortie: '?' })); if (r.anim) await S.apparait(g, 500); } },
 
-    { titre: 'La liste et le $', source: 'S1 · étape 3',
-      texte: 'Une fonction ne renvoie qu\'un objet. Pour en renvoyer deux, la session 1 les range dans une <b>liste</b>.',
-      lecon: H.def('list(nom1 = v1, nom2 = v2) :', 'range plusieurs objets, même de natures différentes, dans un seul, chacun sous un nom. <code>res$nom</code> en sort l\'élément nommé ; <code>names(res)</code> donne les noms.')
-        + APD.r(['distributionCondi <- function(sabot, cartes_vues){', '    new_sabot <- sabot', '    for (c in cartes_vues) {', '        idx <- match(c, new_sabot)', '        if (!is.na(idx)) {', '            new_sabot <- actuSabot(new_sabot, idx)', '        }', '    }',
-          '    return(list("sabot" = new_sabot,', '                "proba" = prop.table(table(new_sabot))))', '}', 'res <- distributionCondi(sabot, cartes_vues)', 'names(res)', 'sum(res$proba[1:2])'], ['[1] "sabot" "proba"', '[1] 0.1632653'])
-        + '<p><code>res$proba[1:2]</code> : les probabilités de tirer un 2 ou un 3 sachant les 3 cartes vues. Les fonctions de test renvoient elles aussi une liste (niveau 5).</p>',
-      q: { p: 'Écris le code qui sort de res le sabot privé des 3 cartes vues.', saisie: {
-        verifier: APD.codeR(['res$sabot'], 'Le nom de la liste, le signe $, puis le nom de l\'élément voulu.'), aide: 'liste$élément', essai: 'res$sabot',
-        ex: '<code>res$sabot</code> est le vecteur new_sabot : 11 10 11 9 4 … ; <code>length(res$sabot)</code> vaut 49.' } },
-      async scene(S, r) {
-        S.dessine(armoire(60, 60, 600, 'res <- distributionCondi(sabot, cartes_vues)', [{ nom: '$sabot', contenu: 'new_sabot : 49 cartes', ouvert: r.repondu }, { nom: '$proba', contenu: 'prop.table(table(new_sabot))' }], 150));
-        if (!r.repondu) return;
-        const g = S.dessine(`<g>${T(110, 270, 'res$sabot', gras(15, C1, `text-anchor="start" ${MONO}`))}${rangee(SABOT.slice(3, 13), { x: 110, y: 300, cw: 50, ch: 40, taille: 17, tailleRang: 11 })}`
-          + T(690, 326, '… 49 cartes', gras(16, GRIS)) + T(730, 370, 'length(res$sabot) → [1] 49', gras(14, C1, MONO)) + '</g>');
-        if (r.anim) await S.apparait(g, 400);
-      } },
+    { titre: 'Fabriquer une fonction : function, return',
+      cours: [
+        { texte: '<p>On fabrique une fonction avec <code>function</code> et on la range sous un nom avec <code>&lt;-</code>. Entre parenthèses, ses <b>arguments</b> (les valeurs qu\'elle reçoit) ; entre accolades <code>{ }</code>, son <b>corps</b> ; <code>return(…)</code> dit ce qu\'elle <b>renvoie</b>.</p>'
+            + H.code(L_CREA),
+          faire: 'Exécute.', action: { r: L_CREA.join('\n') + '\ncreationSabot(jeu, 1)' },
+          apres: '<p>Ranger la fonction n\'affiche rien : elle travaille quand on l\'<b>appelle</b>. <code>creationSabot(jeu, 1)</code> renvoie <code>rep(jeu, 1)</code> : les 52 cartes d\'un jeu.</p>',
+          scene: (S, c) => S.dessine(fscene('creationSabot(jeu, nb_jeux)', ['return(rep(jeu, nb_jeux))'], { entree: 'jeu, nb_jeux = 1', sortie: c.fait ? '52 cartes' : '?' })) }
+      ],
+      q: { p: 'Écris <code>actuSabot</code> : elle reçoit le sabot et un rang <code>idx</code>, et renvoie le sabot <b>sans</b> la carte de ce rang. Puis retire la 1re carte.', r: {
+        depart: L_ACTU.join('\n').replace('function', '___').replace('sabot[-idx]', 'sabot[___]') + '\nsabot_t1 <- sabot\nsabot_t2 <- actuSabot(sabot_t1)',
+        choix: [
+          ['function', ['def', '<code>def</code> n\'existe pas en R (c\'est le mot de Python) : erreur de syntaxe.'], ['Function', 'R distingue majuscules et minuscules : <code>Function</code> ne fabrique pas de fonction, erreur de syntaxe.']],
+          ['-idx', ['idx', 'Sans le signe moins, on <b>garde</b> seulement la carte idx : sabot_t2 n\'a plus qu\'une carte.'], ['sabot', '<code>sabot[sabot]</code> prend les cases dont les rangs sont les valeurs des cartes : n\'importe quoi.']]
+        ],
+        indices: ['Le mot qui fabrique une fonction ; un rang négatif retire la case.', 'function, puis sabot[-idx].'],
+        valeurs: ['length(sabot_t2)'],
+        ex: '<code>sabot_t2</code> a 51 cartes : la 1re (un 10) a été retirée. On n\'a pas donné idx : il valait 1 par défaut (étape suivante).' } },
+      scene: (S, r) => S.dessine(fscene('actuSabot(sabot, idx = 1)', ['return(sabot[-idx])'], { entree: 'sabot_t1 : 52 cartes', sortie: r.repondu ? 'sabot_t2 : 51 cartes' : '?' })) },
 
-    { titre: 'La matrice', source: 'S8 association · introduction',
-      texte: 'Un tableau à double entrée se range dans une <b>matrice</b> (matrix). L\'exemple du cours : des souris traitées ou non, avec ou sans tumeur.',
-      lecon: H.def('matrix(v, nrow = 2, byrow = TRUE) :', 'range les valeurs de v dans un tableau de 2 lignes, <b>ligne par ligne</b> (byrow = TRUE). <code>dimnames</code> nomme les lignes et les colonnes.')
-        + APD.r(['tab_souris <- matrix(c(19, 13,', '                       21,  2),', '                     nrow = 2, byrow = TRUE,', '                     dimnames = list(', '                       Groupe = c("Contrôle", "Traitement"),', '                       Tumeur = c("Présente", "Absente")', '                     ))', 'tab_souris'],
-          ['            Tumeur', 'Groupe       Présente Absente', '  Contrôle         19      13', '  Traitement       21       2'])
-        + H.def('m[i, j] :', 'la case de la ligne i et de la colonne j : <b>la ligne d\'abord</b>, puis la colonne.'),
-      q: { p: 'Clique sur la case tab_souris[1, 2].', o: [
-        ['13', true, 'Ligne 1 (Contrôle), colonne 2 (Absente) : 13 souris du groupe contrôle sans tumeur. R affiche [1] 13.', 'm1-2'],
-        ['21', false, 'C\'est tab_souris[2, 1] : ligne 2, colonne 1. Dans m[i, j], la ligne vient d\'abord.', 'm2-1'],
-        ['19', false, 'C\'est tab_souris[1, 1]. Le 2 de [1, 2] désigne la 2e colonne, Absente.', 'm1-1'],
-        ['2', false, 'C\'est tab_souris[2, 2]. Le 1 de [1, 2] désigne la 1re ligne, Contrôle.', 'm2-2']] },
-      scene(S, r) {
-        S.dessine(grille(TAB, { ...GTS, k: (i, j) => `m${i}-${j}`, on: r.repondu ? ['1-2'] : [] }));
-        if (r.repondu) S.dessine(T(450, 340, 'tab_souris[1, 2]  →  [1] 13', gras(20, C1, MONO)));
-      } },
+    { titre: 'Une valeur par défaut',
+      cours: [
+        { texte: '<p>Dans <code>function(sabot, idx = 1)</code>, <code>idx = 1</code> est une <b>valeur par défaut</b> : si on ne donne pas idx à l\'appel, R prend 1. Ici, <code>actuSabot(sabot_t1)</code> retire donc la 1re carte.</p>',
+          faire: 'Exécute.', action: { r: L_ACTU.join('\n') + '\nsabot_t1 <- sabot\nsabot_t2 <- actuSabot(sabot_t1)\nsabot_t2', valeurs: ['length(sabot_t2)'] },
+          apres: '<p>51 cartes : la 1re carte du sabot (un 10) a disparu.</p>',
+          scene: (S, c) => S.dessine(sabot52({ gris: c.fait ? [1] : [], on: c.fait ? [] : [1] }) + T(450, 330, c.fait ? 'actuSabot(sabot_t1) : idx vaut 1, la 1re carte part' : 'idx = 1 par défaut', gras(16, ORANGE))) }
+      ],
+      q: { p: 'Donne à <code>nb_jeux</code> la valeur par défaut <b>6</b> (on joue souvent avec 6 jeux).', r: {
+        depart: 'creationSabot <- function(jeu, ___) {\n  return(rep(jeu, nb_jeux))\n}\ncreationSabot(jeu, 1)',
+        choix: [
+          ['nb_jeux = 6', ['nb_jeux == 6', '<code>==</code> compare : dans la liste des arguments, R refuse (erreur de syntaxe).'], ['6', 'Un argument doit avoir un nom : <code>function(jeu, 6)</code> est une erreur de syntaxe.']]
+        ],
+        indices: ['Dans la liste des arguments : le nom, le signe =, la valeur par défaut.', 'nb_jeux = 6.'],
+        valeurs: ['length(creationSabot(jeu))'],
+        ex: 'Avec <code>creationSabot(jeu, 1)</code>, nb_jeux vaut 1 : 52 cartes. Sans le 2e argument, R prendrait 6 jeux : 312 cartes.' } },
+      scene: (S, r) => S.dessine(fscene('creationSabot(jeu, nb_jeux = 6)', ['return(rep(jeu, nb_jeux))'], { entree: 'jeu   (nb_jeux : 6 si on ne le donne pas)', sortie: r.repondu ? 'creationSabot(jeu) : 312 cartes' : '?' })) },
 
-    { titre: 'Sans byrow : colonne par colonne', source: 'S8 association · exercices',
-      texte: 'Attention au sens du remplissage : c\'est un piège classique.',
-      lecon: '<p>Sans <code>byrow = TRUE</code>, <code>matrix</code> remplit la matrice <b>colonne par colonne</b> : les nrow premières valeurs forment la colonne 1, les suivantes la colonne 2.</p>'
-        + APD.r(['exo1 <- matrix(c(470,350,380,27,50,73),nrow=3)', 'rownames(exo1) <- c("Court","Moyen","Long")', 'colnames(exo1) <- c("Faible","Importante")'])
-        + '<p><code>rownames</code> et <code>colnames</code> nomment les lignes et les colonnes après coup.</p>',
-      q: { p: 'Que vaut exo1[1, 2] ?', o: [
-        ['27', true, 'nrow = 3 : 470, 350, 380 remplissent la colonne 1, puis 27, 50, 73 la colonne 2. La 1re ligne de la colonne 2 vaut 27.'],
-        ['350', false, 'Ce serait vrai avec byrow = TRUE (ligne 1 : 470 350). Sans byrow, R remplit par colonnes : 350 est en exo1[2, 1].'],
-        ['380', false, '380 est la 3e valeur : elle termine la colonne 1, en exo1[3, 1]. La colonne 2 commence par 27.']] },
-      async scene(S, r) {
-        const v = [470, 350, 380, 27, 50, 73];
-        const gv = { x: 230, y: 70, cw: 74, ch: 44, taille: 18 };
-        const go = { x: 280, y: 200, cw: 130, ch: 50, wNom: 110, lignes: ['Court', 'Moyen', 'Long'], cols: ['Faible', 'Importante'], taille: 22, indices: true };
-        S.dessine(T(gv.x - 12, gv.y + 29, 'c(…)', gras(16, ENCRE, `text-anchor="end" ${MONO}`)) + rangee(v, gv));
-        const plein = r.repondu && !r.anim;
-        S.dessine(grille(plein ? [[470, 27], [350, 50], [380, 73]] : [['', ''], ['', ''], ['', '']], { ...go, on: plein ? ['1-2'] : [] }));
-        if (!r.repondu) return S.dessine(T(450, 385, 'matrix(c(…), nrow = 3) : où va chaque valeur ?', gras(16, GRIS)));
-        if (r.anim) {
-          const pv = geo(gv);
-          for (let k = 0; k < 6; k++) {
-            const a = pv(k + 1), [bx, by] = caseG(go, (k % 3) + 1, Math.floor(k / 3) + 1), ax = a.x + a.w / 2, ay = a.y + a.h / 2;
-            const t = S.dessine(`<g>${T(0, 8, v[k], `font-size="22" font-weight="700" fill="${ENCRE}" ${MONO}`)}</g>`);
-            await S.tween(380, u => t.setAttribute('transform', `translate(${ax + (bx - ax) * u} ${ay + (by - ay) * u})`));
-          }
-          S.dessine(grille([[470, 27], [350, 50], [380, 73]], { ...go, on: ['1-2'] }));
-        }
-        S.dessine(T(450, 385, 'remplissage par colonnes : exo1[1, 2]  →  [1] 27', gras(16, C1, MONO)));
-      } },
+    { titre: 'Décider : if / else',
+      cours: [
+        { texte: '<p><code>res</code> est le résultat d\'un test déjà fait (le monde 5 t\'apprendra à le faire) ; <code>res$p.value</code> est sa <b>p-valeur</b>. On la compare au risque α = 0,05 : la réponse est <b>une seule</b> valeur TRUE ou FALSE.</p>',
+          faire: 'Exécute.', action: { r: 'alpha <- 0.05\nres$p.value\nres$p.value < alpha' },
+          apres: '<p>p = 0,0191 &lt; 0,05 : TRUE.</p>',
+          scene: (S, c) => S.dessine(etiq(450, 180, c.fait ? 'res$p.value = 0.01912687 < 0.05 : TRUE' : 'res$p.value < alpha ?', { taille: 18, couleur: BLEU })) },
+        { texte: '<p><code>if (condition) { A } else { B }</code> : si la condition vaut TRUE, R fait A ; sinon, B. Chaque branche va entre accolades, et <code>else</code> se place juste après l\'accolade fermante <code>}</code>.</p>',
+          faire: 'Regarde les deux branches.', action: { bascule: ['condition TRUE', 'condition FALSE'] },
+          apres: ['<p>TRUE : R prend la première branche.</p>', '<p>FALSE : R prend la branche du <code>else</code>.</p>'],
+          scene: (S, c) => S.dessine(orga('if (condition)', [['TRUE', 'A'], ['FALSE', 'else : B']], c.choix ?? null)) }
+      ],
+      q: { p: 'Écris la décision : si la p-valeur est sous α, R répond "Rejet de H0", sinon "H0 n\'est pas rejetée".', r: {
+        depart: 'alpha <- 0.05\n___ (___) {\n  "Rejet de H0"\n} ___ {\n  "H0 n\'est pas rejetée"\n}',
+        choix: [
+          ['if', ['else', 'La décision commence par <code>if</code> ; <code>else</code> vient après la première branche. Ici : erreur de syntaxe.'], ['return', '<code>return</code> renvoie une valeur, il ne teste rien : erreur de syntaxe.']],
+          ['res$p.value < alpha', ['res$p.value > alpha', 'C\'est l\'inverse : R répondrait "H0 n\'est pas rejetée" alors que p = 0,019 &lt; 0,05.'], ['res < alpha', '<code>res</code> est tout le résultat du test, pas un nombre : il faut <code>res$p.value</code>.'], ['res$p.value = alpha', '<code>=</code> range une valeur, il ne compare pas : erreur de syntaxe.']],
+          ['else', ['then', '<code>then</code> n\'existe pas en R : erreur de syntaxe.'], ['if', 'Un second <code>if</code> sans condition : erreur de syntaxe.']]
+        ],
+        indices: ['Le mot qui teste, la comparaison de la p-valeur à alpha, puis le mot qui introduit l\'autre cas.', 'if (res$p.value < alpha) { … } else { … }.'],
+        ex: 'p = 0,0191 &lt; 0,05 : R répond "Rejet de H0".' } },
+      scene: (S, r) => S.dessine(orga('res$p.value < alpha', [['TRUE', '"Rejet de H0"'], ['FALSE', '"H0 n\'est pas rejetée"']], r.repondu ? 0 : null)) },
 
-    { titre: 'Une ligne, une colonne', source: 'S8 association · introduction',
-      texte: 'On peut aussi prendre une ligne ou une colonne entière.',
-      lecon: H.def('m[i, ] et m[, j] :', 'un indice laissé vide veut dire « tout ». <code>m[i, ]</code> est la ligne i, <code>m[, j]</code> la colonne j. On peut aussi donner le nom : <code>m[, "Présente"]</code>.')
-        + APD.r(['tab_souris[1, ]'], ['Présente  Absente ', '      19       13 '])
-        + APD.r(['nrow(tab_souris)', 'sum(tab_souris)'], ['[1] 2', '[1] 55'])
-        + '<p><code>nrow</code> et <code>ncol</code> comptent les lignes et les colonnes. Les notebooks utilisent aussi <code>t(m)</code>, qui échange lignes et colonnes, et <code>rbind</code> / <code>cbind</code>, qui collent des lignes ou des colonnes.</p>',
-      q: { p: 'Écris le code qui renvoie la colonne « Présente » de tab_souris.', saisie: {
-        verifier: APD.codeR(['tab_souris[, 1]', 'tab_souris[, "Présente"]', 'tab_souris[1:2, 1]', 'tab_souris[c(1, 2), 1]'], 'Les crochets avec une virgule : rien avant la virgule (toutes les lignes), le numéro de la colonne après.'),
-        aide: 'matrice[ , ]', essai: 'tab_souris[, 1]',
-        ex: '<code>tab_souris[, 1]</code> renvoie <code>Contrôle 19 Traitement 21</code> : 40 souris avec une tumeur. Les noms des lignes restent attachés aux cases.' } },
-      async scene(S, r) {
-        const o = { ...GTS, x: 50, wNom: 150, cw: 120 };
-        S.dessine(grille(TAB, r.repondu ? { ...o, colOn: 1 } : { ...o, ligneOn: 1 }));
-        const l = r.repondu ? ['> tab_souris[, 1]', '  Contrôle Traitement ', '        19         21 '] : ['> tab_souris[1, ]', 'Présente  Absente ', '      19       13 '];
-        await rcons(S, l, { x: 500, y: 130, w: 370, taille: 16 }, r.repondu && r.anim);
-        S.dessine(T(685, 290, r.repondu ? 'm[, j] : la colonne j' : 'm[i, ] : la ligne i', gras(17, ORANGE, MONO)));
-      } },
+    { titre: 'Trois cas et un argument texte : else if',
+      cours: [
+        { texte: '<p>La fonction <code>test_variance_mu_connue</code> (déjà rangée) reçoit les données, μ, σ₀², et un argument <b>texte</b> <code>alternative</code>, qui vaut "two.sided" par défaut. Selon ce texte, elle choisit son calcul avec <code>if</code>, <code>else if</code> et <code>else</code> : le <b>premier</b> test vrai l\'emporte, le dernier <code>else</code> prend tout le reste. Un texte se compare avec <code>==</code>.</p>',
+          faire: 'Exécute, puis choisis "two.sided" et compare.', action: { r: 'test_variance_mu_connue(x = exo1, mu = 50, sigma0_carre = 100, alternative = ___)', choix: [['"less"', '"two.sided"']] },
+          apres: '<p>Avec "less" : p-value 0,0192 (1re branche). Avec "two.sided" : 0,0384 (dernier else). Le calcul de chaque branche (pchisq) s\'apprend au monde 2.</p>',
+          scene: (S) => S.dessine(orga('alternative', [['== "less"', '1re branche'], ['sinon, == "greater"', '2e branche'], ['sinon', 'else']], null)) }
+      ],
+      q: { p: 'Complète les tests de <code>test_variance_mu_connue</code>, puis appelle-la avec alternative = "less".', r: {
+        depart: L_TVMC.join('\n').replace('if (alternative == "less")', 'if (alternative == ___)').replace('} else if (alternative == "greater")', '} ___ (alternative == "greater")') + '\ntest_variance_mu_connue(x = exo1, mu = 50, sigma0_carre = 100, alternative = "less")',
+        choix: [
+          ['"less"', ['"greater"', 'Les deux premiers cas auraient le même texte : "less" tomberait dans le dernier else (p = 0,0384).'], ['less', 'Sans guillemets, less est cherché comme un objet : object \'less\' not found.']],
+          ['else if', ['if', 'Après l\'accolade fermante, un <code>if</code> seul ne prolonge pas le test : erreur de syntaxe.'], ['else', '<code>else</code> ne prend pas de condition : erreur de syntaxe.']]
+        ],
+        indices: ['Le texte de la 1re branche, entre guillemets ; le 2e cas s\'enchaîne au 1er.', '"less", puis else if.'],
+        ex: 'Avec "less", la 1re branche est prise : Y obs = 19,93, df = 35, p-value = 0,0192.' } },
+      scene: (S, r) => S.dessine(orga('alternative = "less"', [['== "less"', 'pchisq(Y_obs, df = n)'], ['sinon, "greater"', '…'], ['sinon', '2 * min(…)']], r.repondu ? 0 : null)) },
 
-    { titre: 'Noms et diagonale', source: 'Chapitre 3 · étape 2',
-      texte: 'Le réseau bayésien du Chapitre 3 part d\'une matrice d\'adjacence (adjacency matrix) : 1 si une arête relie deux variables, 0 sinon.',
-      lecon: APD.r(['noms_variables <- c("C", "D", "H", "Hy", "I", "S")', 'nb_variables <- length(noms_variables)', 'aretes <- matrix(data=1, nrow=nb_variables, ncol=nb_variables)', 'colnames(aretes) <- noms_variables', 'rownames(aretes) <- noms_variables',
-        '# Diagonale de la matrice à 0 car les variables ne s\'influencent pas elles-mêmes', 'diag(aretes) <- 0'])
-        + '<p><code>matrix(data=1, …)</code> met 1 dans toutes les cases. <code>diag(m) &lt;- 0</code> met à 0 la <b>diagonale</b>, les cases m[i, i]. Le notebook lit les noms dans les données, avec <code>names(diabete)</code> et <code>ncol(diabete)</code> : le jeu diabète arrive plus loin.</p>',
-      q: { p: 'Que vaut sum(aretes) ?', saisie: {
-        verifier: APD.nombre(30, 0, 'Compte les 1 : 6 × 6 cases, moins celles de la diagonale.'), aide: 'un nombre', essai: '30',
-        ex: '36 cases, dont les 6 de la diagonale mises à 0 : <code>sum(aretes)</code> vaut 30.' } },
-      async scene(S, r) {
-        const o = { x: 170, y: 80, cw: 62, ch: 42, wNom: 60, lignes: NV, cols: NV, taille: 18 };
-        const fini = r.repondu && !r.anim;
-        S.dessine(grille(NV.map((_, i) => NV.map((_, j) => (fini && i === j ? 0 : 1))), { ...o, rouge: fini ? NV.map((_, i) => `${i + 1}-${i + 1}`) : [] }));
-        if (!r.repondu) return S.dessine(T(740, 200, 'diag(aretes) <- 0', gras(16, C1, MONO)) + T(740, 232, 'que devient la grille ?', gras(15, GRIS)));
-        if (r.anim) for (let i = 1; i <= 6; i++) {
-          const [cx, cy] = caseG(o, i, i);
-          S.dessine(`<g><rect x="${cx - o.cw / 2 + 2}" y="${cy - o.ch / 2 + 2}" width="${o.cw - 4}" height="${o.ch - 4}" rx="7" fill="#fdebea" stroke="${ROUGE}" stroke-width="2"/>${T(cx, cy + 6.5, '0', `font-size="18" font-weight="700" fill="${ROUGE}" ${MONO}`)}</g>`);
-          await S.pause(250);
-        }
-        S.dessine(T(770, 190, '36 cases − 6 zéros', gras(16, GRIS)) + T(770, 230, 'sum(aretes) → [1] 30', gras(16, C1, MONO)));
-      } },
-
-    { titre: 'Le data.frame', source: 'S8 tests multiples · partie 3',
-      texte: 'Un jeu de données se range dans un <b>data.frame</b> (tableau de données).',
-      lecon: H.def('data.frame(nom1 = v1, nom2 = v2) :', 'un tableau dont chaque colonne est un vecteur nommé, toutes de même longueur ; une ligne = un individu. <code>d$nom</code> sort une colonne, qui est un vecteur.')
-        + APD.r(['alpha <- 0.05', 'm <- c(2,5,10,20,50,100)', 'd <- data.frame(m=m, seuil_Bonferroni=alpha/m)', 'd'],
-          ['    m seuil_Bonferroni', '1   2           0.0250', '2   5           0.0100', '3  10           0.0050', '4  20           0.0025', '5  50           0.0010', '6 100           0.0005'])
-        + '<p>Le notebook affiche ce tableau sans le ranger ; on l\'a appelé <code>d</code>. <code>alpha/m</code> divise 0,05 par chaque valeur de m : c\'est le seuil de Bonferroni du monde 7.</p>',
-      q: { p: 'Que renvoie d$seuil_Bonferroni[3] ?', saisie: {
-        verifier: APD.nombre(0.005, 1e-9, 'd$seuil_Bonferroni est un vecteur ; [3] prend sa 3e case.'), aide: 'un nombre', essai: '0.005',
-        ex: '<code>d$seuil_Bonferroni</code> est la colonne des seuils ; sa 3e case vaut <code>[1] 0.005</code>, soit 0,05 / 10. On l\'obtient aussi par <code>d[3, 2]</code>, comme dans une matrice.' } },
-      scene(S, r) {
-        const o = { x: 250, y: 110, cw: 180, ch: 36, wNom: 60, lignes: ['1', '2', '3', '4', '5', '6'], cols: ['m', 'seuil_Bonferroni'], taille: 18 };
-        const cases = [[2, '0.0250'], [5, '0.0100'], [10, '0.0050'], [20, '0.0025'], [50, '0.0010'], [100, '0.0005']];
-        S.dessine(entete(o, 2) + grille(cases, r.repondu ? { ...o, colOn: 2, on: ['3-2'] } : o));
-        S.dessine(T(450, 360, r.repondu ? 'd$seuil_Bonferroni[3]  →  [1] 0.005' : 'd$seuil_Bonferroni : la colonne, un vecteur', gras(17, r.repondu ? C1 : GRIS, MONO)));
-      } },
-
-    { titre: 'Lire un fichier : readRDS et str', source: 'Chapitre 3 · étape 1',
-      texte: 'Les données du Chapitre 3 sont dans un fichier. On les charge, puis on regarde comment elles sont faites.',
-      lecon: '<p><code>readRDS("fichier.rds")</code> lit un objet R enregistré dans un fichier. <code>str(d)</code> (structure) décrit un objet : sa nature, ses dimensions, puis chaque colonne.</p>'
-        + APD.r(["diabete <- readRDS('./Diabete_dataset.rds')", 'str(diabete)'], ["'data.frame':   10000 obs. of  6 variables:", ' $ C : Factor w/ 2 levels "OUI","NON": 1 1 1 2 1 1 2 1 2 2 ...', ' $ D : Factor w/ 2 levels "OUI","NON": 1 1 1 2 1 1 2 1 2 2 ...',
-          ' $ H : Factor w/ 2 levels "OUI","NON": 2 2 2 2 2 2 2 2 2 2 ...', ' $ Hy: Factor w/ 2 levels "OUI","NON": 2 2 2 2 1 2 2 2 2 2 ...', ' $ I : Factor w/ 2 levels "OUI","NON": 1 2 2 2 2 2 1 1 2 2 ...', ' $ S : Factor w/ 2 levels "OUI","NON": 1 1 1 2 1 1 2 1 2 2 ...'])
-        + '<p><code>obs.</code> : les lignes (observations) ; <code>variables</code> : les colonnes. <code>Factor w/ 2 levels "OUI","NON"</code> : la colonne est un <b>facteur</b> (factor), une variable qualitative à 2 modalités (levels). R code OUI par 1 et NON par 2, d\'où les <code>1 1 1 2 …</code>.</p>',
-      q: { p: 'Combien de patients (de lignes) contient diabete ?', saisie: {
-        verifier: APD.nombre(10000, 0, 'Lis la 1re ligne de la sortie de str : le nombre d\'obs.'), aide: 'un nombre', essai: '10000',
-        ex: '<code>10000 obs. of  6 variables</code> : 10 000 patients décrits par 6 variables qualitatives, C, D, H, Hy, I et S. <code>nrow(diabete)</code> le donnerait aussi.' } },
-      async scene(S, r) {
-        const o = { x: 30, y: 30, w: 840, taille: 14 };
-        await rcons(S, ["> diabete <- readRDS('./Diabete_dataset.rds')", '> str(diabete)', "'data.frame':   10000 obs. of  6 variables:", ' $ C : Factor w/ 2 levels "OUI","NON": 1 1 1 2 1 1 2 1 2 2 ...', ' $ D : Factor w/ 2 levels "OUI","NON": 1 1 1 2 1 1 2 1 2 2 ...',
-          ' $ H : Factor w/ 2 levels "OUI","NON": 2 2 2 2 2 2 2 2 2 2 ...', ' $ Hy: Factor w/ 2 levels "OUI","NON": 2 2 2 2 1 2 2 2 2 2 ...', ' $ I : Factor w/ 2 levels "OUI","NON": 1 2 2 2 2 2 1 1 2 2 ...', ' $ S : Factor w/ 2 levels "OUI","NON": 1 1 1 2 1 1 2 1 2 2 ...'], o, false);
-        if (!r.repondu) return;
-        const g = S.dessine(`<g>${surligne(o, 2, 16, 21)}${surligne(o, 2, 31, 42, '#34d399')}${surligne(o, 3, 7, 13, '#7dd3fc')}`
-          + T(250, 320, '10000 obs. : 10 000 lignes', gras(16, ORANGE)) + T(500, 320, '6 variables : 6 colonnes', gras(16, VERT)) + T(740, 320, 'Factor : qualitative', gras(16, BLEU)) + '</g>');
-        if (r.anim) await S.apparait(g, 400);
-      } },
-
-    { titre: 'Compter les modalités : summary', source: 'Chapitre 3 · étape 1',
-      texte: 'Combien de patients ont chaque modalité ?',
-      lecon: H.def('summary(d) :', 'résume chaque colonne du data.frame. Pour un facteur, il compte chaque modalité, comme <code>table</code>.')
-        + APD.r(['summary(diabete)'], ['   C          D          H          Hy         I          S       ', ' OUI:4889   OUI:5025   OUI: 547   OUI:1861   OUI: 846   OUI:4694  ', ' NON:5111   NON:4975   NON:9453   NON:8139   NON:9154   NON:5306  ']),
-      q: { p: 'Combien de patients ont S = OUI ?', saisie: {
-        verifier: APD.nombre(4694, 0, 'Dans la sortie de summary, lis la colonne S, ligne OUI.'), aide: 'un nombre', essai: '4694',
-        ex: 'Colonne S : <code>OUI:4694</code> et <code>NON:5306</code>, qui font bien 10 000. <code>table(diabete$S)</code> donnerait les mêmes effectifs.' } },
-      async scene(S, r) {
-        const y0 = 70, h = 240, base = y0 + h;
-        let s = `<rect x="610" y="20" width="16" height="16" rx="3" fill="${C1}"/>${T(632, 33, 'OUI', gras(13, ENCRE, 'text-anchor="start"'))}<rect x="690" y="20" width="16" height="16" rx="3" fill="#dfe5ee"/>${T(712, 33, 'NON', gras(13, ENCRE, 'text-anchor="start"'))}`;
-        NV.forEach((v, i) => {
-          const x = 120 + i * 120, ho = DIAB_OUI[i] / 10000 * h, cache = v === 'S' && !r.repondu, vu = v === 'S' && r.repondu;
-          s += `<rect x="${x}" y="${y0}" width="74" height="${h - ho}" fill="#dfe5ee" stroke="${vu ? ORANGE : 'none'}" stroke-width="3"/>`
-            + `<rect x="${x}" y="${base - ho}" width="74" height="${ho}" fill="${cache ? PALE : C1}" stroke="${vu ? ORANGE : 'none'}" stroke-width="3"/>`
-            + T(x + 37, base + 26, v, gras(17, ENCRE, MONO)) + T(x + 37, base - ho - 8, cache ? '?' : DIAB_OUI[i], gras(14, vu ? ORANGE : ENCRE));
-        });
-        S.dessine(`<g>${s}</g>`);
-        if (r.repondu) S.dessine(T(450, 378, 'colonne S : OUI:4694, NON:5306', gras(16, C1, MONO)));
-      } },
-
-    { titre: 'Les premières lignes : head', source: 'Chapitre 3 · étape 1',
-      texte: 'Pour voir les données elles-mêmes, on affiche le début du tableau.',
-      lecon: H.def('head(d) :', 'affiche les 6 premières lignes. Les numéros à gauche sont les noms des lignes.')
-        + APD.r(['head(diabete)'], ['    C   D   H  Hy   I   S', '1 OUI OUI NON NON OUI OUI', '2 OUI OUI NON NON NON OUI', '3 OUI OUI NON NON NON OUI', '4 NON NON NON NON NON NON', '5 OUI OUI NON OUI NON OUI', '6 OUI OUI NON NON NON OUI'])
-        + '<p>Une case se lit comme dans une matrice, <code>diabete[5, 4]</code>, ou comme la case d\'une colonne, <code>diabete$Hy[5]</code>. Le notebook, affiché par Jupyter, aligne les colonnes un peu autrement ; le contenu est le même.</p>',
-      q: { p: 'Clique sur la case diabete$Hy[5].', o: [
-        ['OUI', true, 'Colonne Hy, ligne 5 : OUI. R affiche [1] OUI puis Levels: OUI NON, car la colonne est un facteur.', 'h5-4'],
-        ['NON (ligne 4)', false, 'C\'est diabete$Hy[4] : ligne 4. Le [5] désigne la 5e case de la colonne Hy.', 'h4-4'],
-        ['NON (colonne I)', false, 'C\'est diabete$I[5] : la colonne I est à droite de Hy. diabete$Hy prend la colonne Hy.', 'h5-5'],
-        ['OUI (colonne S)', false, 'C\'est diabete$S[5]. Le nom après le $ choisit la colonne : ici Hy.', 'h5-6']] },
-      scene(S, r) {
-        const o = { x: 190, y: 90, cw: 80, ch: 40, wNom: 50, lignes: ['1', '2', '3', '4', '5', '6'], cols: NV, taille: 17, k: (i, j) => `h${i}-${j}` };
-        S.dessine(entete(o, 6) + grille(DIAB10.slice(0, 6), r.repondu ? { ...o, colOn: 4, on: ['5-4'] } : o));
-        if (r.repondu) S.dessine(T(450, 370, 'diabete$Hy[5]  →  [1] OUI   (Levels: OUI NON)', gras(16, C1, MONO)));
-      } },
-
-    { titre: 'Filtrer des lignes', source: 'Chapitre 3 · étape 2',
-      texte: 'Le Chapitre 3 étudie séparément les patients D = OUI et D = NON. Il faut donc <b>garder certaines lignes</b>.',
-      lecon: '<p>Comme pour un vecteur (niveau 2), une condition entre crochets garde ce qui vaut TRUE. Dans un data.frame, la condition se met <b>avant la virgule</b> (elle choisit les lignes), et rien après (toutes les colonnes).</p>'
-        + APD.r(['# Echantillonnage du jeu de données.', 'diabeteDoui <- diabete[diabete$D == "OUI",]', 'head(diabeteDoui)'], ['    C   D   H  Hy   I   S', '1 OUI OUI NON NON OUI OUI', '2 OUI OUI NON NON NON OUI', '3 OUI OUI NON NON NON OUI', '5 OUI OUI NON OUI NON OUI', '6 OUI OUI NON NON NON OUI', '8 OUI OUI NON NON OUI OUI'])
-        + '<p>Les lignes 4 et 7 ont disparu : D y vaut NON. Les lignes gardent leur numéro d\'origine. <code>nrow(diabeteDoui)</code> vaut 5025.</p>',
-      q: { p: 'Écris le code qui garde les patients qui ont S = OUI, avec toutes les colonnes.', saisie: {
-        verifier: APD.codeR(['diabete[diabete$S == "OUI", ]', 'diabete["OUI" == diabete$S, ]'], 'Le data.frame, puis entre crochets : la condition sur la colonne S, une virgule, et rien après.'),
-        aide: 'd[condition, ]', essai: 'diabete[diabete$S == "OUI", ]',
-        ex: '<code>diabete[diabete$S == "OUI", ]</code> garde 4694 lignes, le nombre donné par summary. Sans la virgule, R chercherait des colonnes.' } },
-      async scene(S, r) {
-        const o = { x: 180, y: 70, cw: 72, ch: 27, wNom: 50, lignes: DIAB10.map((_, i) => String(i + 1)), cols: NV, taille: 15, tailleCol: 15 };
-        const non = DIAB10.map((l, i) => (l[5] === 'NON' ? i + 1 : 0)).filter(Boolean);
-        const off = r.repondu ? non.flatMap(i => NV.map((_, j) => `${i}-${j + 1}`)) : [];
-        S.dessine(entete(o, 6) + grille(DIAB10, { ...o, colOn: 6, off }));
-        if (!r.repondu) return S.dessine(T(790, 200, 'garder les lignes', gras(15, GRIS)) + T(790, 224, 'où S vaut OUI', gras(15, GRIS)));
-        const g = S.dessine(`<g>${T(770, 52, 'S == "OUI"', gras(13, GRIS, MONO))}${DIAB10.map((l, i) => T(770, o.y + i * o.ch + 19, l[5] === 'OUI' ? 'TRUE' : 'FALSE', gras(13, l[5] === 'OUI' ? VERT : ROUGE, MONO))).join('')}`
-          + T(450, 375, 'nrow(diabete[diabete$S == "OUI", ])  →  [1] 4694', gras(15, C1, MONO)) + '</g>');
-        if (r.anim) await S.apparait(g, 400);
-      } },
-
-    { titre: 'Pour chaque élément : sapply', source: 'S8 tests multiples · partie 13',
-      texte: 'Répéter un calcul sur chaque élément d\'un vecteur peut s\'écrire en une ligne, sans boucle.',
-      lecon: H.def('sapply(v, f) :', 'applique la fonction f à <b>chaque élément</b> de v et rassemble les résultats dans un vecteur. f s\'écrit souvent sur place, sans nom : <code>function(x) …</code>.')
-        + APD.r(['p_binom <- sapply(', '  x,', '  function(xj)', '    binom.test(xj, n, p = p0, alternative = "two.sided")$p.value', ')'])
-        + '<p>Le notebook fait un test (binom.test) pour chaque élément de x et garde chaque p-valeur. Avec le sabot du niveau 3 :</p>'
-        + APD.r(['sapply(c(1, 4, 6), function(nb) length(creationSabot(jeu, nb)))'], ['[1]  52 208 312'])
-        + '<p><code>vapply</code> fait la même chose en précisant le type du résultat.</p>',
-      q: { p: 'Que renvoie sapply(c(1, 2), function(nb) length(creationSabot(jeu, nb))) ?', o: [
-        ['[1]  52 104', true, 'Un résultat par élément : 1 jeu donne 52 cartes, 2 jeux en donnent 104.'],
-        ['[1] 156', false, 'sapply n\'additionne pas : il rend un résultat par élément de c(1, 2), soit 52 et 104.'],
-        ['[1] 1 2', false, 'sapply rend ce que renvoie la fonction pour chaque élément, pas les éléments eux-mêmes : 52 et 104.']] },
-      async scene(S, r) {
-        const gi = { x: 90, y: 165, cw: 76, ch: 54, taille: 24 }, gs = { x: 690, y: 165, cw: 90, ch: 54, taille: 24 };
-        S.dessine(T(166, 145, 'c(1, 2)', gras(15, GRIS, MONO)) + rangee([1, 2], gi) + machine(300, 120, 330, 140, 'function(nb)', 'length(creationSabot(jeu, nb))')
-          + D.fleche(250, 192, 296, 192, { couleur: C1 }) + D.fleche(634, 192, 684, 192, { couleur: C1 }) + T(780, 145, 'résultats', gras(15, GRIS)));
-        const fin = () => S.dessine(rangee([52, 104], { ...gs, vert: [1, 2] }) + T(450, 330, '[1]  52 104', gras(22, C1, `${MONO} xml:space="preserve"`)));
-        if (!r.repondu) return S.dessine(rangee(['?', '?'], gs));
-        if (!r.anim) return fin();
-        for (let k = 0; k < 2; k++) {
-          const t = S.dessine(`<g>${T(0, 9, k + 1, gras(24, ORANGE, MONO))}</g>`), x0 = 128 + k * 76;
-          await S.tween(500, u => t.setAttribute('transform', `translate(${x0 + (465 - x0) * u} 192)`));
-          t.setAttribute('opacity', 0);
-          S.dessine(rangee([[52, 104][k]], { ...gs, x: gs.x + k * gs.cw, vert: [1], rangs: false }));
-          await S.pause(250);
-        }
-        fin();
-      } },
-
-    { titre: 'Pour chaque ligne ou colonne : apply', source: 'Chapitre 3 · étape 2',
-      texte: 'Pour une matrice, on applique une fonction à chaque ligne ou à chaque colonne.',
-      lecon: H.def('apply(m, 1, f) et apply(m, 2, f) :', 'applique f à chaque <b>ligne</b> (1) ou à chaque <b>colonne</b> (2) de m.')
-        + APD.r(['apply(tab_souris, 1, sum)'], ['  Contrôle Traitement ', '        32         23 '])
-        + '<p>Le Chapitre 3 fait un test sur chaque colonne d\'une matrice de paires de variables : <code>apply(paires, 2, function(x) indepTest(x[1], x[2], diabete))</code>.</p>',
-      q: { p: 'Écris le code qui calcule le total de chaque colonne de tab_souris.', saisie: {
-        verifier: APD.codeR(['apply(tab_souris, 2, sum)', 'apply(tab_souris, 2, function(x) sum(x))'], 'apply, puis la matrice, le numéro qui désigne les colonnes, et la fonction sum.'),
-        aide: 'apply(matrice, …, …)', essai: 'apply(tab_souris, 2, sum)',
-        ex: '<code>apply(tab_souris, 2, sum)</code> renvoie <code>Présente 40 Absente 15</code> : 40 souris avec tumeur, 15 sans.' } },
-      async scene(S, r) {
-        const o = { ...GTS, x: 160, y: 110, cw: 130, ch: 60, indices: false, taille: 26 };
-        S.dessine(grille(TAB, o));
-        S.dessine(`<g>${[32, 23].map((v, i) => D.fleche(580, o.y + i * o.ch + 30, 640, o.y + i * o.ch + 30, { couleur: VERT }) + T(675, o.y + i * o.ch + 38, v, gras(24, VERT, MONO))).join('')}`
-          + T(675, 92, 'apply(…, 1, sum)', gras(13, VERT, MONO)) + '</g>');
-        if (!r.repondu) return S.dessine(T(450, 330, '1 : chaque ligne →      2 : chaque colonne ↓', gras(16, GRIS)));
-        const g = S.dessine(`<g>${[40, 15].map((v, j) => { const x = o.x + o.wNom + j * o.cw + o.cw / 2;
-          return D.fleche(x, 236, x, 270, { couleur: ORANGE }) + T(x, 302, v, gras(24, ORANGE, MONO)); }).join('')}${T(450, 360, 'apply(tab_souris, 2, sum)', gras(17, ORANGE, MONO))}</g>`);
-        if (r.anim) await S.apparait(g, 450);
-      } },
-
-    { titre: 'Toutes les paires : combn', source: 'Chapitre 3 · étape 2',
-      texte: 'Pour tester chaque paire de variables, le Chapitre 3 fabrique d\'abord la liste de toutes les paires.',
-      lecon: H.def('combn(v, k) :', 'toutes les façons de choisir k éléments de v, sans tenir compte de l\'ordre ; R range une combinaison par <b>colonne</b>.')
-        + APD.r(['paires <- combn(noms_variables, 2)', 'paires[, 1]', 'paires[, 2]'], ['[1] "C" "D"', '[1] "C" "H"'])
-        + '<p>Chaque colonne de paires est une paire de variables ; c\'est sur ces colonnes que travaille <code>apply(paires, 2, …)</code>.</p>',
-      q: { p: 'Combien de colonnes a paires ? (6 variables, des paires sans ordre)', saisie: {
-        verifier: APD.nombre(15, 0, 'Chaque variable s\'associe aux 5 autres, et chaque paire est comptée deux fois.'), aide: 'un nombre', essai: '15',
-        ex: '6 × 5 / 2 = 15 paires : <code>ncol(paires)</code> vaut 15, de C–D à I–S.' } },
-      async scene(S, r) {
-        const P = NV.map((_, i) => [450 + 140 * Math.cos(-Math.PI / 2 + i * Math.PI / 3), 205 + 140 * Math.sin(-Math.PI / 2 + i * Math.PI / 3)]);
-        const noeuds = () => NV.map((v, i) => APD.noeud(P[i][0], P[i][1], v, { r: 28, fond: '#e6f4f1', couleur: C1 })).join('');
-        if (!r.repondu) { S.dessine(noeuds()); S.dessine(T(760, 205, 'combien de paires ?', gras(16, GRIS))); return; }
-        const paires = [];
-        for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) paires.push([i, j]);
-        if (!r.anim) S.dessine(paires.map(([i, j]) => APD.arc(P[i], P[j], { r: 28, couleur: PALE, ep: 2.5 })).join(''));
-        S.dessine(noeuds());
-        if (r.anim) {
-          const lab = S.dessine(`<g>${T(0, 0, '', gras(16, ORANGE))}</g>`);
-          for (let n = 0; n < paires.length; n++) {
-            const [i, j] = paires[n];
-            S.dessine(APD.arc(P[i], P[j], { r: 28, couleur: PALE, ep: 2.5 }));
-            lab.innerHTML = T(760, 205, `colonne ${n + 1} : ${NV[i]} – ${NV[j]}`, gras(16, ORANGE));
-            await S.pause(160);
-          }
-          lab.innerHTML = '';
-        }
-        await rcons(S, ['> ncol(paires)', '[1] 15'], { x: 680, y: 150, w: 190, taille: 15 }, false);
-        S.dessine(T(130, 205, '15 paires', gras(20, C1)));
-      } },
+    { titre: 'La valeur par défaut d\'un texte',
+      q: { p: 'Que fait <code>test_variance_mu_connue(x = exo1, mu = 50, sigma0_carre = 100)</code>, sans alternative ?', colonne: true, o: [
+        ['Elle prend alternative = "two.sided" et passe par le dernier else : p-value 0,0384.', true, 'La valeur par défaut "two.sided" n\'est ni "less" ni "greater" : le dernier else est pris.'],
+        ['Une erreur : il manque l\'argument alternative.', false, 'alternative a une valeur par défaut, "two.sided" : on peut l\'omettre.'],
+        ['Elle prend la 1re branche, "less" : p-value 0,0192.', false, 'Le premier test, alternative == "less", est FALSE pour "two.sided".'],
+        ['Elle teste les trois cas et affiche trois p-valeurs.', false, 'Le premier test vrai l\'emporte : une seule branche est calculée.']] },
+      scene: (S, r) => S.dessine(orga('alternative = "two.sided"', [['== "less"', '…'], ['sinon, "greater"', '…'], ['sinon', 'p = 0.0384']], r.repondu ? 2 : null)) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu sais ranger des données dans une liste, une matrice ou un data.frame, en sortir ce qu\'il faut, et appliquer une fonction à chaque élément.'
-        + H.cle('<code>list(a = …, b = …)</code> et <code>res$a</code> ; <code>matrix(v, nrow = …)</code> remplit par colonnes, sauf avec <code>byrow = TRUE</code> ; <code>m[i, j]</code> : la ligne d\'abord, <code>m[i, ]</code> une ligne, <code>m[, j]</code> une colonne ; '
-          + '<code>nrow</code>, <code>ncol</code>, <code>rownames</code>, <code>colnames</code>, <code>diag</code> ; <code>data.frame</code> et <code>d$colonne</code> ; <code>readRDS</code>, <code>str</code>, <code>summary</code>, <code>head</code> ; <code>d[condition, ]</code> garde des lignes ; '
-          + '<code>sapply(v, f)</code> : f sur chaque élément ; <code>apply(m, 1 ou 2, f)</code> : sur chaque ligne ou colonne ; <code>combn(v, k)</code> : une combinaison par colonne.'),
-      async scene(S) { await troisObjets(S, false); } }
+      texte: 'Tu sais écrire et lire des fonctions, et décider avec if / else : c\'est ainsi qu\'on écrit un test quand R n\'en a pas.'
+        + H.cle('<code>nom &lt;- function(a, b = 6) { … return(résultat) }</code> : arguments entre parenthèses, corps entre accolades, <code>return</code> renvoie ; un argument non donné prend sa valeur par défaut. '
+          + '<code>if (condition) { … } else if (…) { … } else { … }</code> : la condition est une seule valeur TRUE / FALSE, le premier test vrai l\'emporte ; un texte se compare avec <code>==</code>, entre guillemets.'),
+      scene: (S) => rcons(S, ['> sabot_t2 <- actuSabot(sabot_t1)', '> if (res$p.value < alpha) {', '+   "Rejet de H0"', '+ } else {', '+   "H0 n\'est pas rejetée"', '+ }', '[1] "Rejet de H0"'], { x: 140, y: 60, w: 620, taille: 16 }) }
   ]
 });
 
 /* =====================================================================
-   Niveau 5 · Les lois dans R — le nom des fonctions (d, p, q, r + loi), dnorm = hauteur, pnorm = aire à gauche,
-   lower.tail = FALSE = aire à droite, deux queues, qnorm = inverse, moyenne et écart-type, rnorm, pbinom et k − 1,
-   lois à degrés de liberté (qt, qchisq), lire la sortie de t.test, res$p.value, décision, packages.
-   S5a parties 1, 6 et 8, S6 parties 2 et 3, S6b parties 1 et 2, S7, S8, Chapitre 3. Sorties vérifiées avec Rscript.
+   Niveau 5 · Répéter sans recopier — order, seq_len, logical, for, break (procédure de Holm), la boucle dans une
+   fonction, sapply, combn, apply sur les colonnes. Nouveau : boucles, sapply / apply, combn.
+   Rappel : fonctions, si, données, calcul. Acquis : vecteurs, résumés, indices.
    ===================================================================== */
-const LOIS = ['norm', 'binom', 't', 'chisq', 'f', 'exp'];
-const NOMS_LOIS = ['normale', 'binomiale', 'Student', 'khi-deux', 'Fisher', 'exponentielle'];
-const EXISTE = { d: ['norm'], p: ['norm', 'binom', 't', 'chisq', 'f'], q: ['norm', 't', 'chisq', 'f'], r: ['norm', 'binom', 'exp'] };
-/* set.seed(42) ; x <- rnorm(30, mean=0.5, sd=1) (arrondis à 3 décimales) */
-const X30 = [1.871, -0.065, 0.863, 1.133, 0.904, 0.394, 2.012, 0.405, 2.518, 0.437, 1.805, 2.787, -0.889, 0.221, 0.367, 1.136, 0.216, -2.156, -1.94, 1.82,
-  0.193, -1.281, 0.328, 1.715, 2.395, 0.07, 0.243, -1.263, 0.96, -0.14];
-const fT29 = x => APD.loi.dt(x, 29);
-const SORTIE_T = ['', '        One Sample t-test', '', 'data:  x', 't = 2.4814, df = 29, p-value = 0.01913', 'alternative hypothesis: true mean is not equal to 0', '95 percent confidence interval:', ' 0.09995165 1.03722202', 'sample estimates:', 'mean of x ', '0.5685868 '];
-function quatreLettres(S) {
-  const R = RN, x1 = R.X(1), y1 = R.Y(fN(1));
-  return S.dessine(`<g>${R.svg}${R.aire(fN, -4, 1, { couleur: BLEU, opacite: 0.22 })}${R.courbe(fN)}`
-    + `<path d="M${x1} ${R.base}V${y1}" stroke="${ORANGE}" stroke-width="5" stroke-linecap="round"/>${D.fleche(x1 + 60, R.base + 34, x1 + 4, R.base + 6, { couleur: VERT })}`
-    + X30.slice(0, 14).map(v => `<circle cx="${R.X(v - 0.5)}" cy="${R.base - 7}" r="5" fill="${ENCRE}" opacity=".7"/>`).join('')
-    + `<rect x="620" y="56" width="262" height="128" rx="12" fill="#fff" stroke="${PALE}" stroke-width="2"/>`
-    + T(636, 84, 'd : une hauteur', gras(16, ORANGE, 'text-anchor="start"')) + T(636, 112, 'p : une aire à gauche', gras(16, BLEU, 'text-anchor="start"'))
-    + T(636, 140, 'q : la valeur x d\'une aire', gras(16, VERT, 'text-anchor="start"')) + T(636, 168, 'r : des tirages au hasard', gras(16, ENCRE, 'text-anchor="start"')) + '</g>');
+const NOMS6 = ['C', 'D', 'H', 'Hy', 'I', 'S'];
+const PAIRES = []; for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) PAIRES.push([a, b]);
+function graphe(o = {}) {
+  const cx = 450, cy = 190, R = 128;
+  const pos = NOMS6.map((_, k) => [cx + R * Math.cos(-Math.PI / 2 + k * Math.PI / 3), cy + R * Math.sin(-Math.PI / 2 + k * Math.PI / 3)]);
+  const n = o.n ?? 15, on = new Set(o.on || []);
+  let h = '';
+  PAIRES.slice(0, n).forEach(([a, b], k) => { const lum = on.has(k + 1); h += `<path d="M${pos[a][0]} ${pos[a][1]}L${pos[b][0]} ${pos[b][1]}" stroke="${lum ? ORANGE : '#7fb8ae'}" stroke-width="${lum ? 4.5 : 2.5}" stroke-linecap="round"/>`; });
+  pos.forEach(([x, y], k) => { h += `<circle cx="${x}" cy="${y}" r="26" fill="#fff" stroke="${C1}" stroke-width="3"/>` + T(x, y + 6, NOMS6[k], gras(17, ENCRE, MONO)); });
+  return `<g>${h}</g>`;
 }
+const HOLM = [0.005, 0.005556, 0.00625, 0.007143, 0.008333, 0.01, 0.0125, 0.016667, 0.025, 0.05];
+const L_HOLM = ['holm_decision <- function(p, alpha=0.05) {', '  m <- length(p)', '  ord <- order(p)', '  ps <- p[ord]', '  threshold <- alpha/(m-seq_len(m)+1)', '  reject_sorted <- logical(m)',
+  '  for (i in seq_len(m)) {', '    if (ps[i] <= threshold[i]) reject_sorted[i] <- TRUE else break', '  }', '  reject <- logical(m); reject[ord] <- reject_sorted', '  data.frame(test=seq_len(m), p_value=p, reject=reject)', '}'];
+const L_HS = ['holm_sidak_decision <- function(p, alpha=0.05) {', '  m <- length(p)', '  ord <- order(p)', '  ps <- p[ord]', '  remaining <- m-seq_len(m)+1', '  threshold <- 1-(1-alpha)^(1/remaining)',
+  '  reject_sorted <- logical(m)', '  for (i in seq_len(m)) {', '    if (ps[i] <= threshold[i]) reject_sorted[i] <- TRUE else break', '  }', '  reject <- logical(m); reject[ord] <- reject_sorted', '  data.frame(test=seq_len(m), p_value=p, reject=reject)', '}'];
+const L_TRIOS = 'trios <- apply(paires, 2, function(x) rbind(x[1], x[2], setdiff(noms_variables, x)), simplify=F)';
+const SCRIPT5 = [
+  [-1, '# Déjà rangés : p (10 p-valeurs), alpha, m, diabete'],
+  [1, 'remaining <- m-seq_len(m)+1'], [1, 'threshold <- 1-(1-alpha)^(1/remaining)'], [1, 'reject_sorted <- logical(m)'], [1, 'for (i in seq_len(m)) {'], [1, '  if (ps[i] <= threshold[i]) reject_sorted[i] <- TRUE else break'], [1, '}'],
+  [2, 'holm_decision <- function(p, alpha=0.05) { … }'], [2, 'holm_decision(p,alpha)$reject'],
+  [3, 't(sapply(c(25, 50, 100, 200, 500), compute_power))'],
+  [4, 'noms_variables <- names(diabete)'], [4, 'paires <- combn(noms_variables, 2)'],
+  [5, L_TRIOS], [5, 'triplets <- do.call(cbind, trios)']
+];
+const panneau5 = script(SCRIPT5, r => [
+  fait(r, 1) && H.champ('reject_sorted', 'TRUE TRUE puis FALSE', neuf(r, 1)),
+  fait(r, 2) && H.champ('Holm', '2 tests rejetés', neuf(r, 2)),
+  fait(r, 3) && H.champ('puissance', '0,32 … 0,9997', neuf(r, 3)),
+  fait(r, 4) && H.champ('paires', '15 colonnes', neuf(r, 4)),
+  fait(r, 5) && H.champ('triplets', '3 lignes × 60 colonnes', neuf(r, 5))]);
 
 JEU.niveau('m1-n5', {
-  panneauTitre: 'Le dossier',
-  description: 'La courbe en cloche avec des aires qui se remplissent, des barres de loi binomiale et la sortie d\'un test de Student à lire',
-  astuce: 'Pour chaque fonction, demande-toi : hauteur (d), aire à gauche (p), valeur pour une aire (q) ou tirages (r) ? Flèches ← → pour avancer ou reculer.',
-  panneau: dossier([
-    { type: 'paquet', titre: 'Les quatre lettres', sous: 'devant le nom de la loi', items: [
-      [2, false, 'd…', 'la hauteur de la courbe (densité)'], [3, false, 'p…', 'l\'aire à gauche : P(X ≤ x)'], [4, false, 'lower.tail = FALSE', 'l\'aire à droite : P(X > x)'],
-      [6, false, 'q…', 'l\'inverse : la valeur x d\'une aire'], [8, false, 'r…', 'des tirages au hasard']] },
-    { type: 'data', titre: 'Repères', sous: 'loi normale N(0, 1)', items: [
-      [2, true, 'dnorm(0)', '0.3989423'], [3, false, 'pnorm(1.96)', '0.9750021'], [6, false, 'qnorm(0.975)', '1.959964'], [6, true, 'qnorm(0.95)', '1.644854'], [10, false, 'qchisq(0.95, df = 5)', '11.0705']] },
-    { type: 'trame', titre: 'Le test', sous: 't.test de S5a', items: [
-      [11, false, 'statistique', 't = 2.4814'], [11, false, 'loi sous H<sub>0</sub>', 'Student, df = 29'], [11, true, 'p-valeur', '0.01913'], [12, true, 'en R', 'res$p.value'],
-      [13, true, 'décision', 'H<sub>0</sub> rejetée au risque 5 %']] }
-  ], 'Les fonctions des lois s\'afficheront ici.'),
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: [PRE_P, ...L_CP, PRE_DIAB].join('\n') },
+  description: 'Une boucle qui compare des p-valeurs à leurs seuils tour après tour, un calcul répété pour 5 tailles d\'échantillon, les 6 variables du tableau reliées par leurs 15 paires',
+  astuce: 'Une boucle, sapply ou apply font le même calcul pour chaque valeur : écris le calcul une fois, R le répète.',
+  panneau: panneau5,
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Tous les tests du cours finissent sur une loi de probabilité : normale, Student, khi-deux, Fisher, binomiale. R les connaît toutes, avec <b>quatre lettres</b> devant leur nom.
-        <p>Ta mission : savoir quelle fonction écrire pour une hauteur, une aire à gauche, une aire à droite, une valeur critique ou des tirages, puis lire la sortie d'un test jusqu'à la décision.</p>`,
+      texte: `Les tests répètent souvent un même calcul : pour chaque p-valeur, pour chaque taille d'échantillon, pour chaque <b>paire</b> de variables. Recopier la ligne 15 fois est long et source d'erreurs : on la fait <b>répéter</b> par R.
+        <p>Ta mission, dans R :</p>
+        <ul><li>comparer 10 p-valeurs, une par une, à des seuils qui changent (procédures de Holm), avec une <b>boucle</b> ;</li>
+        <li>répéter un calcul de puissance pour 5 tailles d'échantillon en une ligne ;</li>
+        <li>former les 15 paires des 6 variables du tableau diabète, puis, pour chaque paire, les autres variables.</li></ul>`,
       async scene(S, r) {
-        const g = quatreLettres(S);
-        if (r.anim) await S.apparait(g, 700);
+        if (!r.anim) { S.dessine(graphe()); return; }
+        for (let k = 0; k <= 15; k++) { const g = S.dessine(graphe({ n: k })); await S.pause(90); if (k < 15) g.remove(); }
       } },
 
-    { titre: 'Le nom des fonctions', source: 'S6b · parties 1 et 2',
-      texte: 'Le nom d\'une fonction de loi se lit en deux morceaux.',
-      lecon: H.def('Lettre + loi :', 'une lettre, d, p, q ou r, suivie du nom de la loi : <code>norm</code> (normale), <code>binom</code> (binomiale), <code>t</code> (Student), <code>chisq</code> (khi-deux), <code>f</code> (Fisher), <code>exp</code> (exponentielle).')
-        + H.table(['Lettre', 'Ce que la fonction renvoie', 'Dans le cours'], [['d', 'la densité (density) : une hauteur', '<code>dnorm</code>'], ['p', 'une probabilité : une aire à gauche', '<code>pnorm</code>, <code>pbinom</code>, <code>pt</code>, <code>pchisq</code>, <code>pf</code>'],
-          ['q', 'un quantile (quantile) : la valeur x qui laisse une aire donnée à sa gauche', '<code>qnorm</code>, <code>qt</code>, <code>qchisq</code>, <code>qf</code>'], ['r', 'des tirages au hasard (random)', '<code>rnorm</code>, <code>rbinom</code>, <code>rexp</code>']]),
-      q: { p: 'Clique sur la fonction qui donne un quantile de la loi du khi-deux.', o: [
-        ['qchisq', true, 'q pour quantile, chisq pour khi-deux. La session 6 écrit qchisq(0.95, df = length(ni) - 1), qui vaut 11.0705.', 'f-q-chisq'],
-        ['pchisq', false, 'p donne une probabilité (une aire), pas un quantile. Le quantile, c\'est q : qchisq.', 'f-p-chisq'],
-        ['qt', false, 'q donne bien un quantile, mais t est la loi de Student. Le khi-deux s\'écrit chisq : qchisq.', 'f-q-t']] },
-      scene(S, r) {
-        const o = { x: 80, y: 110, cw: 120, ch: 52, wNom: 60, lignes: ['d', 'p', 'q', 'r'], cols: LOIS, taille: 17, tailleCol: 16, k: (i, j) => `f-${'dpqr'[i - 1]}-${LOIS[j - 1]}` };
-        const cases = [...'dpqr'].map(l => LOIS.map(n => (EXISTE[l].includes(n) ? l + n : '')));
-        const off = [];
-        cases.forEach((ligne, i) => ligne.forEach((c, j) => { if (!c) off.push(`${i + 1}-${j + 1}`); }));
-        S.dessine(T(450, 40, 'lettre + loi = nom de la fonction', gras(17, C1)) + NOMS_LOIS.map((n, j) => T(o.x + o.wNom + j * o.cw + o.cw / 2, 74, n, gras(12, GRIS))).join('')
-          + grille(cases, { ...o, off, on: r.repondu ? ['3-4'] : [] }));
-        if (r.repondu) S.dessine(T(450, 365, 'qchisq(0.95, df = 5)  →  [1] 11.0705', gras(17, C1, MONO)));
-      } },
+    { titre: 'La boucle : for',
+      cours: [
+        { texte: '<p>Préparer la boucle : <code>order(p)</code> donne les rangs des p-valeurs de la plus petite à la plus grande, <code>ps &lt;- p[ord]</code> les range dans cet ordre. <code>seq_len(m)</code> vaut 1, 2, …, m. Les seuils de Holm : α / m pour la plus petite, α / (m − 1) pour la suivante… jusqu\'à α.</p>',
+          faire: 'Exécute.', action: { r: 'ord <- order(p)\nps <- p[ord]\nthreshold <- alpha/(m-seq_len(m)+1)\nthreshold' },
+          apres: '<p>10 seuils : 0,005 0,00556 0,00625 … 0,025 0,05.</p>',
+          scene: (S, c) => S.dessine(cases(PV, { x: 110, y: 100, cw: 70, ch: 46, taille: 13, nom: 'ps', fmt: v => String(v) }) + (c.fait ? cases(HOLM, { x: 110, y: 200, cw: 70, ch: 46, taille: 12, rangs: false, nom: 'threshold', fmt: v => String(v) }) : '')) },
+        { texte: '<p><code>for (i in seq_len(m)) { … }</code> répète le corps : i vaut 1, puis 2, …, puis m. On prépare d\'abord <code>reject_sorted &lt;- logical(m)</code> (m fois FALSE), puis on remplit la case i à chaque tour. <code>break</code> arrête la boucle dès qu\'une p-valeur dépasse son seuil.</p>'
+            + H.code(['for (i in seq_len(m)) {', '  if (ps[i] <= threshold[i]) reject_sorted[i] <- TRUE else break', '}']),
+          faire: 'Exécute.',
+          action: { r: 'ord <- order(p)\nps <- p[ord]\nthreshold <- alpha/(m-seq_len(m)+1)\nreject_sorted <- logical(m)\nfor (i in seq_len(m)) {\n  if (ps[i] <= threshold[i]) reject_sorted[i] <- TRUE else break\n}\nreject_sorted' },
+          apres: '<p>Tour 1 : 0,0008 ≤ 0,005, TRUE. Tour 2 : 0,004 ≤ 0,00556, TRUE. Tour 3 : 0,009 &gt; 0,00625 : <code>break</code>, la boucle s\'arrête. Résultat : TRUE TRUE puis 8 FALSE.</p>',
+          async scene(S, c) {
+            S.dessine(cases(PV, { x: 110, y: 80, cw: 70, ch: 46, taille: 13, nom: 'ps', fmt: v => String(v) }) + cases(HOLM, { x: 110, y: 170, cw: 70, ch: 46, taille: 12, rangs: false, nom: 'threshold', fmt: v => String(v) }));
+            const fin = [true, true, false, false, false, false, false, false, false, false];
+            if (!c.fait) { S.dessine(cases(Array(10).fill(false), { x: 110, y: 260, cw: 70, ch: 46, rangs: false, nom: 'reject_sorted' })); return; }
+            for (let k = c.anim ? 0 : 3; k <= 3; k++) {
+              const g = S.dessine(cases(fin.map((v, j) => v && j < k), { x: 110, y: 260, cw: 70, ch: 46, rangs: false, nom: 'reject_sorted', on: k < 3 ? [k + 1] : [] }) + (k === 3 ? T(450, 345, 'tour 3 : 0.009 > 0.00625, break', gras(15, ORANGE, MONO)) : ''));
+              if (k < 3) { await S.pause(550); g.remove(); }
+            }
+          } }
+      ],
+      q: { p: 'Même boucle avec les seuils de Holm-Šidák, déjà calculés dans <code>threshold</code>.', r: {
+        depart: 'ord <- order(p)\nps <- p[ord]\nremaining <- m-seq_len(m)+1\nthreshold <- 1-(1-alpha)^(1/remaining)\nreject_sorted <- logical(m)\n___ (i in ___) {\n  if (ps[i] <= threshold[i]) reject_sorted[___] <- TRUE else break\n}\nreject_sorted',
+        choix: [
+          ['for', ['if', '<code>if</code> attend une condition : <code>i in …</code> n\'en est pas une, erreur de syntaxe.'], ['function', '<code>function</code> attend des arguments : erreur de syntaxe.']],
+          ['seq_len(m)', ['m', 'Un seul tour, avec i = 10 : 0,62 &gt; 0,05, break. Tout reste FALSE.'], ['p', 'i prendrait les p-valeurs elles-mêmes (0,0008…) : ps[0.0008] est vide, et if refuse (argument is of length zero).']],
+          ['i', ['1', 'Chaque tour écrit dans la case 1 : TRUE puis 9 FALSE.'], ['m', 'Chaque tour écrit dans la dernière case : 9 FALSE puis TRUE.']]
+        ],
+        indices: ['Le mot qui répète ; i parcourt 1, 2, …, m ; chaque tour remplit sa propre case.', 'for (i in seq_len(m)) { … reject_sorted[i] … }.'],
+        valeurs: ['sum(reject_sorted)'],
+        ex: 'TRUE TRUE puis 8 FALSE : les seuils de Šidák (0,00512, 0,00568, 0,00639…) donnent ici le même résultat que Holm.' } },
+      scene: (S, r) => S.dessine(cases(PV, { x: 110, y: 100, cw: 70, ch: 46, taille: 13, nom: 'ps', fmt: v => String(v) }) + cases(r.repondu ? [true, true, false, false, false, false, false, false, false, false] : Array(10).fill(false), { x: 110, y: 200, cw: 70, ch: 46, rangs: false, nom: 'reject_sorted' })) },
 
-    { titre: 'd : une hauteur', source: 'S5a · partie 8',
-      texte: 'Commençons par la loi normale centrée réduite N(0, 1), la courbe en cloche centrée en 0.',
-      lecon: H.def('dnorm(x) :', 'la <b>hauteur</b> de la courbe en cloche au point x (la densité). Ce n\'est pas une probabilité : une probabilité est une <b>aire</b> sous la courbe.')
-        + APD.r(['dnorm(0)'], ['[1] 0.3989423'])
-        + '<p>La session 6 s\'en sert pour tracer la courbe sur un histogramme : <code>curve(dnorm(x), add = TRUE, lwd = 2)</code>. S5a donne aussi une moyenne et un écart-type : <code>dnorm(x, m1, sd1)</code>.</p>',
-      q: { p: 'Sur la courbe, clique sur ce que renvoie dnorm(0).', o: [
-        ['La hauteur du sommet', true, 'dnorm(0) = 0,3989 : la hauteur de la courbe au-dessus de x = 0, son sommet.', 'haut'],
-        ['L\'aire à gauche de 0', false, 'Une aire se calcule avec p : pnorm(0). dnorm donne la hauteur de la courbe.', 'aire'],
-        ['Le point 0 sur l\'axe', false, '0 est la valeur qu\'on donne à la fonction ; dnorm renvoie la hauteur de la courbe au-dessus de ce point.', 'axe']] },
-      scene(S, r) {
-        const R = RN, X0 = R.X(0), Y0 = R.Y(fN(0));
-        S.dessine(R.svg + R.aire(fN, -4, 0, { couleur: BLEU, opacite: 0.22, k: 'aire' }) + R.courbe(fN)
-          + `<g data-k="haut"><rect class="cadre" x="${X0 - 14}" y="${Y0}" width="28" height="${R.base - Y0 - 14}" rx="6" fill="#fff" fill-opacity=".01"/><path d="M${X0} ${R.base}V${Y0}" stroke="${ORANGE}" stroke-width="5" stroke-linecap="round"/></g>`
-          + `<g data-k="axe"><circle class="cadre" cx="${X0}" cy="${R.base}" r="11" fill="${VERT}" stroke="#fff" stroke-width="3"/></g>`);
-        if (r.repondu) S.dessine(bulleTxt(X0 + 170, Y0 + 14, 'dnorm(0) = 0.3989423', ORANGE, 16));
-      } },
+    { titre: 'La boucle dans une fonction',
+      cours: [
+        { texte: '<p>Toute la procédure se range dans une fonction, qui renvoie un tableau de données ; <code>$reject</code> en garde la colonne des décisions. La version Šidák :</p>' + H.code(L_HS),
+          faire: 'Exécute.', action: { r: L_HS.join('\n') + '\nholm_sidak_decision(p,alpha)$reject' },
+          apres: '<p>TRUE TRUE puis 8 FALSE : les tests 1 et 2 sont rejetés. <code>reject[ord] &lt;- reject_sorted</code> remet les décisions dans l\'ordre de départ des p-valeurs.</p>',
+          scene: (S, c) => S.dessine(fscene('holm_sidak_decision(p, alpha)', ['seuils de Šidák', 'for (i in seq_len(m)) { … break }', 'data.frame(test, p_value, reject)'], { entree: 'p : 10 p-valeurs', sortie: c.fait ? '$reject : TRUE TRUE FALSE …' : '?' })) }
+      ],
+      q: { p: 'Dans <code>holm_decision</code>, écris la ligne des seuils de Holm, α / (m − i + 1).', r: {
+        depart: L_HOLM.join('\n').replace('  threshold <- alpha/(m-seq_len(m)+1)', '  ___') + '\nholm_decision(p,alpha)$reject',
+        choix: [
+          ['threshold <- alpha/(m-seq_len(m)+1)', ['threshold <- alpha/m-seq_len(m)+1', 'Sans parenthèses, R divise α par m puis retire i et ajoute 1 : seuls les deux premiers seuils restent positifs, et seul le 1er test est rejeté.'], ['threshold <- 1-(1-alpha)^(1/remaining)', 'C\'est le seuil de Šidák, et <code>remaining</code> n\'existe pas dans cette fonction : object \'remaining\' not found.']]
+        ],
+        indices: ['α divisé par le nombre de tests restants, m − i + 1, entre parenthèses.'],
+        ex: 'Holm rejette aussi les tests 1 et 2.' } },
+      scene: (S, r) => S.dessine(fscene('holm_decision(p, alpha)', ['threshold <- alpha/(m-seq_len(m)+1)', 'for (i in seq_len(m)) { … break }', 'data.frame(test, p_value, reject)'], { entree: 'p : 10 p-valeurs', sortie: r.repondu ? '$reject : TRUE TRUE FALSE …' : '?' })) },
 
-    { titre: 'p : l\'aire à gauche', source: 'S6b · partie 1',
-      texte: 'Une probabilité se lit comme une aire sous la courbe.',
-      lecon: H.def('pnorm(x) :', 'la probabilité P(X ≤ x) pour X de loi N(0, 1) : l\'<b>aire sous la courbe à gauche de x</b>. L\'aire totale sous la courbe vaut 1.')
-        + APD.r(['pnorm(1.96)'], ['[1] 0.9750021'])
-        + '<p>97,5 % de l\'aire est à gauche de 1,96.</p>',
-      q: { p: 'Que renvoie pnorm(0) ?', saisie: {
-        verifier: APD.nombre(0.5, 1e-9, 'La courbe est symétrique autour de 0 : quelle part de l\'aire est à gauche de 0 ?'), aide: 'un nombre', essai: '0.5',
-        ex: 'La courbe est symétrique autour de 0 : la moitié de l\'aire est à gauche. <code>pnorm(0)</code> renvoie <code>[1] 0.5</code>.' } },
+    { titre: 'La boucle en une ligne : sapply',
+      cours: [
+        { texte: '<p><code>sapply(v, f)</code> applique la fonction f à <b>chaque</b> valeur de v et range les résultats côte à côte : c\'est la boucle en une ligne. Ici f est <code>compute_power</code> (déjà rangée) : pour une taille n, elle renvoie 3 nombres, n, le seuil d\'un test et sa puissance (le monde 4 t\'apprendra le calcul).</p>',
+          faire: 'Exécute.', action: { r: 'sapply(c(25, 50, 100, 200, 500), compute_power)' },
+          apres: '<p>Une colonne par valeur de n, 3 lignes : n, seuil, puissance. La puissance passe de 0,32 (n = 25) à 0,9997 (n = 500).</p>',
+          scene: (S, c) => S.dessine(c.fait ? barres(['25', '50', '100', '200', '500'], [0.3230719, 0.4308216, 0.7036338, 0.9494082, 0.9997146], { x: 220, w: 460, max: 1, fmt: v => virg(v, 3), titre: 'puissance pour chaque n' }) : T(450, 200, 'Exécute pour voir les 5 calculs.', gras(17, GRIS))) }
+      ],
+      q: { p: 'Même calcul, mais avec une <b>ligne par taille n</b> : t( ) retourne le tableau (les lignes deviennent des colonnes).', r: {
+        depart: 't(___(c(25, 50, 100, 200, 500), ___))',
+        choix: [
+          ['sapply', ['compute_power', '<code>compute_power</code> attend une seule taille n : avec 5 valeurs, son if refuse (the condition has length &gt; 1).'], ['apply', '<code>apply</code> travaille sur les lignes ou colonnes d\'une matrice : ici il manque des arguments.']],
+          ['compute_power', ['compute_power()', 'Avec des parenthèses, R appelle la fonction tout de suite, sans n : argument "n" is missing.'], ['compute_power(n)', 'n n\'existe pas en dehors de la fonction : object \'n\' not found.']]
+        ],
+        indices: ['La fonction qui applique un calcul à chaque valeur ; on lui passe le nom de la fonction, sans parenthèses.', 'sapply(…, compute_power).'],
+        ex: 'Une ligne par n : seuil 0,36 et puissance 0,32 pour n = 25 … seuil 0,232 et puissance 0,9997 pour n = 500.' } },
+      scene: (S, r) => S.dessine(grille([[25, '0.360', '0.323'], [50, '0.320', '0.431'], [100, '0.280', '0.704'], [200, '0.250', '0.949'], [500, '0.232', '0.9997']].map(l => (r.repondu ? l : [l[0], '?', '?'])), { x: 230, y: 90, cw: 130, ch: 40, taille: 17, wNom: 50, lignes: ['[1,]', '[2,]', '[3,]', '[4,]', '[5,]'], cols: ['n', 'seuil', 'puissance'] })) },
+
+    { titre: 'Toutes les paires : combn',
+      cours: [
+        { texte: '<p>Les 6 noms de variables du tableau diabète :</p>',
+          faire: 'Exécute.', action: { r: 'noms_variables <- names(diabete)\nnoms_variables' },
+          apres: '<p><code>combn(v, 2)</code> donne toutes les <b>paires</b> d\'éléments de v (combinations), sans ordre ni répétition, <b>une paire par colonne</b> : la 1re ligne porte le 1er nom, la 2e ligne le second. Avec 6 noms : 6 × 5 / 2 = 15 paires (les traits de la scène).</p>',
+          scene: (S, c) => S.dessine(graphe({ n: c.fait ? 15 : 0 })) }
+      ],
+      q: { p: 'Range dans <code>paires</code> toutes les paires des 6 variables.', r: {
+        depart: 'noms_variables <- names(diabete)\npaires <- ___(noms_variables, ___)\npaires',
+        choix: [
+          ['combn', ['rep', '<code>rep(noms_variables, 2)</code> recopie les 6 noms deux fois : 12 noms, pas des paires.'], ['table', '<code>table</code> compte des valeurs, il ne forme pas de paires.']],
+          ['2', ['3', 'Des groupes de 3 : 20 triplets.'], ['6', 'Des groupes de 6 parmi 6 : un seul, toutes les variables.']]
+        ],
+        indices: ['Les combinaisons de 2 parmi les noms.', 'combn(noms_variables, 2).'],
+        valeurs: ['ncol(paires)'],
+        ex: '15 colonnes : C-D, C-H, C-Hy, C-I, C-S, D-H, … , I-S.' } },
       async scene(S, r) {
-        const R = RN;
-        S.dessine(R.svg);
-        if (!r.repondu) {
-          S.dessine(R.aire(fN, -4, 1.96, { couleur: BLEU, opacite: 0.25 }) + R.courbe(fN) + R.marque(1.96, { label: '1,96', couleur: BLEU }) + bulleTxt(R.X(-0.4), R.Y(0.14), 'pnorm(1.96) = 0.975', BLEU, 16)
-            + T(740, 100, 'pnorm(0) = ?', gras(18, GRIS, MONO)));
-          return;
-        }
-        S.dessine(R.courbe(fN));
-        await aireAnim(S, R, fN, -4, 0, { couleur: BLEU, opacite: 0.3 }, r.anim);
-        S.dessine(R.marque(0, { label: 'x = 0', couleur: BLEU, haut: 268 }) + bulleTxt(R.X(-1.3), R.Y(0.13), 'pnorm(0) = 0.5', BLEU, 17) + T(R.X(1.4), R.Y(0.13), 'l\'autre moitié : 0,5', gras(15, GRIS)));
+        if (!r.repondu) { S.dessine(graphe({ n: 0 })); return; }
+        if (!r.anim) { S.dessine(graphe()); return; }
+        for (let k = 1; k <= 15; k++) { const g = S.dessine(graphe({ n: k, on: [k] })); await S.pause(110); if (k < 15) g.remove(); }
       } },
 
-    { titre: 'L\'aire à droite : lower.tail', source: 'S5a · partie 1',
-      texte: 'Les tests demandent souvent l\'aire à <b>droite</b> d\'une valeur.',
-      lecon: H.def('lower.tail = FALSE :', 'les fonctions p… renvoient alors l\'aire à <b>droite</b>, P(X > x), au lieu de l\'aire à gauche. C\'est la même chose que 1 − pnorm(x).')
-        + APD.r(['1 - pnorm(1.96)', 'pnorm(1.96, lower.tail = FALSE)'], ['[1] 0.0249979', '[1] 0.0249979'])
-        + '<p>Tous les p… l\'acceptent : S5a écrit <code>pbinom(k - 1, size=n, prob=p0, lower.tail=FALSE)</code>, S7 <code>pchisq(Y_obs, df = n, lower.tail = FALSE)</code>.</p>',
-      q: { p: 'Écris un appel R qui calcule l\'aire à droite de 1,64 pour la loi N(0, 1).', saisie: {
-        verifier: APD.codeR(['pnorm(1.64, lower.tail = FALSE)', 'pnorm(1.64, 0, 1, lower.tail = FALSE)', 'pnorm(1.64, mean = 0, sd = 1, lower.tail = FALSE)', '1 - pnorm(1.64)'], 'pnorm, la valeur 1.64, puis l\'argument qui demande l\'aire à droite.'),
-        aide: 'pnorm(…)', essai: 'pnorm(1.64, lower.tail = FALSE)',
-        ex: '<code>pnorm(1.64, lower.tail = FALSE)</code> et <code>1 - pnorm(1.64)</code> renvoient <code>[1] 0.05050258</code> : un peu plus de 5 % de l\'aire est à droite de 1,64.' } },
-      async scene(S, r) {
-        const R = RN;
-        S.dessine(R.svg);
-        if (!r.repondu) {
-          S.dessine(R.aire(fN, -4, 1.96, { couleur: BLEU, opacite: 0.15 }) + R.aire(fN, 1.96, 4, { couleur: ROUGE, opacite: 0.5 }) + R.courbe(fN) + R.marque(1.96, { label: '1,96', couleur: ROUGE })
-            + bulleTxt(R.X(-0.4), R.Y(0.14), 'pnorm(1.96) = 0.975', BLEU, 15) + bulleTxt(R.X(2.6), R.Y(0.2), 'lower.tail = FALSE : 0.025', ROUGE, 15));
-          return;
-        }
-        S.dessine(R.courbe(fN));
-        await aireAnim(S, R, fN, 1.64, 4, { couleur: ROUGE, opacite: 0.5 }, r.anim);
-        S.dessine(R.marque(1.64, { label: '1,64', couleur: ROUGE }) + bulleTxt(R.X(1.9), R.Y(0.25), 'pnorm(1.64, lower.tail = FALSE) = 0.0505', ROUGE, 15));
-      } },
-
-    { titre: 'Les deux queues', source: 'S6b · partie 1',
-      texte: 'Souvent, on veut l\'aire des <b>deux queues</b> : au-delà de 1,96 à droite et en deçà de −1,96 à gauche.',
-      lecon: '<p>La courbe est symétrique : la queue de gauche a la même aire que celle de droite. L\'aire des deux queues vaut donc 2 fois l\'aire à droite. C\'est la p-valeur d\'un test bilatéral (two-sided), vue au monde 3 ; S6b l\'écrit :</p>'
-        + APD.r(['# p-valeur du test Z bilatéral', 'p_value <- 2 * (1 - pnorm(abs(z)))'])
-        + '<p><code>abs(z)</code> est la valeur absolue de z : on prend la queue du côté positif, quel que soit le signe de z.</p>',
-      q: { p: 'Quel code calcule l\'aire des deux queues, au-delà de ±1,96 ?', colonne: true, o: [
-        ['2 * (1 - pnorm(1.96))', true, 'Deux queues de même aire, 0,025 chacune : R renvoie [1] 0.04999579, soit 5 %.'],
-        ['1 - pnorm(1.96)', false, 'C\'est une seule queue, celle de droite : 0,025. Il faut la doubler.'],
-        ['pnorm(1.96) - pnorm(-1.96)', false, 'C\'est l\'aire du milieu, entre −1,96 et 1,96 : environ 0,95. Les deux queues sont ce qui reste.']] },
-      async scene(S, r) {
-        const R = RN;
-        S.dessine(R.svg + R.aire(fN, -1.96, 1.96, { couleur: BLEU, opacite: 0.12 }) + R.aire(fN, -4, -1.96, { couleur: ROUGE, opacite: 0.5 }) + R.aire(fN, 1.96, 4, { couleur: ROUGE, opacite: 0.5 }) + R.courbe(fN)
-          + R.marque(-1.96, { label: '−1,96', couleur: ROUGE, haut: 120 }) + R.marque(1.96, { label: '1,96', couleur: ROUGE, haut: 120 }));
-        const t = r.repondu ? '0,025' : '?';
-        S.dessine(bulleTxt(R.X(-2.9), R.Y(0.09), t, ROUGE, 16) + bulleTxt(R.X(2.9), R.Y(0.09), t, ROUGE, 16));
-        if (r.repondu) S.dessine(T(450, 36, '2 * (1 - pnorm(1.96))  →  [1] 0.04999579', gras(17, ROUGE, MONO)));
-      } },
-
-    { titre: 'q : l\'inverse', source: 'S6b · partie 1',
-      texte: 'Dans l\'autre sens : on connaît l\'aire, on cherche la valeur x.',
-      lecon: H.def('qnorm(p) :', 'l\'<b>inverse</b> de pnorm : la valeur x qui laisse une aire p à sa gauche. Comme <code>pnorm(1.96)</code> vaut 0,975, <code>qnorm(0.975)</code> vaut 1,96.')
-        + APD.r(['qnorm(0.975)'], ['[1] 1.959964'])
-        + '<p>C\'est ainsi qu\'on obtient une <b>valeur critique</b> : S6b écrit <code>u &lt;- qnorm(1 - alpha/2)</code>, soit qnorm(0.975) pour alpha = 0.05.</p>',
-      q: { p: 'Écris l\'appel qui donne la valeur x laissant 95 % de l\'aire à sa gauche (loi N(0, 1)).', saisie: {
-        verifier: APD.codeR(['qnorm(0.95)', 'qnorm(1 - 0.05)', 'qnorm(0.95, 0, 1)', 'qnorm(0.95, mean = 0, sd = 1)', 'qnorm(0.05, lower.tail = FALSE)'], 'qnorm, puis l\'aire à gauche de la valeur cherchée, écrite comme une probabilité.'),
-        aide: 'qnorm(…)', essai: 'qnorm(0.95)',
-        ex: '<code>qnorm(0.95)</code> renvoie <code>[1] 1.644854</code> : 95 % de l\'aire à gauche de 1,645, donc 5 % à droite. C\'est la valeur critique d\'un test unilatéral au risque 5 %.' } },
-      async scene(S, r) {
-        const R = RN, q = 1.644854;
-        S.dessine(R.svg + R.aire(fN, -4, q, { couleur: BLEU, opacite: 0.25 }) + R.courbe(fN) + bulleTxt(R.X(-0.5), R.Y(0.14), 'aire = 0.95', BLEU, 17));
-        if (!r.repondu) return S.dessine(R.marque(q, { label: 'x = ?', couleur: VERT, haut: 190 }));
-        const g = S.dessine(`<g>${R.marque(q, { label: '1,645', couleur: VERT, haut: 190 })}${D.fleche(R.X(-0.5), R.Y(0.14) + 16, R.X(q) - 6, R.base - 8, { couleur: VERT })}${T(450, 36, 'qnorm(0.95)  →  [1] 1.644854', gras(17, VERT, MONO))}</g>`);
-        if (r.anim) await S.apparait(g, 450);
-      } },
-
-    { titre: 'Une autre moyenne, un autre écart-type', source: 'S5a · partie 8',
-      texte: 'Pas toutes les lois normales sont centrées réduites.',
-      lecon: '<p>Sans autre argument, les fonctions …norm utilisent N(0, 1). Pour une loi normale de moyenne m et d\'écart-type s, on les donne à la suite : <code>pnorm(x, m, s)</code>, <code>qnorm(p, m, s)</code>, <code>dnorm(x, m, s)</code>, ou par leur nom, <code>mean = m, sd = s</code>.</p>'
-        + APD.r(['m1 <- 1.80  # mu H0', 'sd1 <- .5/sqrt(25) # sigma H0', 'z_crit <- qnorm(0.05, m1, sd1)', 'z_crit'], ['[1] 1.635515'])
-        + '<p>Ici sd1 vaut 0,1. S5a trouve la même valeur avec la loi N(0, 1) : <code>1.8+qnorm(0.05)*.5/sqrt(25)</code>.</p>',
-      q: { p: 'Écris l\'appel qui calcule P(X ≤ 1,67) pour X de loi normale de moyenne 1,8 et d\'écart-type 0,1.', saisie: {
-        verifier: APD.codeR(['pnorm(1.67, 1.8, 0.1)', 'pnorm(1.67, 1.80, 0.1)', 'pnorm(1.67, mean = 1.8, sd = 0.1)', 'pnorm(1.67, mean = 1.80, sd = 0.1)', 'pnorm(1.67, m1, sd1)', 'pnorm(1.67, mean = m1, sd = sd1)', 'pnorm((1.67-1.80)/.5*sqrt(25))', 'pnorm((1.67 - 1.8) / 0.1)'],
-          'pnorm, la valeur 1.67, puis la moyenne et l\'écart-type.'),
-        aide: 'pnorm(…)', essai: 'pnorm(1.67, 1.8, 0.1)',
-        ex: '<code>pnorm(1.67, 1.8, 0.1)</code> renvoie <code>[1] 0.09680048</code>, comme <code>pnorm((1.67-1.80)/.5*sqrt(25))</code> dans S5a : environ 9,7 %.' } },
-      async scene(S, r) {
-        const R = APD.repere({ x: 60, y: 50, w: 780, h: 260, de: 1.4, a: 2.2, ymax: 4.2, grad: [1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1], titre: 'x' });
-        const f = x => APD.loi.dnorm(x, 1.8, 0.1);
-        S.dessine(R.svg + R.aire(f, 1.4, 1.635515, { couleur: ORANGE, opacite: 0.45 }) + R.courbe(f) + R.marque(1.635515, { label: '1,6355 : 5 %', couleur: ORANGE, haut: 120, dx: -48 })
-          + T(R.X(1.8), 40, 'N(1,8 ; 0,1)', gras(15, GRIS)));
-        if (!r.repondu) return S.dessine(R.marque(1.67, { label: '1,67 : ?', couleur: BLEU, haut: 170, dx: 30 }));
-        await aireAnim(S, R, f, 1.4, 1.67, { couleur: BLEU, opacite: 0.25 }, r.anim);
-        S.dessine(R.marque(1.67, { label: '1,67', couleur: BLEU, haut: 170, dx: 18 }) + bulleTxt(660, 120, 'pnorm(1.67, 1.8, 0.1) = 0.0968', BLEU, 15));
-      } },
-
-    { titre: 'r : des tirages', source: 'S5a · partie 6',
-      texte: 'La dernière lettre fabrique des données.',
-      lecon: H.def('rnorm(n, mean, sd) :', 'tire <b>n nombres au hasard</b> selon la loi normale. Après un set.seed, les tirages sont reproductibles (niveau 3).')
-        + APD.r(['set.seed(42)', 'x <- rnorm(30, mean=0.5, sd=1)', 'mean(x)'], ['[1] 0.5685868'])
-        + '<p>De même, <code>rbinom</code> tire selon une loi binomiale (S8 tests multiples) et <code>rexp</code> selon une loi exponentielle (S6). La moyenne des 30 tirages, 0,569, est proche de 0,5 sans lui être égale.</p>',
-      q: { p: 'Que contient x après x &lt;- rnorm(30, mean=0.5, sd=1) ?', colonne: true, o: [
-        ['30 nombres tirés au hasard autour de 0,5', true, 'rnorm tire 30 valeurs de la loi N(0,5 ; 1) : 1.871, −0.065, 0.863… Leur moyenne vaut 0,569.'],
-        ['30 fois la valeur 0,5', false, 'rnorm tire au hasard : les 30 valeurs varient autour de 0,5 (1.871, −0.065, 0.863…).'],
-        ['La hauteur de la courbe au point 30', false, 'Ce serait dnorm(30, 0.5, 1). La lettre r tire des nombres au hasard.']] },
-      async scene(S, r) {
-        const R = APD.repere({ x: 60, y: 70, w: 780, h: 230, de: -2.6, a: 3.4, ymax: 0.42, grad: [-2, -1, 0, 0.5, 1, 2, 3], titre: 'x' });
-        const f = x => APD.loi.dnorm(x, 0.5, 1);
-        S.dessine(R.svg + R.courbe(f, { couleur: PALE }) + R.marque(0.5, { label: 'mean = 0.5', couleur: GRIS, haut: 250 }));
-        if (!r.repondu) return S.dessine(T(700, 60, 'rnorm(30, mean=0.5, sd=1) : ?', gras(16, GRIS, MONO)));
-        const vus = [];
-        for (const v of X30) {
-          const x = R.X(v), n = vus.filter(u => Math.abs(u - x) < 11).length;
-          vus.push(x);
-          S.dessine(`<circle cx="${x}" cy="${R.base - 8 - n * 13}" r="6" fill="${ENCRE}" opacity=".8"/>`);
-          if (r.anim) await S.pause(60);
-        }
-        S.dessine(R.marque(0.5686, { label: 'mean(x) = 0.5686', couleur: ORANGE, haut: 200, dx: 70 }) + T(700, 60, '30 tirages au hasard', gras(16, ENCRE)));
-      } },
-
-    { titre: 'La binomiale et le piège k − 1', source: 'S5a · partie 1',
-      texte: 'Les mêmes lettres servent pour une loi discrète, comme la loi binomiale.',
-      lecon: '<p>X de loi binomiale B(100 ; 0,2) compte les succès en 100 essais, chacun réussi avec la probabilité 0,2. <code>pbinom(k, size, prob)</code> = P(X ≤ k).</p>'
-        + H.def('P(X ≥ k) :', 'avec <code>lower.tail = FALSE</code>, pbinom renvoie P(X > k), <b>strictement</b>. Comme X est entier, P(X ≥ k) = P(X > k − 1) : on écrit <code>k - 1</code>.')
-        + APD.r(['# P(X >= 28) pour X de loi B(100, 0.2)', 'pbinom(27, size = 100, prob = 0.2, lower.tail = FALSE)'], ['[1] 0.03415163'])
-        + '<p>C\'est l\'écriture de S5a : <code>pbinom(k - 1, size=n, prob=p0, lower.tail=FALSE)</code>.</p>',
-      q: { p: 'Écris l\'appel qui calcule P(X ≥ 30) pour X de loi B(100 ; 0,2).', saisie: {
-        verifier: APD.codeR(['pbinom(29, 100, 0.2, lower.tail = FALSE)', 'pbinom(29, size = 100, prob = 0.2, lower.tail = FALSE)', 'pbinom(29, 100, prob = 0.2, lower.tail = FALSE)', 'pbinom(30 - 1, 100, 0.2, lower.tail = FALSE)',
-          'pbinom(30 - 1, size = 100, prob = 0.2, lower.tail = FALSE)', '1 - pbinom(29, 100, 0.2)', '1 - pbinom(29, size = 100, prob = 0.2)'], 'Avec lower.tail = FALSE, pbinom donne P(X > k) : pour P(X ≥ 30), prends k = 29.'),
-        aide: 'pbinom(…)', essai: 'pbinom(29, 100, 0.2, lower.tail = FALSE)',
-        ex: '<code>[1] 0.01124898</code>. Piège : <code>pbinom(30, 100, 0.2, lower.tail = FALSE)</code> donne P(X > 30) = 0,0061, sans le cas X = 30. '
-          + 'Erreur à connaître dans S5a : <code>k &lt;- ceiling(n*s)</code> avec s = 0.28 donne k = 29, pas 28, car en machine 100 × 0,28 vaut 28,000000000000004. Son <code>alpha_exact</code> = 0,0200 est donc P(X ≥ 29) ; P(X ≥ 28) vaut 0,0342.' } },
-      async scene(S, r) {
-        const R = APD.repere({ x: 60, y: 60, w: 780, h: 240, de: 4, a: 41, ymax: 0.105, grad: [10, 15, 20, 25, 28, 30, 35, 40], titre: 'k' });
-        const k0 = r.repondu ? 30 : 28, vals = [];
-        for (let k = 5; k <= 40; k++) vals.push([k, APD.loi.dbinom(k, 100, 0.2)]);
-        S.dessine(R.svg + R.barres(vals, { largeur: 15, couleur: k => (k >= k0 ? (r.repondu ? ROUGE : ORANGE) : r.repondu && k === 29 ? '#cbd5e1' : '#b9c7e6') }));
-        S.dessine(r.repondu
-          ? bulleTxt(620, 110, 'P(X ≥ 30) = pbinom(29, …) = 0.0112', ROUGE, 15) + D.fleche(660, 126, R.X(31), R.base - 14, { couleur: ROUGE }) + T(R.X(29), R.Y(APD.loi.dbinom(29, 100, 0.2)) - 10, '29 : exclu', gras(13, GRIS))
-          : bulleTxt(620, 110, 'P(X ≥ 28) = pbinom(27, …) = 0.0342', ORANGE, 15) + D.fleche(660, 126, R.X(29.5), R.base - 16, { couleur: ORANGE }));
-      } },
-
-    { titre: 'Les lois à degrés de liberté', source: 'S6 · partie 3',
-      texte: 'Student, khi-deux et Fisher ont un paramètre de plus.',
-      lecon: '<p>Les lois de Student (t), du khi-deux (chisq) et de Fisher (f) dépendent de leurs <b>degrés de liberté</b> (degrees of freedom), l\'argument <code>df</code>. Même logique : p… pour une aire à gauche, q… pour une valeur critique.</p>'
-        + APD.r(['qchisq(0.95, df = length(ni) - 1)'], ['[1] 11.0705'])
-        + '<p>Dans S6, ni a 6 classes, donc df = 5. S6b écrit <code>t_crit &lt;- qt(1 - alpha/2, df = n - 1)</code> pour Student et <code>qf(1-alpha/2, df1, df2)</code> pour Fisher, qui a deux degrés de liberté.</p>',
-      q: { p: 'Écris l\'appel qui donne la valeur laissant 95 % de l\'aire à sa gauche, pour la loi de Student à 29 degrés de liberté.', saisie: {
-        verifier: APD.codeR(['qt(0.95, df = 29)', 'qt(0.95, 29)', 'qt(1 - 0.05, df = 29)', 'qt(1 - 0.05, 29)'], 'q pour une valeur, t pour Student, puis l\'aire à gauche et df.'),
-        aide: 'qt(…)', essai: 'qt(0.95, df = 29)',
-        ex: '<code>qt(0.95, df = 29)</code> renvoie <code>[1] 1.699127</code>, un peu plus que qnorm(0.95) = 1,645 : la loi de Student a des queues plus épaisses.' } },
-      async scene(S, r) {
-        const RC = APD.repere({ x: 40, y: 80, w: 380, h: 220, de: 0, a: 20, ymax: 0.17, grad: [0, 5, 10, 15, 20], titre: 'df = 5' });
-        const fc = x => APD.loi.dchisq(x, 5);
-        S.dessine(T(230, 40, 'khi-deux', gras(17, C1)) + RC.svg + RC.aire(fc, 11.0705, 20, { couleur: ROUGE, opacite: 0.5 }) + RC.courbe(fc) + RC.marque(11.0705, { label: '11,07', couleur: ROUGE, haut: 110 })
-          + T(230, 66, 'qchisq(0.95, df = 5) = 11.0705', gras(13, ROUGE, MONO)));
-        const RT = APD.repere({ x: 480, y: 80, w: 380, h: 220, de: -4, a: 4, ymax: 0.42, grad: [-3, -2, -1, 0, 1, 2, 3], titre: 'df = 29' });
-        S.dessine(T(670, 40, 'Student', gras(17, C1)) + RT.svg + RT.courbe(fT29));
-        if (!r.repondu) return S.dessine(T(670, 66, 'qt(0.95, df = 29) = ?', gras(13, GRIS, MONO)));
-        await aireAnim(S, RT, fT29, -4, 1.699127, { couleur: BLEU, opacite: 0.25 }, r.anim);
-        S.dessine(RT.marque(1.699127, { label: '1,699', couleur: BLEU, haut: 150 }) + T(670, 66, 'qt(0.95, df = 29) = 1.699127', gras(13, BLEU, MONO)));
-      } },
-
-    { titre: 'Lire la sortie d\'un test', source: 'S5a · partie 6',
-      texte: 'Une fonction de test affiche un rapport. Exemple de S5a : la moyenne des 30 tirages vaut-elle 0 ?',
-      lecon: APD.r(['# H0 : moyenne = 0', '# H1 : moyenne != 0', 'set.seed(42)', 'x <- rnorm(30, mean=0.5, sd=1)', 'res <- t.test(x, mu=0, alternative="two.sided")', 'res'], SORTIE_T)
-        + H.table(['Dans la sortie', 'Sens'], [['<code>t = 2.4814</code>', 'la <b>statistique</b> du test, calculée sur les données'], ['<code>df = 29</code>', 'les degrés de liberté de sa loi quand H<sub>0</sub> est vraie : Student à 29 degrés de liberté'],
-          ['<code>p-value = 0.01913</code>', 'la <b>p-valeur</b> : la probabilité, si H<sub>0</sub> est vraie, d\'un écart au moins aussi grand que celui observé'], ['<code>alternative hypothesis</code>', 'H<sub>1</sub> : la vraie moyenne n\'est pas égale à 0']])
-        + '<p>H<sub>0</sub> (hypothèse nulle, ici « moyenne = 0 ») et H<sub>1</sub> (hypothèse alternative) sont le sujet du monde 3. En R, <code>!=</code> veut dire « différent de ».</p>',
-      q: { p: 'Dans la sortie de la scène, clique sur la p-valeur.', o: [
-        ['p-value = 0.01913', true, 'La p-valeur vaut 0,01913, environ 1,9 % : c\'est elle qu\'on compare au risque α.', 'pval'],
-        ['t = 2.4814', false, 'C\'est la statistique du test, calculée sur les données. Ce n\'est pas une probabilité.', 'stat'],
-        ['df = 29', false, 'Ce sont les degrés de liberté de la loi de Student utilisée pour la statistique. La p-valeur suit, après la virgule.', 'ddl']] },
-      scene(S, r) {
-        const o = { x: 30, y: 25, w: 560, taille: 14 };
-        rcons(S, ['> res <- t.test(x, mu=0, alternative="two.sided")', '> res', ...SORTIE_T], o, false);
-        S.dessine(surligne(o, 6, 0, 10, '#7dd3fc', 'stat') + surligne(o, 6, 12, 19, '#34d399', 'ddl') + surligne(o, 6, 21, 38, r.repondu ? '#fbbf24' : '#e2e8f0', 'pval'));
-        if (!r.repondu) return;
-        S.dessine(T(740, 120, 'statistique : t = 2.4814', gras(15, BLEU)) + T(740, 170, 'loi sous H₀ : Student, 29 ddl', gras(15, VERT)) + T(740, 220, 'p-valeur : 0.01913', gras(17, ORANGE)));
-      } },
-
-    { titre: 'Sortir un nombre du rapport', source: 'S5a · partie 6',
-      texte: 'Pour décider dans le code, il faut récupérer la p-valeur comme un nombre.',
-      lecon: '<p>Le résultat d\'un test est une <b>liste</b> (niveau 4) : chaque nombre du rapport est un élément, qu\'on sort avec <code>$</code>.</p>'
-        + H.table(['Élément', 'Contenu', 'Ici'], [['<code>res$statistic</code>', 'la statistique', 't = 2.481441'], ['<code>res$parameter</code>', 'les degrés de liberté', 'df = 29'], ['<code>res$p.value</code>', 'la p-valeur', '0.01912687'],
-          ['<code>res$estimate</code>', 'l\'estimation', 'mean of x = 0.5685868'], ['<code>res$expected</code>', 'les effectifs attendus (test du khi-deux)', '—']])
-        + '<p>Les fonctions de test du cours (t.test, chisq.test, binom.test, var.test, shapiro.test, ks.test, fisher.test) renvoient toutes une liste de ce genre. S8 écrit ainsi <code>chisq.test(exo1)$p.value</code>.</p>',
-      q: { p: 'Écris le code qui sort de res la p-valeur.', saisie: {
-        verifier: APD.codeR(['res$p.value'], 'La liste res, le signe $, puis le nom de l\'élément : p.value.'), aide: 'res$…', essai: 'res$p.value',
-        ex: '<code>res$p.value</code> renvoie <code>[1] 0.01912687</code>, la valeur complète ; le rapport l\'arrondit à 0.01913.' } },
-      async scene(S, r) {
-        S.dessine(armoire(110, 40, 680, 'res <- t.test(x, mu=0, alternative="two.sided")', [{ nom: '$statistic', contenu: 't : 2.481441' }, { nom: '$parameter', contenu: 'df : 29' },
-          { nom: '$p.value', contenu: r.repondu ? '0.01912687' : '?', ouvert: r.repondu }, { nom: '$estimate', contenu: 'mean of x : 0.5685868' }], 200));
-        if (r.repondu) { const g = S.dessine(T(450, 384, 'res$p.value  →  [1] 0.01912687', gras(17, ORANGE, MONO))); if (r.anim) await S.apparait(g, 400); }
-      } },
-
-    { titre: 'La décision', source: 'S5a · partie 6',
-      texte: 'Il reste à décider entre H<sub>0</sub> et H<sub>1</sub>.',
-      lecon: H.def('Règle de décision :', 'on <b>rejette H<sub>0</sub></b> si la p-valeur est plus petite que le risque α choisi (souvent 5 %) ; sinon, on ne peut pas rejeter H<sub>0</sub>.')
-        + APD.r(['# Décision explicite au seuil alpha = 5 %', 'alpha <- 0.05', 'if (res$p.value < alpha) {', '  "Rejet de H0"', '} else {', '  "H0 n\'est pas rejetée"', '}'])
-        + '<p>Même décision avec la statistique : on rejette H<sub>0</sub> si |t| dépasse la valeur critique <code>qt(0.975, df = 29)</code> = 2.04523 (deux queues de 2,5 %). La région critique est |t| &gt; 2,045.</p>',
-      q: { p: 'Avec p-value = 0.01913, que décides-tu au risque α = 5 % ?', colonne: true, o: [
-        ['On rejette H<sub>0</sub> : au risque α = 5 %, la moyenne est différente de 0', true, '0,01913 &lt; 0,05 : au risque α = 5 %, on rejette H<sub>0</sub>. ' + APD.verdict(true) + ' Le code de S5a affiche [1] "Rejet de H0", et |t| = 2,48 &gt; 2,045. Au risque 1 %, on ne pourrait pas rejeter H<sub>0</sub> (0,01913 &gt; 0,01).'],
-        ['On ne peut pas rejeter H<sub>0</sub>, car la p-valeur est petite', false, 'C\'est l\'inverse : une p-valeur plus petite que α fait rejeter H<sub>0</sub>. Ici 0,01913 &lt; 0,05.'],
-        ['On rejette H<sub>0</sub>, car t = 2,48 est plus grand que 0,05', false, 'On ne compare pas t à α : t se compare à la valeur critique 2,045, et la p-valeur à α. La décision est bien le rejet, mais pas pour cette raison.']] },
-      async scene(S, r) {
-        const R = APD.repere({ x: 60, y: 60, w: 780, h: 240, de: -4, a: 4, ymax: 0.42, grad: [-3, -2, -1, 0, 1, 2, 3], titre: 't' });
-        S.dessine(R.svg + R.aire(fT29, -4, -2.4814, { couleur: ORANGE, opacite: 0.6 }) + R.aire(fT29, 2.4814, 4, { couleur: ORANGE, opacite: 0.6 }) + R.courbe(fT29)
-          + R.marque(-2.04523, { label: '−2,045', couleur: ROUGE, haut: 150, dx: -12 }) + R.marque(2.04523, { label: '2,045', couleur: ROUGE, haut: 150, dx: -12 })
-          + R.marque(2.4814, { label: 't = 2,48', couleur: ORANGE, haut: 100, dx: 30, pointille: false }) + T(450, 40, 'Student, df = 29 : aire orange = p-valeur = 0.01913', gras(15, ORANGE)));
-        if (!r.repondu) return;
-        const g = S.dessine(APD.tampon(765, 88, 'H₀ REJETÉE', ROUGE) + T(190, 92, '0.01913 < 0.05', gras(17, ROUGE, MONO)));
-        if (r.anim) await S.apparait(g, 450);
-      } },
-
-    { titre: 'Les packages', source: 'Chapitre 3 · étape 2',
-      texte: 'Certaines fonctions ne sont pas dans R de base : elles viennent d\'un <b>package</b>.',
-      lecon: '<p>Un package (paquet) s\'installe <b>une fois</b> avec <code>install.packages</code>, puis se charge <b>à chaque session</b> avec <code>library</code>.</p>'
-        + APD.r(['install.packages("bnlearn")   # une fois', 'library(bnlearn)              # à chaque session'])
-        + '<p><code>paquet::fonction</code> appelle une fonction d\'un paquet installé sans le charger : le Chapitre 3 écrit <code>bnlearn::empty.graph(noms_variables)</code> et <code>stats::chisq.test(…)</code>. Les lois et les tests de base sont dans <code>stats</code>, chargé d\'office.</p>',
-      q: { p: 'R répond : « Erreur dans library(bnlearn) : aucun package nommé ‘bnlearn’ n\'est trouvé ». Que faire ?', colonne: true, o: [
-        ['Lancer une fois install.packages("bnlearn"), puis library(bnlearn)', true, 'Le paquet n\'est pas installé : install.packages le télécharge une fois pour toutes, library le charge ensuite à chaque session.'],
-        ['Relancer library(bnlearn) jusqu\'à ce que ça marche', false, 'library charge un paquet déjà installé. Ici il ne l\'est pas : il faut d\'abord install.packages("bnlearn").'],
-        ['Écrire bnlearn::library()', false, ':: appelle une fonction d\'un paquet installé ; il faut d\'abord installer bnlearn avec install.packages.']] },
-      async scene(S, r) {
-        const l = ['> library(bnlearn)', 'Erreur dans library(bnlearn) : aucun package nommé ‘bnlearn’ n\'est trouvé'];
-        await rcons(S, r.repondu ? [...l, '> install.packages("bnlearn")', '> library(bnlearn)', '> graphe = bnlearn::empty.graph(noms_variables)'] : l, { x: 80, y: 60, w: 740, taille: 15, titre: 'Console R' }, r.repondu && r.anim);
-        if (!r.repondu) S.dessine(T(450, 260, 'le paquet n\'est pas installé', gras(17, ROUGE)));
-        else S.dessine(T(450, 320, 'install.packages : une fois  ·  library : à chaque session', gras(16, C1)));
-      } },
+    { titre: 'Un calcul par colonne : apply',
+      cours: [
+        { texte: '<p><code>apply(m, 2, f)</code> applique la fonction f à chaque <b>colonne</b> de la matrice m (2 = les colonnes ; 1 = les lignes). Appliquée à <code>paires</code>, f reçoit une paire <code>x</code> : <code>x[1]</code> et <code>x[2]</code> sont ses deux noms. <code>setdiff(noms_variables, x)</code> donne les 4 <b>autres</b> variables, et <code>rbind</code> empile en lignes.</p>',
+          faire: 'Exécute.', action: { r: 'noms_variables <- names(diabete)\npaires <- combn(noms_variables, 2)\npaires' },
+          apres: '<p>Pour la paire C-D, la fonction fabriquerait 4 colonnes (C, D, H), (C, D, Hy), (C, D, I), (C, D, S) : la paire, et une troisième variable.</p>',
+          scene: (S, c) => S.dessine(grille([['C', 'C', 'C', 'C'], ['D', 'D', 'D', 'D'], ['H', 'Hy', 'I', 'S']], { x: 250, y: 120, cw: 90, ch: 50, taille: 18, wNom: 80, lignes: ['x[1]', 'x[2]', 'autres'], cols: ['[,1]', '[,2]', '[,3]', '[,4]'] }) + T(450, 320, 'pour la paire x = C, D', gras(16, ORANGE))) }
+      ],
+      q: { p: 'Fais-le pour les 15 paires d\'un coup, puis colle tous les résultats côte à côte dans <code>triplets</code>.', r: {
+        depart: 'noms_variables <- names(diabete)\npaires <- combn(noms_variables, 2)\ntrios <- ___(paires, ___, function(x) rbind(x[1], x[2], setdiff(noms_variables, x)), simplify=F)\ntriplets <- do.call(cbind, trios)\ntriplets',
+        choix: [
+          ['apply', ['sapply', '<code>sapply</code> n\'a pas d\'argument « 2 » pour les colonnes : il prend 2 pour la fonction à appliquer et refuse (\'2\' is not a function).'], ['rbind', '<code>rbind</code> empile ses arguments, il n\'applique pas de fonction aux colonnes.']],
+          ['2', ['1', '1 = les lignes : f recevrait 2 lignes de 15 noms, et R ne ferait que 2 calculs.'], ['3', 'Une matrice n\'a que 2 dimensions : \'MARGIN\' does not match dim(X).']]
+        ],
+        indices: ['La fonction qui applique f à chaque colonne d\'une matrice ; 2 pour les colonnes.', 'apply(paires, 2, …).'],
+        valeurs: ['ncol(triplets)'],
+        ex: '15 paires × 4 autres variables = 60 colonnes de 3 noms : chaque paire avec chaque variable de conditionnement possible (elles serviront au monde 11).' } },
+      scene: (S, r) => S.dessine(graphe({ on: r.repondu ? [1] : [] }) + (r.repondu ? T(450, 375, 'triplets : 3 lignes × 60 colonnes', gras(16, ORANGE, MONO)) : '')) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu sais choisir la fonction d\'une loi, lire une aire à gauche ou à droite, trouver une valeur critique et lire la sortie d\'un test jusqu\'à la décision.'
-        + H.cle('<b>d</b> = hauteur, <b>p</b> = aire à gauche P(X ≤ x), <b>q</b> = l\'inverse (la valeur x d\'une aire), <b>r</b> = tirages ; <code>lower.tail = FALSE</code> donne l\'aire à droite P(X &gt; x), strictement : pour P(X ≥ k) d\'une loi discrète, écrire <code>k - 1</code> ; '
-          + 'deux queues = <code>2 * (1 - pnorm(abs(z)))</code> ; <code>pnorm(x, mean, sd)</code> pour une autre loi normale, <code>df</code> pour Student, khi-deux et Fisher ; '
-          + 'la sortie d\'un test donne la statistique, ses degrés de liberté et la p-valeur, que l\'on sort avec <code>res$p.value</code> ; on rejette H<sub>0</sub> si p-valeur &lt; α.'),
-      scene(S) { quatreLettres(S); } }
+      texte: 'Tu sais faire répéter un calcul par R : pour chaque valeur, chaque colonne, chaque paire. Le monde 1 est terminé : tu as la boîte à outils pour écrire des tests.'
+        + H.cle('<code>reject_sorted &lt;- logical(m)</code> puis <code>for (i in seq_len(m)) { … reject_sorted[i] &lt;- … }</code> remplit une case par tour ; <code>break</code> arrête la boucle. '
+          + '<code>sapply(v, f)</code> : un résultat par valeur de v (le nom de f sans parenthèses). <code>combn(v, 2)</code> : toutes les paires, une par colonne ; <code>apply(m, 2, function(x) …)</code> : un calcul par colonne (1 : par ligne).'),
+      scene: (S) => rcons(S, ['> holm_decision(p,alpha)$reject', ' [1]  TRUE  TRUE FALSE FALSE FALSE FALSE FALSE FALSE FALSE FALSE', '> paires <- combn(noms_variables, 2)', '> ncol(paires)', '[1] 15'], { x: 60, y: 80, w: 780, taille: 15 }) }
   ]
 });
+
+/* FIN DES NIVEAUX */
 })();

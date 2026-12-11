@@ -28,7 +28,7 @@
     <a class="btn" href="/projets/esiea-4a-examen/cours/">Campus</a>
     <div class="xp" title="Expérience gagnée, toutes matières"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 1 4 14h6l-1 9 11-15h-7z" fill="#f59e0b"/></svg><span id="xp">0 XP</span></div>
   </header>
-  <p class="intro">Une matière par cours, un monde par chapitre. Dans chaque niveau, lis « Le cours », puis réponds : le jeu remplace les diapos.</p>
+  <p class="intro">Une matière par cours. Soit un jeu (un monde par chapitre : lis « Le cours », puis réponds), soit tout le cours sur une seule page à lire.</p>
   <main class="matieres" id="matieres"></main>
 </div>
 <script>
@@ -53,9 +53,10 @@ document.getElementById('matieres').innerHTML = LISTE.map(m => {
     <div class="tete">${m.logo || ''}<div><h2>${esc(m.titre)}</h2><p class="cours">${esc(m.cours)}${m.code ? ' · ' + esc(m.code) : ''}${m.prof ? ' · ' + esc(m.prof) : ''}</p></div></div>
     <div><span class="etat ${m.etat === 'en cours' ? 'en-cours' : ''}">${esc(m.etat)}</span></div>
     <ol class="chapitres">${m.mondes.map(w => `<li>${esc(w.nom)}</li>`).join('')}</ol>
-    ${ids.length ? `<p class="bilan"><span>${finis} / ${ids.length} niveaux</span><span>★ ${et} / ${ids.length * 3}</span><span>${xp} XP</span></p><div class="barre" aria-label="${pct} % des niveaux terminés"><i style="width:${pct}%"></i></div>`
+    ${m.format === 'page' ? `<p class="bilan"><span>Tout le cours sur une page</span></p>`
+      : ids.length ? `<p class="bilan"><span>${finis} / ${ids.length} niveaux</span><span>★ ${et} / ${ids.length * 3}</span><span>${xp} XP</span></p><div class="barre" aria-label="${pct} % des niveaux terminés"><i style="width:${pct}%"></i></div>`
       : '<p class="bilan"><span>Niveaux à construire</span></p>'}
-    <div class="actions"><a class="btn ${ids.length ? 'go' : ''}" href="${m.id}/">${ids.length ? (finis ? 'Continuer' : 'Commencer') : 'Voir la carte'}</a></div>
+    <div class="actions"><a class="btn ${ids.length || m.format === 'page' ? 'go' : ''}" href="${m.id}/">${m.format === 'page' ? 'Lire le cours' : ids.length ? (finis ? 'Continuer' : 'Commencer') : 'Voir la carte'}</a></div>
   </section>`;
 }).join('');
 document.getElementById('xp').textContent = xpTotal + ' XP';

@@ -4,6 +4,11 @@ Règles propres au projet (complètent `campus/CLAUDE.md`).
 
 - **Objectif** (Dayan, 2026-12-05) : réussir les examens de 4A à l'ESIEA. Une **matière** par cours d'école, apprise
   en jouant, sur le modèle de *Mission Réseau* (format validé le 2026-12-03, règle « Le cours » le 2026-12-04).
+- **Exception Réseau** (Dayan, 2026-12-11) : le jeu *Mission Réseau* était trop superficiel pour l'examen ; il est
+  remplacé par **une seule page de lecture** (`matieres/reseau/index.html`) : tout le cours en détail, concret, avec
+  beaucoup d'intuition, rien d'interactif. Une telle matière a `format: 'page'` dans son `matiere.js`. Règles :
+  `matieres/reseau/CLAUDE.md`. **Numerical in Python** aussi (Dayan, 2026-12-11) : page théorique, pour comprendre
+  la théorie ; règles : `matieres/numerical-in-python/CLAUDE.md`.
 - Ce projet ne suit pas le schéma « un projet = des pages de cours » : son contenu est dans `matieres/`.
   Dates d'examen et rythme : à fixer avec Dayan, à noter dans `ROADMAP.md`.
 
@@ -21,7 +26,7 @@ Règles propres au projet (complètent `campus/CLAUDE.md`).
   cite sa diapo et le niveau du jeu qui enseigne la notion (lien dans la correction) : jamais de question d'examen sur
   une notion absente du jeu. Sauvegarde à part : clé `<cle>-examen`.
 - Ajouter une matière : demander à Dayan les supports du cours (PDF, notebooks), créer `matieres/<id>/` sur le modèle
-  de `reseau/`, ajouter sa ligne dans `matieres/index.html`, la ligne du tableau dans `README.md` et dans `ROADMAP.md`.
+  de `analyse-de-probabilite-de-donnees/` (jeu) ou de `reseau/` (page de lecture, `format: 'page'`), ajouter sa ligne dans `matieres/index.html`, la ligne du tableau dans `README.md` et dans `ROADMAP.md`.
 
 ## Règles de tous les niveaux
 - **Le jeu remplace les diapos** : Dayan ne lit pas le cours avant de jouer. Chaque notion est d'abord **enseignée
@@ -32,7 +37,7 @@ Règles propres au projet (complètent `campus/CLAUDE.md`).
   où Dayan **agit** sur la scène (bouton qui lance l'animation, bascule entre deux cas, clic sur un objet), avec un
   carnet qui se remplit à droite. Un encadré de texte seul (`lecon`) ne suffit plus, et une notion expliquée seulement
   après la réponse (dans l'explication ou le panneau) compte comme non enseignée. API en tête de `moteur.js`.
-  Format validé par Dayan le 2026-12-06 (prototype : Réseau `m3-n1`, étape 3), à appliquer à toutes les matières.
+  Format validé par Dayan le 2026-12-06 (prototype : ancien Réseau `m3-n1`, étape 3, supprimé le 2026-12-11), à appliquer à toutes les matières.
   Le cours montre la règle sur un exemple, la question l'applique à un autre cas : elle ne recopie pas le cours.
 - Contenu, exemples, adresses et chiffres **du prof**, vérifiés sur la source. Une erreur dans les supports se
   signale dans l'explication de l'étape et à Dayan.

@@ -1,1406 +1,1106 @@
-/* Monde 6 · Variables qualitatives — cours 6, association de deux variables qualitatives : niveaux 1 à 4.
-   Source : APD_S8_Association_variables_qualitatives (1).ipynb (« S8 association ») : introduction, description et
-   procédure du test du khi-deux d'indépendance, correction de Yates, étude des résidus, tests exacts de Fisher, de
-   Barnard et de Fisher-Freeman-Halton, mise en pratique, cas 1 à 4. Page de cours correspondante : projet campus,
-   cours/06-association-variables-qualitatives.md (sections 1 à 9).
-   Toutes les sorties R affichées ont été exécutées avec Rscript (R 4.6.1), sauf barnard.test (package Barnard absent :
-   sortie recopiée du notebook) ; les graphiques vcd::assoc et vcd::mosaic (package vcd absent) sont seulement cités.
-   Écarts relevés dans le notebook, signalés dans les étapes concernées :
-   - Fisher-Freeman-Halton simulé : texte 0,000194, cellule 0,000168 (retrouvé en R avec set.seed(123)) ;
-   - khi-deux simulé sur yeux × cheveux : texte 0,000500, cellule 0,0009995 (retrouvé en R à la suite du même set.seed) ;
-   - légende des mosaïques : « rouge : valeur absolue des résidus inférieure 2 », à lire « résidu inférieur à −2 » ;
-   - H₁ du cas 3 écrite « indépendants » au lieu de « associés » ; sorties « data: exo41 » au lieu de exo1 ;
-   - D(γ) : second produit écrit pour j = 1..h au lieu de j = 1..k ;
-   - barplot des résidus (cellule 29) : noms rangés ligne par ligne, valeurs colonne par colonne (as.vector) ;
-     sans effet sur ce 2 × 2 car les signes coïncident.
-   Les probabilités hypergéométriques dessinées (HYP) viennent de dhyper(17:32, 40, 15, 32) en R (contrôle seulement,
-   jamais affichées comme chiffres) ; leur somme sur les tableaux au plus aussi probables que l'observé vaut 0,01304. */
+/* Monde 6 · Variances et deux échantillons — khi-deux, Fisher, Student, Welch : niveaux m6-n1 à m6-n5 (version 2, modèle m5-n2).
+   Le jeu se suffit à lui-même (aucun renvoi aux supports) ; tout le code choisi par le joueur tourne dans le vrai R de la page.
+   Le panneau « Ton script » se remplit au fil des étapes, avec les nombres trouvés.
+   Réalignement du 2026-12-08 : tout le code juste (cours, réponses, préludes) est celui des notebooks, à la lettre, données
+   comprises (mêmes set.seed, mêmes appels). Sans code dans la source, une notion est enseignée sans code (scène, QCM) :
+   variance commune et statistique de Student, T de Welch, n − 1 (somme des écarts nulle), μ connue contre estimée.
+
+   Source (non affichée) : APD_S6b_Tests_parametriques_gaussiens, parties 3 à 7 (variance m connue, m inconnue, deux variances,
+   deux moyennes, synthèse) ; APD_S7_ExercicesTestAdeGaus_R (fonction test_variance_mu_connue, exercices 1 à 5, sigma.test,
+   var.test, t.test, Welch, shapiro.test, remarque méthodologique). Données et notations de S7 gardées telles quelles (exo1,
+   data_exo2, fil_A, fil_B, ech1, ech2, x_exo5, y_exo5), comme au monde 7 qui les reprend pour la puissance.
+
+   Progression (PROGRESSION-R.md) :
+   - acquis dans tout le monde : vecteurs, résumés, calcul, lois (pchisq, qchisq, pf, qf), test (les cinq temps), seuil et
+     p-valeur → déjà écrits (la décision if (p_val < alpha), alpha, les quantiles d'ordre alpha/2…) ;
+   - m6-n1 : variance μ connue nouvelle (Σ(x − μ)²/σ0², pchisq à n ddl) ; alternative et ta fonction en rappel (un menu par
+     expression) ; student en rappel (dans un piège seulement) ;
+   - m6-n2 : variance (n − 1)s²/σ0², n − 1 ddl, sigma.test nouveaux ; la brique m6-n1 (2 × min) en rappel ;
+   - m6-n3 : Fisher nouveau ; alternative et ta fonction acquises ; 2 × min en rappel ;
+   - m6-n4 : deux moyennes nouvelles (variance commune, t.test(x, y, var.equal), Welch, ν) ; Fisher en rappel ;
+   - m6-n5 : ordre des tests nouveau (shapiro.test : syntaxe et lecture « p > α : normalité non rejetée ») ; Fisher et deux
+     moyennes en rappel.
+
+   Écarts des supports (le jeu donne le contenu juste, détaillés en tête de chaque niveau) :
+   - S6b partie 5, cellule « Calcul explicite » : F_observe 0,4004587 au lieu de 0,5543541 (autre état du générateur) ;
+   - S6b partie 6.2 : la cellule ν (58,84866) est calculée sur les données de 6.1 ; sur celles de Welch, ν = 53,48147 ;
+   - S7 exercice 4 : var.test(ech1, ech2) donne p = 0,03662 < 0,05, et pourtant t.test(…, var.equal = TRUE) est appliqué
+     (la démarche conduirait à Welch) ; ici ech1 / ech2 sont traités par Welch ;
+   - S7 exercice 5 : « deux échantillons de taille 10 » alors que x_exo5 et y_exo5 ont 40 valeurs chacun.
+   Paquet TeachingDemos (sigma.test) absent en local : ses nombres sont recalculés avec le code source de sigma.test exécuté en
+   R de base (identique à la sortie de S7 : X-squared = 11.223, df = 30, p-value = 0.001461). */
 (() => {
 const { D, H } = JEU;
-const VERT = '#15803d', BLEU = '#2554c7', ROUGE = '#b42318', ORANGE = '#b45309', VIOLET = '#6d28d9', ENCRE = '#1b2440', GRIS = '#55607a';
-const vu = (r, k) => r.i > k || (r.i === k && r.repondu);
-const neuf = (r, k) => (r.i === k && r.repondu ? 'new' : '');
-const ecrit = (x, y, s, taille = 15, c = ENCRE, o = '') => D.txt(x, y, s, `font-size="${taille}" font-weight="800" fill="${c}" ${o}`);
-const mono = (x, y, s, taille = 13, c = ENCRE, o = '') => D.txt(x, y, s, `font-size="${taille}" font-weight="700" fill="${c}" ${D.MONO} ${o}`);
+const L = APD.loi;
+const ROSE = '#be185d', VERT = '#157347', ROUGE = '#b42318', BLEU = '#2554c7', VIOLET = '#7c3aed', ENCRE = '#1b2440', GRIS = '#55607a';
 
-/* fait apparaître des morceaux de SVG l'un après l'autre si anim ; sinon les pose tous, sans attendre */
-async function montre(S, morceaux, anim, ms = 300) {
-  const els = [];
-  for (const m of morceaux) {
-    if (!m) continue;
-    const el = S.dessine(`<g>${m}</g>`); els.push(el);
-    if (anim) await S.apparait(el, ms);
+/* ---------------- aides communes au monde ---------------- */
+const virg = (v, d = 3) => v == null || !Number.isFinite(v) ? '?' : String(Math.round(v * 10 ** d) / 10 ** d).replace('.', ',').replace('-', '−');
+const T = (x, y, t, taille = 15, couleur = ENCRE, plus = '') =>
+  D.txt(x, y, t, `font-size="${taille}" font-weight="800" fill="${couleur}" stroke="#fff" stroke-width="4" paint-order="stroke" ${plus}`);
+const fini = v => v != null && Number.isFinite(v);
+/* valeurs lues dans R, complétées par les valeurs vérifiées si une lecture manque */
+const vals = (R, defaut) => { const o = { ...defaut }; for (const k in R) if (fini(R[k])) o[k] = R[k]; return o; };
+const vecR = (nom, v) => `${nom} <- c(${v.join(', ')})`;
+const chi = k => x => L.dchisq(x, k), fis = (a, b) => x => L.df(x, a, b), stu = k => x => L.dt(x, k);
+
+/* densité d'une loi : zones de rejet (rouge), aire d'une p-valeur (violet), bornes, statistique observée qui glisse */
+const REP = { x: 60, y: 40, w: 780, h: 250 };
+async function loi(S, o) {
+  let ymax = o.ymax;
+  if (!ymax) {
+    let m = 0;
+    for (const f of [o.f, ...(o.autres || []).map(c => c.f)]) for (let i = 1; i < 240; i++) { const d = f(o.de + (o.a - o.de) * i / 240); if (Number.isFinite(d)) m = Math.max(m, d); }
+    ymax = m * 1.12;
   }
-  return els;
+  const R = APD.repere({ ...REP, de: o.de, a: o.a, ymax, grad: o.grad, titre: o.titre });
+  let h = R.svg;
+  for (const [u, v] of o.rejet || []) h += R.aire(o.f, u, v, { couleur: ROUGE, opacite: 0.4 });
+  for (const [u, v] of o.aire || []) h += R.aire(o.f, u, v, { couleur: VIOLET, opacite: 0.5 });
+  for (const c of o.autres || []) h += R.courbe(c.f, { couleur: c.couleur || GRIS, pointille: true, ep: 2.5 }) + (c.nom ? T(R.X(c.nom[0]), R.Y(c.nom[1] * ymax), c.nom[2], 15, c.couleur || GRIS) : '');
+  h += R.courbe(o.f, { couleur: o.couleur || ROSE, ep: 3.5 });
+  if (o.nom) h += T(R.X(o.nom[0]), R.Y(o.nom[1] * ymax), o.nom[2], 16, o.couleur || ROSE);
+  for (const b of o.bornes || []) h += R.marque(b[0], { label: b[1], couleur: b[2] || ROUGE, haut: b[3] || 190, dx: b[4] || 0 });
+  for (const t of o.textes || []) h += T(R.X(t[0]), R.Y(t[1] * ymax), t[2], t[4] || 15, t[3] || ENCRE);
+  const g = S.dessine(`<g>${h}</g>`);
+  if (fini(o.stat)) {
+    const v = Math.max(o.de, Math.min(o.a, o.stat)), xs = R.X(v), droite = xs > REP.x + REP.w * 0.68;
+    const sg = S.dessine(`<g><path d="M${xs} ${R.base}V${R.base - 224}" stroke="${ENCRE}" stroke-width="3.5"/><path d="M${xs} ${R.base - 4}l-9 -16h18z" fill="${ENCRE}"/>`
+      + T(xs + (droite ? -10 : 10), R.base - 230, o.statNom || '', 17, ENCRE, `text-anchor="${droite ? 'end' : 'start'}"`) + '</g>');
+    if (o.anim) { const x0 = R.X(o.depuis ?? (o.de + o.a) / 2); await S.tween(900, k => sg.setAttribute('transform', `translate(${((x0 - xs) * (1 - k)).toFixed(1)} 0)`)); }
+  } else if (o.anim) await S.apparait(g, 350);
+  return R;
 }
 
-/* ---------- tableau de contingence en SVG ----------
-   o = { x, y, lw (colonne des noms), cw, ch, hh (ligne d'en-tête), lignes, cols, coin, marges (true), taille }
-   T.cadre : les cases vides et les en-têtes ; T.n(i, j, texte) : nombre dans une case (i = I ou j = J : les marges) ;
-   T.sous : petit texte sous le nombre ; T.halo, T.fond : surlignages ; T.cle : zone cliquable data-k. */
-function tab(o) {
-  const lw = o.lw ?? 150, cw = o.cw ?? 120, ch = o.ch ?? 56, hh = o.hh ?? 42, x = o.x ?? 380, y = o.y ?? 50;
-  const L = o.lignes, C = o.cols, I = L.length, J = C.length, M = o.marges !== false;
-  const X = j => x + lw + j * cw, Y = i => y + hh + i * ch;
-  const T = {
-    X, Y, I, J, cw, ch, x, y, lw, hh,
-    w: lw + (J + (M ? 1 : 0)) * cw, h: hh + (I + (M ? 1 : 0)) * ch,
-    cx: j => X(j) + cw / 2, cy: i => Y(i) + ch / 2,
-    n: (i, j, s, c = {}) => D.txt(T.cx(j), T.cy(i) + (c.dy ?? 8), s, `font-size="${c.taille || o.taille || 22}" font-weight="800" fill="${c.couleur || ENCRE}" pointer-events="none"`),
-    sous: (i, j, s, c = {}) => D.txt(T.cx(j), T.cy(i) + (c.dy ?? 22), s, `font-size="${c.taille || 12.5}" font-weight="700" fill="${c.couleur || GRIS}" pointer-events="none"`),
-    halo: (i, j, c = '#ffd84d', op = 0.55) => `<rect x="${X(j) + 3}" y="${Y(i) + 3}" width="${cw - 6}" height="${ch - 6}" rx="9" fill="${c}" opacity="${op}" pointer-events="none"/>`,
-    fond: (i, j, c, op = 1) => `<rect x="${X(j) + 1}" y="${Y(i) + 1}" width="${cw - 2}" height="${ch - 2}" fill="${c}" opacity="${op}" pointer-events="none"/>`,
-    cle: (i, j, k) => `<g data-k="${k}"><rect class="cadre" x="${X(j) + 2}" y="${Y(i) + 2}" width="${cw - 4}" height="${ch - 4}" rx="8" fill="#fff" fill-opacity="0"/></g>`
-  };
-  const bord = (xx, yy, w, h, f) => `<rect x="${xx}" y="${yy}" width="${w}" height="${h}" fill="${f}" stroke="#b9c4d8" stroke-width="1.5"/>`;
-  const ent = 'font-size="15" font-weight="800" fill="#14532d"', tot = 'font-size="14" font-weight="800" fill="#55607a"';
-  let h = bord(x, y, lw, hh, '#dcfce7') + (o.coin ? D.txt(x + lw / 2, y + hh / 2 + 5, o.coin, 'font-size="12.5" font-weight="700" fill="#33415f"') : '');
-  C.forEach((c, j) => { h += bord(X(j), y, cw, hh, '#dcfce7') + D.txt(T.cx(j), y + hh / 2 + 5, c, ent); });
-  if (M) h += bord(X(J), y, cw, hh, '#eef1f7') + D.txt(T.cx(J), y + hh / 2 + 5, 'Total', tot);
-  L.forEach((l, i) => {
-    h += bord(x, Y(i), lw, ch, '#dcfce7') + D.txt(x + lw / 2, T.cy(i) + 5, l, ent);
-    C.forEach((_, j) => { h += bord(X(j), Y(i), cw, ch, '#fff'); });
-    if (M) h += bord(X(J), Y(i), cw, ch, '#f4f7fc');
+/* les valeurs dans l'ordre, chacune reliée à une valeur centrale (traits, ou barres si o.barres) */
+async function ecarts(S, vals, o) {
+  const x = 80, y = 34, w = 770, h = 280, n = vals.length;
+  const X = i => x + (i + 0.5) * w / n, Y = v => y + h - (v - o.de) / (o.a - o.de) * h;
+  let s = `<path d="M${x} ${y + h}H${x + w}M${x} ${y}V${y + h}" stroke="${GRIS}" stroke-width="1.5"/>`
+    + o.grad.map(v => `<path d="M${x - 6} ${Y(v)}h6" stroke="${GRIS}" stroke-width="1.5"/>` + T(x - 10, Y(v) + 5, APD.num(v), 13, '#33415f', 'text-anchor="end"')).join('')
+    + T(x + w / 2, y + h + 26, o.titre || `les ${n} valeurs, dans l'ordre`, 14, GRIS);
+  vals.forEach((v, i) => {
+    const c = v >= o.centre ? ROSE : BLEU;
+    s += o.barres ? `<path d="M${X(i).toFixed(1)} ${Y(o.centre).toFixed(1)}V${Y(v).toFixed(1)}" stroke="${c}" stroke-width="${Math.max(5, w / n * 0.6).toFixed(1)}" opacity=".55"/>`
+      : `<path d="M${X(i).toFixed(1)} ${Y(o.centre).toFixed(1)}V${Y(v).toFixed(1)}" stroke="${c}" stroke-width="2.5" opacity=".85"/><circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="4.5" fill="${c}"/>`;
   });
-  if (M) {
-    h += bord(x, Y(I), lw, ch, '#eef1f7') + D.txt(x + lw / 2, T.cy(I) + 5, 'Total', tot);
-    for (let j = 0; j <= J; j++) h += bord(X(j), Y(I), cw, ch, '#f4f7fc');
-  }
-  T.cadre = `<g>${h}</g>`;
-  return T;
-}
-const valeurs = (T, M, c) => M.flatMap((l, i) => l.map((s, j) => (s === '' || s == null ? '' : T.n(i, j, s, c)))).join('');
-const bords = (T, tl, tc, n, c = { couleur: GRIS }) => tl.map((s, i) => T.n(i, T.J, s, c)).join('') + tc.map((s, j) => T.n(T.I, j, s, c)).join('') + (n != null ? T.n(T.I, T.J, n, c) : '');
-const cles = (T, prefixe) => { let h = ''; for (let i = 0; i < T.I; i++) for (let j = 0; j < T.J; j++) h += T.cle(i, j, `${prefixe}${i}${j}`); return h; };
-
-/* ---------- console R, avec des lignes surlignées (o.surl) ---------- */
-async function consoleR(S, o, anim) {
-  const cfg = { x: 40, y: 30, w: 600, taille: 13, ...o };
-  const g = await APD.taper(S, cfg, anim);
-  if (o.surl != null) [].concat(o.surl).forEach(i => S.dessine(`<rect x="${cfg.x + 8}" y="${cfg.y + 35 + i * 21}" width="${cfg.w - 16}" height="20" rx="5" fill="#ffd84d" opacity=".35"/>`));
+  if (o.autre) s += `<path d="M${x} ${Y(o.autre[0])}H${x + w}" stroke="${GRIS}" stroke-width="2" stroke-dasharray="3 5"/>` + T(x + 8, Y(o.autre[0]) + 22, o.autre[1], 14, GRIS, 'text-anchor="start"');
+  s += `<path d="M${x} ${Y(o.centre)}H${x + w}" stroke="${o.couleurCentre || VERT}" stroke-width="3" stroke-dasharray="8 5"/>` + T(x + w - 4, Y(o.centre) - 10, o.label || '', 16, o.couleurCentre || VERT, 'text-anchor="end"');
+  if (o.note) s += T(x + w / 2, y + 14, o.note, 17, o.noteCouleur || ROSE);
+  const g = S.dessine(`<g>${s}</g>`);
+  if (o.anim) await S.apparait(g, 700);
   return g;
 }
 
-/* ---------- échelle des p-valeurs : barres horizontales et seuils α ---------- */
-function echelleP(items, alphas, o = {}) {
-  const x0 = o.x0 ?? 230, w = o.w ?? 600, max = o.max ?? 0.06, y0 = o.y0 ?? 80, pas = o.pas ?? 56;
-  const X = p => x0 + p / max * w, yb = y0 + items.length * pas;
-  let h = `<path d="M${x0} ${yb}H${x0 + w + 10}" stroke="#55607a" stroke-width="2"/>`;
-  for (let k = 0; k <= Math.round(max / 0.01); k++) h += `<path d="M${X(k / 100)} ${yb}v7" stroke="#55607a" stroke-width="2"/>` + D.txt(X(k / 100), yb + 24, APD.num(k / 100), 'font-size="13" fill="#33415f"');
-  items.forEach(([nom, p, t, c = BLEU], k) => {
-    const y = y0 + k * pas + 10;
-    h += ecrit(x0 - 12, y + 21, nom, 15, ENCRE, 'text-anchor="end"') + `<rect x="${x0}" y="${y}" width="${Math.max(2, X(p) - x0).toFixed(1)}" height="30" rx="5" fill="${c}"/>` + ecrit(X(p) + 8, y + 21, t, 14, c, 'text-anchor="start"');
+/* un échantillon sur un axe horizontal (points empilés), avec sa moyenne sous l'axe */
+async function points(S, vals, o) {
+  const { y, de, a, grad = [], couleur = ROSE, titre = '' } = o, x = 70, w = 760, r = 6;
+  const X = v => x + (v - de) / (a - de) * w, larg = (a - de) / 60, piles = {};
+  let s = `<path d="M${x - 10} ${y}H${x + w + 10}" stroke="${GRIS}" stroke-width="2"/>`
+    + grad.map(g => `<path d="M${X(g)} ${y}v7" stroke="${GRIS}" stroke-width="2"/>` + T(X(g), y + 23, APD.num(g), 13, '#33415f')).join('');
+  if (titre) s += T(x, y - 96, titre, 15, couleur, 'text-anchor="start"');
+  const pts = vals.map(v => { const b = Math.round(v / larg); piles[b] = (piles[b] || 0) + 1; return [X(v), y - r - 2 - (piles[b] - 1) * (2 * r - 1)]; });
+  s += pts.map(([px, py]) => `<circle class="m6-pt" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${r}" fill="${couleur}" fill-opacity=".35" stroke="${couleur}" stroke-width="1.8"/>`).join('');
+  if (o.moy) s += `<path d="M${X(o.moy[0])} ${y + 3}l-8 14h16z" fill="${couleur}"/>` + T(X(o.moy[0]), y + 44, o.moy[1], 14, couleur);
+  const g = S.dessine(`<g>${s}</g>`);
+  if (o.anim) await S.apparait(g, 500);
+  return g;
+}
+
+/* une console R dessinée ; o.ligne : index (ou liste) des lignes surlignées ; o.zone : [ligne, 1er caractère, nb de caractères] */
+function console6(S, lignes, o = {}) {
+  const x = o.x ?? 40, y = o.y ?? 14, w = o.w ?? 820, taille = o.taille ?? 14, cw = 0.602 * taille;
+  const g = S.dessine(APD.console({ x, y, w, lignes, titre: o.titre || 'Console R', taille }));
+  [].concat(o.ligne ?? []).forEach(l => S.dessine(`<rect x="${x + 10}" y="${y + 50 + l * 21 - 16}" width="${w - 20}" height="22" rx="6" fill="#facc15" opacity=".35"/>`));
+  if (o.zone) { const [l, d, nb] = o.zone; S.dessine(`<rect x="${(x + 14 + d * cw - 4).toFixed(1)}" y="${y + 50 + l * 21 - 17}" width="${(nb * cw + 8).toFixed(1)}" height="24" rx="6" fill="#facc15" opacity=".45" stroke="#facc15" stroke-width="2"/>`); }
+  return g;
+}
+
+/* des barres verticales : items = [[valeur, étiquette, couleur, texte de la valeur]] */
+function barres(S, items, o = {}) {
+  const base = 330, k = o.echelle, lw = o.largeur || 130;
+  let s = `<path d="M${o.x0 ?? 60} ${base}H${o.x1 ?? 600}" stroke="${GRIS}" stroke-width="2"/>`;
+  items.forEach(([v, lab, c, vt], i) => {
+    const x = (o.x0 ?? 60) + 50 + i * (lw + 50);
+    s += `<rect x="${x}" y="${base - v * k}" width="${lw}" height="${v * k}" rx="8" fill="${c}" opacity=".75"/>` + T(x + lw / 2, base + 26, lab, 15, c) + T(x + lw / 2, base - v * k - 10, vt, 16);
   });
-  alphas.forEach(([a, lab]) => { h += `<path d="M${X(a)} ${y0 - 6}V${yb}" stroke="${ROUGE}" stroke-width="2.5" stroke-dasharray="6 5"/>` + ecrit(X(a), y0 - 14, lab, 14, ROUGE); });
-  return h;
+  return S.dessine(`<g>${s}</g>`);
 }
 
-/* ---------- cartes (rectangles de texte) ---------- */
-const carte = (x, y, w, h, titre, sous, c, on = false) => `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${on ? '#fff7d6' : '#fff'}" stroke="${c}" stroke-width="${on ? 4 : 2.5}"/>`
-  + ecrit(x + w / 2, y + (sous ? h / 2 - 4 : h / 2 + 6), titre, 16, c) + (sous ? D.txt(x + w / 2, y + h / 2 + 19, sous, 'font-size="13.5" font-weight="600" fill="#33415f"') : '') + '</g>';
-
-/* =====================================================================
-   Les données du prof
-   ===================================================================== */
-/* souris (Essenberg, Science, 1952) */
-const LIG = ['Contrôle', 'Traitement'], COL = ['Présente', 'Absente'];
-const OBS = [[19, 13], [21, 2]], TL = [32, 23], TC = [40, 15];
-const ATT = [['23,27', '8,73'], ['16,73', '6,27']];
-const IND = [['₁,₁', '₁,₂'], ['₂,₁', '₂,₂']];
-const marges = (T, c) => bords(T, TL, TC, 55, c);
-const tabS = (o = {}) => tab({ x: 380, y: 50, lw: 150, cw: 115, ch: 58, hh: 42, lignes: LIG, cols: COL, coin: 'Groupe ↓ · Tumeur →', ...o });
-
-/* sorties R (Rscript, R 4.6.1) */
-const R_TAB = ['tab_souris <- matrix(c(19, 13,', '                       21,  2),', '                     nrow = 2, byrow = TRUE,', '                     dimnames = list(',
-  '                       Groupe = c("Contrôle", "Traitement"),', '                       Tumeur = c("Présente", "Absente")', '                     ))', 'tab_souris'];
-const S_TAB = ['            Tumeur', 'Groupe       Présente Absente', '  Contrôle         19      13', '  Traitement       21       2'];
-const C_TAB = ['> tab_souris <- matrix(c(19, 13,', '+                        21,  2),', '+   nrow = 2, byrow = TRUE,', '+   dimnames = list(Groupe = c("Contrôle", "Traitement"),',
-  '+                   Tumeur = c("Présente", "Absente")))', '> tab_souris', ...S_TAB];
-const S_EXP = ['            Tumeur', 'Groupe       Présente  Absente', '  Contrôle   23.27273 8.727273', '  Traitement 16.72727 6.272727'];
-const S_CHI = ["\tPearson's Chi-squared test", '', 'data:  tab_souris', 'X-squared = 6.8781, df = 1, p-value = 0.008726'];
-const S_YATES = ["\tPearson's Chi-squared test with Yates' continuity correction", '', 'data:  tab_souris', 'X-squared = 5.3625, df = 1, p-value = 0.02057'];
-const S_RES = ['            Tumeur', 'Groupe         Présente   Absente', '  Contrôle   -0.8856896  1.446325', '  Traitement  1.0447024 -1.705992'];
-const S_STD = ['            Tumeur', 'Groupe        Présente   Absente', '  Contrôle   -2.622616  2.622616', '  Traitement  2.622616 -2.622616'];
-const S_FISHER = ["\tFisher's Exact Test for Count Data", '', 'data:  tab_souris', 'p-value = 0.01304', 'alternative hypothesis: true odds ratio is not equal to 1',
-  '95 percent confidence interval:', ' 0.01398385 0.76252223', 'sample estimates:', 'odds ratio ', ' 0.1438935 '];
-/* package Barnard absent : sortie recopiée du notebook (cellule 38) */
-const S_BARNARD = ["Barnard's Unconditional Test", '', '           Treatment I Treatment II', 'Outcome I           19           21', 'Outcome II          13            2', '',
-  'Null hypothesis: Treatments have no effect on the outcomes', 'Score statistic = 2.62262', 'Nuisance parameter = 0.194 (One sided), 0.615 (Two sided)',
-  'P-value = 0.0052676 (One sided), 0.00938447 (Two sided)'];
-const S_EXO1 = ["\tPearson's Chi-squared test", '', 'data:  exo1', 'X-squared = 28.491, df = 2, p-value = 6.505e-07'];
-const S_EXO2 = ["\tPearson's Chi-squared test", '', 'data:  exo2', 'X-squared = 0.66194, df = 2, p-value = 0.7182'];
-const S_EXO3 = ["\tPearson's Chi-squared test", '', 'data:  exo3', 'X-squared = 130.31, df = 2, p-value < 2.2e-16'];
-
-/* yeux × cheveux */
-const LY = ['Marron', 'Noisette', 'Vert', 'Bleu'], CY = ['Brun', 'Châtain', 'Roux', 'Blond'];
-const OBSY = [[14, 24, 5, 1], [3, 11, 3, 2], [1, 6, 3, 3], [4, 17, 4, 19]], TLY = [44, 19, 13, 44], TCY = [22, 58, 15, 25];
-const EXPY = [[8.07, 21.27, 5.50, 9.17], [3.48, 9.18, 2.38, 3.96], [2.38, 6.28, 1.62, 2.71], [8.07, 21.27, 5.50, 9.17]];
-const S_YEUX_EXP = ['          Cheveux', 'Yeux       Brun Châtain Roux Blond', '  Marron   8.07   21.27 5.50  9.17', '  Noisette 3.48    9.18 2.38  3.96',
-  '  Vert     2.38    6.28 1.62  2.71', '  Bleu     8.07   21.27 5.50  9.17'];
-const S_FFH = ["\tFisher's Exact Test for Count Data with simulated p-value (based on", '\t5e+05 replicates)', '', 'data:  tab_yeux_cheveux', 'p-value = 0.000168', 'alternative hypothesis: two.sided'];
-const S_CHISIM = ["\tPearson's Chi-squared test with simulated p-value (based on 2000", '\treplicates)', '', 'data:  tab_yeux_cheveux', 'X-squared = 29.471, df = NA, p-value = 0.0009995'];
-const tabY = (o = {}) => tab({ x: 150, y: 36, lw: 110, cw: 100, ch: 50, hh: 40, lignes: LY, cols: CY, coin: 'Yeux ↓ · Cheveux →', taille: 19, ...o });
-
-/* loi hypergéométrique du nombre de tumeurs du groupe Contrôle sous H0 : dhyper(17:32, 40, 15, 32), R */
-const HYP = [[17, 0.000048], [18, 0.000911], [19, 0.007386], [20, 0.033604], [21, 0.096012], [22, 0.182422], [23, 0.237942], [24, 0.216697],
-  [25, 0.138686], [26, 0.062231], [27, 0.019361], [28, 0.004086], [29, 0.000564], [30, 0.000048], [31, 0.000002], [32, 0]];
-const QUEUE = k => k <= 19 || k >= 28;   // tableaux au plus aussi probables que l'observé (k = 19)
-
-/* =====================================================================
-   Scènes communes aux souris
-   ===================================================================== */
-const SOURIS = expo => `<path d="M-11 2q-8 2 -10 -5" fill="none" stroke="#7c89a8" stroke-width="1.6" stroke-linecap="round"/><ellipse rx="11" ry="7" fill="${expo ? '#e2e8f0' : '#fff'}" stroke="#7c89a8" stroke-width="1.6"/><circle cx="9" cy="-6" r="3.6" fill="${expo ? '#e2e8f0' : '#fff'}" stroke="#7c89a8" stroke-width="1.6"/><circle cx="12.5" cy="-1" r="1.4" fill="${ENCRE}"/>`;
-const posS = (k, y0) => [52 + (k % 8) * 36, y0 + Math.floor(k / 8) * 30];
-const corps = (n, y0, expo) => Array.from({ length: n }, (_, k) => { const [x, y] = posS(k, y0); return `<g transform="translate(${x} ${y})">${SOURIS(expo)}</g>`; }).join('');
-const tumeurs = (n, y0) => Array.from({ length: n }, (_, k) => { const [x, y] = posS(k, y0); return `<circle cx="${x - 1}" cy="${y}" r="4.2" fill="${ROUGE}"/>`; }).join('');
-async function scSouris(S, anim) {
-  const T = tabS();
-  S.dessine(`<g>${ecrit(34, 66, 'Contrôle · 32 souris', 15, ENCRE, 'text-anchor="start"')}${ecrit(34, 236, 'Traitement (fumée) · 23 souris', 15, ENCRE, 'text-anchor="start"')}
-    <circle cx="44" cy="372" r="5" fill="${ROUGE}"/>${ecrit(56, 377, 'tumeur au poumon', 14, GRIS, 'text-anchor="start"')}${T.cadre}</g>`);
-  await montre(S, [corps(32, 92, false), corps(23, 262, true), tumeurs(19, 92), T.n(0, 0, 19) + T.n(0, 1, 13), tumeurs(21, 262), T.n(1, 0, 21) + T.n(1, 1, 2), marges(T)], anim, 380);
+/* carte de texte (lignes : [texte, taille, couleur]) */
+function carte(x, y, w, h, titre, lignes, o = {}) {
+  let s = `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16" fill="${o.fond || '#fff'}" stroke="${o.bord || '#d6deee'}" stroke-width="${o.ep || 2}"/>`;
+  if (titre) s += T(x + w / 2, y + 30, titre, 15, o.couleur || GRIS);
+  lignes.forEach((l, i) => { const [t, taille = 17, c = ENCRE] = [].concat(l); s += T(x + w / 2, y + (titre ? 68 : 40) + i * (o.pas || 36), t, taille, c, o.mono ? D.MONO : ''); });
+  return s + '</g>';
 }
-/* observé et théorique côte à côte */
-function deuxTab(o = {}) {
-  const base = { y: 64, lw: 104, cw: 84, ch: 52, hh: 40, lignes: LIG, cols: COL, taille: 19 };
-  const A = tab({ ...base, x: 40, coin: 'm (observé)' }), B = tab({ ...base, x: 500, coin: 'c (théorique)' });
-  const hm = T => (o.halo ? [0, 1].map(i => T.halo(i, 2, '#fde68a')).join('') + [0, 1, 2].map(j => T.halo(2, j, '#fde68a')).join('') : '');
-  const svg = A.cadre + B.cadre + hm(A) + hm(B) + ecrit(A.x + A.w / 2, 50, 'Observé', 17) + ecrit(B.x + B.w / 2, 50, 'Sous l\'indépendance', 17, BLEU)
-    + valeurs(A, OBS) + marges(A) + valeurs(B, o.theo ? ATT : [['?', '?'], ['?', '?']], { couleur: BLEU }) + marges(B);
-  return { A, B, svg };
+
+/* le panneau « Ton script » : SCRIPT = [[étape, ligne]] (étape −1 : déjà connu), champs = [[étape, nom, valeur]] */
+function fabriquePanneau(SCRIPT, champs, titre, sous) {
+  return r => {
+    const fait = k => k < 0 || r.i > k || (r.i === k && r.repondu);
+    const lignes = SCRIPT.filter(([k]) => fait(k)).map(([, l]) => l);
+    const neuves = SCRIPT.filter(([k]) => k >= 0 && r.i === k && r.repondu).length;
+    const nb = champs.filter(([k]) => fait(k)).map(([k, nom, val]) => H.champ(nom, val, k >= 0 && r.i === k ? 'new' : ''));
+    return H.code(lignes, neuves ? lignes.length - 1 : -1) + H.env('data', titre, sous, nb.join(''));
+  };
 }
+
+/* ---------------- les données de la source (pour R, et pour dessiner) ---------------- */
+const EXO1 = [40.34, 52.22, 58.68, 31.23, 53.43, 54.05, 45.40, 45.63, 45.48, 42.88, 46.18, 42.01,
+  43.79, 50.52, 57.68, 49.12, 45.91, 42.71, 43.30, 69.33, 51.07, 46.07, 46.48, 53.68,
+  44.45, 38.41, 54.60, 41.81, 49.88, 42.51, 58.82, 46.20, 44.32, 45.99, 36.97];
+const EXO2 = [1.16, 2.7, -0.06, 2.01, 1.65, 0.89, 0.06, -1.28, 3.89, 3.18, -0.45, 1.93, 1.53, 2.06, 1.9, 1.27,
+  2.62, 0.85, 1.1, 1.37, 0.33, 3.95, 0.79, 2.08, -0.12, 1.52, 3.25, 0.89, 2.43, 2.08, 1.23];
+const FIL_A = [1.073, 1.09, 1.103, 1.071, 1.097, 1.128, 0.974, 0.985, 0.95, 1.071, 0.984, 1.074, 0.953, 0.962, 0.942, 1.069, 1, 0.963, 0.898, 1.021,
+  0.959, 1.047, 1.02, 0.938, 0.873, 0.995, 1.039, 1.021, 1.104, 0.99, 1.012, 0.963, 0.935, 1.027, 0.916, 1.083, 1.055, 1.049, 0.919, 0.875];
+const FIL_B = [1.056, 1.068, 1.048, 0.969, 1.134, 1.103, 1.052, 1.001, 1.062, 1.037, 1.152, 1.014, 1.037, 1.063, 0.986, 1.074, 1.102, 1.001, 1.082, 1.014,
+  1.068, 1.063, 1.021, 1.104, 1.106, 1.016, 1.073, 1.038, 1.025, 1.057, 0.985, 1.029, 1.101];
+const ECH1 = [4.651, 9.499, 6.919, 8.527, 6.318, 12.572, 13.919, 2.205, 10.357, 10.602, 4.698, 10.606, 7.162, 8.305, 10.079, 9.19, 8.081, 8.5,
+  7.524, 7.133, 8.671, 0.103, 9.233, 12.994, 4.467, 5.01, 12.387, 5.219, 11.49, 5.57, 7.05, 5.691];
+const ECH2 = [5.228, 6.768, 4.779, 6.718, 3.893, 2.311, 3.687, 4.813, 6.944, 0, 4.369, 4.153, 4.65, 6.683, 2.232, 8.404, 5.492, 0.01,
+  4.311, 7.947, 7.604, 3.724, 4.774, 4.268, 6.433, 1.129, 5.911, 4.961, 5.591, 3.226, 3.661, 6.543, 2.584, 4.188, 5.794, 1.301, 0.03];
+const X_EXO5 = [15.705, 14.359, 15.41, 13.456, 14.187, 15.059, 14.535, 15.165, 15.481, 15.109, 14.673, 14.544, 13.085, 15.168, 16.064, 14.64, 15.806, 16.014,
+  16.144, 13.999, 14.032, 14.456, 14.224, 13.811, 15.605, 14.118, 13.751, 13.832, 15.449, 14.586, 15.735, 15.949, 16.006, 14.637, 14.514, 15.722,
+  14.524, 14.505, 13.862, 13.471];
+const Y_EXO5 = [12.502, 12.988, 14.329, 12.863, 13.411, 16.138, 13.157, 13.817, 16.489, 12.954, 12.481, 15.329, 15.252, 14.838, 12.316, 13.55, 15.904, 14.914,
+  15.185, 13.999, 14.776, 15.965, 14.96, 15.086, 14.735, 14.495, 11.698, 15.192, 14.679, 15.222, 14.103, 14.256, 13.923, 13.88, 11.84, 13.698,
+  15.756, 13.763, 12.214, 14.594];
+/* tirages de S6b, arrondis, pour DESSINER seulement (R les recalcule avec set.seed) */
+const X1_36 = [10.62, 11.70, 11.41, 13.40, 7.31, 8.86, 10.12, 7.13, 10.39, 10.05, 9.01, 9.12, 10.92, 12.86, 10.01, 10.27, 12.12, 8.98, 10.64, 9.02,
+  13.05, 8.03, 12.88, 7.65, 8.47, 13.44, 6.12, 12.66, 11.51, 9.16];
+const X2_36 = [10.68, 9.73, 16.43, 10.04, 14.72, 8.69, 15.51, 12.62, 13.84, 7.51, 14.25, 11.04, 10.38, 13.98, 12.81, 12.94, 12.32, 18.53, 13.03, 12.31,
+  15.06, 12.12, 12.14, 13.36, 9.99, 12.83, 13.64, 4.46, 10.97, 9.75, 12.94, 13.92, 10.47, 12.29, 8.19];
+const X2_61 = [11.12, 10.48, 14.95, 10.69, 13.81, 9.79, 14.34, 12.41, 13.22, 9.01, 13.50, 11.36, 10.92, 13.32, 12.54, 12.63, 12.21, 16.35, 12.69, 12.21,
+  14.04, 12.08, 12.09, 12.90, 10.66, 12.55, 13.09, 6.97, 11.31, 10.50, 12.63, 13.28, 10.98, 12.19, 9.46];
+const Y1_37 = [10.25, 10.76, 11.16, 9.41, 8.34, 9.33, 9.62, 12.73, 11.71, 10.43, 9.24, 10.08, 12.85, 11.96, 10.62, 6.66, 4.59, 6.53, 10.81, 8.54,
+  9.44, 12.57, 11.65, 5.23, 11.48, 9.08, 10.17, 10.05, 5.79, 10.93];
+const Y2_37 = [12.43, 8.91, 13.62, 10.12, 12.24, 11.52, 9.15, 11.20, 10.14, 14.60, 12.17, 7.18, 6.15, 17.52, 3.20, 12.75, 10.23, 15.39, 7.08, 7.72,
+  13.43, 11.78, 16.39, 16.91, 11.52, 15.62, 4.34, 7.02, 17.10, 8.43, 11.70, 9.58, 4.25, 18.52, 5.22];
+
+const SRC_ALPHA = "alpha <- 0.05";
+const SRC_EXO1 = "exo1 <- c(\n 40.34, 52.22, 58.68, 31.23, 53.43, 54.05, 45.40, 45.63, 45.48, 42.88, 46.18, 42.01,\n 43.79, 50.52, 57.68, 49.12, 45.91, 42.71, 43.30, 69.33, 51.07, 46.07, 46.48, 53.68,\n 44.45, 38.41, 54.60, 41.81, 49.88, 42.51, 58.82, 46.20, 44.32, 45.99, 36.97\n)";
+const SRC_EXO2 = "data_exo2 <- c(\n    1.16, 2.7, -0.06, 2.01, 1.65, 0.89, 0.06, -1.28, 3.89, 3.18, -0.45, 1.93, 1.53, 2.06, 1.9, 1.27,\n    2.62, 0.85, 1.1, 1.37, 0.33, 3.95, 0.79, 2.08, -0.12, 1.52, 3.25, 0.89, 2.43, 2.08, 1.23\n)";
+const SRC_FIL_A = "fil_A <- c(1.073, 1.09, 1.103, 1.071, 1.097, 1.128, 0.974, 0.985, 0.95, 1.071, 0.984,\n           1.074, 0.953, 0.962, 0.942, 1.069, 1, 0.963, 0.898, 1.021, 0.959, 1.047,\n           1.02, 0.938, 0.873, 0.995, 1.039, 1.021, 1.104, 0.99, 1.012, 0.963,\n           0.935, 1.027, 0.916, 1.083, 1.055, 1.049, 0.919, 0.875\n          )";
+const SRC_FIL_B = "fil_B <- c(1.056, 1.068, 1.048, 0.969, 1.134, 1.103, 1.052, 1.001, 1.062, 1.037,\n           1.152, 1.014, 1.037, 1.063, 0.986, 1.074, 1.102, 1.001, 1.082, 1.014,\n           1.068, 1.063, 1.021, 1.104, 1.106, 1.016, 1.073, 1.038, 1.025, 1.057,\n           0.985, 1.029, 1.101\n          )";
+const SRC_ECH = "ech1 <- c(4.651, 9.499, 6.919, 8.527, 6.318, 12.572, 13.919, 2.205, 10.357,\n          10.602, 4.698, 10.606, 7.162, 8.305, 10.079, 9.19, 8.081, 8.5,\n          7.524, 7.133, 8.671, 0.103, 9.233, 12.994, 4.467, 5.01, 12.387,\n          5.219, 11.49, 5.57, 7.05, 5.691\n)\n\nech2 <- c(5.228, 6.768, 4.779, 6.718, 3.893, 2.311, 3.687, 4.813, 6.944,\n          0, 4.369, 4.153, 4.65, 6.683, 2.232, 8.404, 5.492, 0.01,\n          4.311, 7.947, 7.604, 3.724, 4.774, 4.268, 6.433, 1.129, 5.911,\n          4.961, 5.591, 3.226, 3.661, 6.543, 2.584, 4.188, 5.794, 1.301, 0.03\n)";
+const SRC_XY5 = "x_exo5 <- c(\n    15.705, 14.359, 15.41, 13.456, 14.187, 15.059, 14.535, 15.165, 15.481,\n    15.109, 14.673, 14.544, 13.085, 15.168, 16.064, 14.64, 15.806, 16.014,\n    16.144, 13.999, 14.032, 14.456, 14.224, 13.811, 15.605, 14.118, 13.751,\n    13.832, 15.449, 14.586, 15.735, 15.949, 16.006, 14.637, 14.514, 15.722,\n    14.524, 14.505, 13.862, 13.471\n)\ny_exo5 <- c(\n    12.502, 12.988, 14.329, 12.863, 13.411, 16.138, 13.157, 13.817, 16.489,\n    12.954, 12.481, 15.329, 15.252, 14.838, 12.316, 13.55, 15.904, 14.914,\n    15.185, 13.999, 14.776, 15.965, 14.96, 15.086, 14.735, 14.495, 11.698,\n    15.192, 14.679, 15.222, 14.103, 14.256, 13.923, 13.88, 11.84, 13.698,\n    15.756, 13.763, 12.214, 14.594\n)";
+const SRC_FONCTION = "test_variance_mu_connue <- function(x, mu, sigma0_carre, alternative = \"two.sided\") {\n  n <- length(x)\n\n  # Calcul de la statistique de test avec la vraie moyenne connue mu\n  Y_obs <- sum((x - mu)^2) / sigma0_carre\n\n  # Calcul de la p-value selon l'hypothèse alternative\n  if (alternative == \"less\") {\n    p_val <- pchisq(Y_obs, df = n)\n  } else if (alternative == \"greater\") {\n    p_val <- pchisq(Y_obs, df = n, lower.tail = FALSE)\n  } else { # \"two.sided\" (bilatéral)\n    p_val <- 2 * min(pchisq(Y_obs, df = n), pchisq(Y_obs, df = n, lower.tail = FALSE))\n  }\n\n  # Affichage des résultats\n  cat(\"--- Test d'une variance avec moyenne connue ---\\n\")\n  cat(\"Statistique du Khi-deux (Y obs) :\", Y_obs, \"\\n\")\n  cat(\"Degrés de liberté (df)          :\", n, \"\\n\")\n  cat(\"p-value                         :\", p_val, \"\\n\")\n\n  return(invisible(list(statistic = Y_obs, df = n, p.value = p_val)))\n}";
 
 /* =====================================================================
-   Niveau 1 · Le tableau de contingence — variables qualitatives, loi conjointe, trois questions, méthode, pourquoi un
-   test, tableau et notation m_{i,j}, marges, saisie en R (matrix, byrow, dimnames), règle du produit, effectif
-   théorique c_{i,j} (case par case), tableau théorique (non entier, mêmes marges), $expected.
-   S8 association : introduction (cellules 2-9), description du test (12-14), cellules 10-11 et 27.
+   m6-n1 · Une variance, moyenne connue.
+   Tout le code juste est celui des supports, tel quel (vérifié par _r-verif.js --source).
+   Source : S7, exercice 1 : exo1 (cellule 10), vérification round(sum((exo1-50)^2),2) (cellule 12), calcul à la main
+   n <- 35, sigma0_sq <- 100, sum_sq_known_mean, Q_obs, p_value_less, c(statistic, df, p_value, reject_H0) (cellule 20),
+   valeur critique critical_Q <- qchisq(alpha, df = n) (cellule 22), la fonction test_variance_mu_connue (cellule 4) et ses
+   appels "less" (cellule 18) et "two.sided" (cellule 25) ; S6b, partie 3 (cellule 13 : set.seed(32), n <- 50, m <- 10,
+   sigma0_sq <- 4, sigma2_hat_known_m, stat, lower, upper, rejet_H0).
+   Vérifié avec Rscript 4.6.1 : somme 1993,24 ; Q_obs = 19,93243 ; p_value_less = 0,01920886 ; critical_Q = 22,46502 ;
+   bilatéral 0,03841772 (2 × max : 1,961582 ; sum : 2 ; "greater" : 0,9807911) ; pièges : écarts à mean(exo1) → 17,67691,
+   sans carré → −0,8885, ÷ sqrt(sigma0_sq) → 199,3243, ÷ n → 56,9498 ; pt → 1 ; df = n − 1 → 0,02631591.
+   S6b partie 3 : variance 3,698789, stat 46,234864, bornes 32,357364 et 71,420195, rejet 0 ; queues 0,3747698 et 0,6252302.
    ===================================================================== */
-function dossier1(r) {
-  let d = H.champ('Échantillon', '55 souris (Essenberg, 1952)') + H.champ('X : groupe', 'Contrôle · Traitement') + H.champ('Y : tumeur', 'Présente · Absente');
-  if (vu(r, 1)) d += H.champ('Nature', 'deux variables qualitatives', neuf(r, 1));
-  let t = '';
-  if (vu(r, 4)) t += H.champ('Effectifs m<sub>i,j</sub>', '19 · 13 · 21 · 2', neuf(r, 4));
-  if (vu(r, 5)) t += H.champ('Marges', 'lignes 32, 23 · colonnes 40, 15', neuf(r, 5)) + H.champ('Total', 'n = m<sub>•,•</sub> = 55', neuf(r, 5));
-  if (vu(r, 7)) t += H.champ('Dans R', 'matrix(…, nrow = 2, byrow = TRUE)', neuf(r, 7));
-  let c = '';
-  if (vu(r, 8)) c += H.champ('Règle du produit', 'P(i et j) = P(i) × P(j)', neuf(r, 8));
-  if (vu(r, 9)) c += H.champ('Effectif théorique', 'c<sub>i,j</sub> = m<sub>i,•</sub> × m<sub>•,j</sub> / n', neuf(r, 9));
-  if (vu(r, 10)) c += H.champ('Tableau théorique', '23,27 · 8,73 · 16,73 · 6,27', neuf(r, 10));
-  if (vu(r, 13)) c += H.champ('Dans R', 'chisq.test(tab_souris)$expected', neuf(r, 13));
-  return H.env('data', 'Les données', 'ce qu\'on observe', d) + (t ? H.env('paquet', 'Le tableau', 'effectifs observés', t) : '')
-    + (c ? H.env('trame', 'Sous l\'indépendance', 'effectifs théoriques', c) : '') + (r.i < 4 ? H.vide('Le tableau et ses effectifs s\'ajouteront ici.') : '');
-}
-function scVariables(S, r) {
-  const boite = (x, titre, mods, c) => `<rect x="${x}" y="34" width="380" height="128" rx="18" fill="#fff" stroke="${c}" stroke-width="3"/>${ecrit(x + 190, 70, titre, 19, c)}`
-    + mods.map((m, k) => `<rect x="${x + 25 + k * 170}" y="92" width="160" height="46" rx="23" fill="#f0fdf4" stroke="${c}" stroke-width="2"/>${ecrit(x + 105 + k * 170, 121, m, 16)}`).join('');
-  let h = boite(50, 'X = groupe', LIG, VERT) + boite(470, 'Y = tumeur', COL, BLEU);
-  ['moyenne', 'variance', 'corrélation'].forEach((m, k) => { const x = 190 + k * 260; h += ecrit(x, 222, m, 20, GRIS) + `<path d="M${x - 64} 215h128" stroke="${ROUGE}" stroke-width="4" stroke-linecap="round"/>`; });
-  if (r.repondu) {
-    h += ecrit(450, 282, 'Il reste la loi conjointe : P(X = i et Y = j)', 18, VERT);
-    ['Contrôle et Présente', 'Contrôle et Absente', 'Traitement et Présente', 'Traitement et Absente'].forEach((m, k) => {
-      const x = 30 + k * 212; h += `<rect x="${x}" y="306" width="200" height="44" rx="12" fill="#ecfdf3" stroke="${VERT}" stroke-width="2"/>${ecrit(x + 100, 333, m, 13.5)}`;
-    });
-  }
-  S.dessine(`<g>${h}</g>`);
-}
-function scMethode(S) {
-  const { A, B, svg } = deuxTab({ theo: false });
-  S.dessine(`<g>${svg}${D.fleche(A.x + A.w + 14, 160, B.x - 14, 160, { couleur: VERT, ep: 4 })}${D.fleche(B.x - 14, 184, A.x + A.w + 14, 184, { couleur: VERT, ep: 4 })}${ecrit(448, 146, 'comparer', 15, VERT)}
-    ${ecrit(450, 320, 'identiques → X et Y indépendantes', 18, VERT)}${ecrit(450, 354, 'différents → X et Y ne sont pas indépendantes', 18, ROUGE)}</g>`);
-}
-function scTest(S, r) {
-  let h = `<rect x="30" y="50" width="330" height="250" rx="40" fill="#f0fdf4" stroke="${VERT}" stroke-width="2.5"/>${ecrit(195, 84, 'Population : toutes les souris', 16, VERT)}`;
-  for (let k = 0; k < 24; k++) h += `<g transform="translate(${80 + (k % 6) * 48} ${125 + Math.floor(k / 6) * 44}) scale(.8)">${SOURIS(k % 3 === 0)}</g>`;
-  h += D.fleche(372, 165, 480, 165, { couleur: ENCRE, ep: 4, label: '55 souris' });
-  const T = tab({ x: 492, y: 60, lw: 104, cw: 84, ch: 50, hh: 38, lignes: LIG, cols: COL, coin: 'observé', taille: 19 });
-  h += T.cadre + valeurs(T, OBS) + marges(T) + ecrit(450, 372, 'échantillon + erreurs de mesure → un écart, même sans aucun lien', 16, ORANGE);
-  S.dessine(`<g>${h}</g>`);
-  if (r.repondu) S.dessine(APD.tampon(668, 300, 'UN TEST TRANCHE', VERT));
-}
-function scNotation(S, r) {
-  const T = tabS();
-  let h = T.cadre + (r.repondu ? T.halo(1, 0) : '') + valeurs(T, OBS, { dy: 4 }) + marges(T);
-  const lab = (i, j) => T.sous(i, j, 'm' + IND[i][j], { dy: 24, couleur: VERT });
-  h += r.repondu ? [0, 1].flatMap(i => [0, 1].map(j => lab(i, j))).join('') : lab(0, 1);
-  h += ecrit(T.x - 12, T.cy(0) + 5, 'i = 1', 14, VERT, 'text-anchor="end"') + ecrit(T.x - 12, T.cy(1) + 5, 'i = 2', 14, VERT, 'text-anchor="end"')
-    + ecrit(T.cx(0), T.y - 8, 'j = 1', 14, BLEU) + ecrit(T.cx(1), T.y - 8, 'j = 2', 14, BLEU)
-    + ecrit(170, 120, 'X → les lignes (I = 2)', 17, VERT) + ecrit(170, 160, 'Y → les colonnes (J = 2)', 17, BLEU)
-    + ecrit(170, 220, 'case (i, j) : effectif m', 15) + ecrit(170, 244, 'i = ligne, j = colonne', 14, GRIS) + cles(T, 'c');
-  S.dessine(`<g>${h}</g>`);
-}
-async function scMarges(S, r) {
-  const T = tabS(), g = { couleur: GRIS, dy: 4 };
-  let h = T.cadre + valeurs(T, OBS) + T.n(0, 2, 32, g) + T.sous(0, 2, 'm₁,•') + T.n(1, 2, 23, g) + T.sous(1, 2, 'm₂,•')
-    + T.n(2, 1, 15, g) + T.sous(2, 1, 'm•,₂') + T.n(2, 2, 55, g) + T.sous(2, 2, 'm•,• = n') + ecrit(185, 140, 'les marges :', 17, VERT) + ecrit(185, 170, 'totaux des lignes', 15) + ecrit(185, 196, 'et des colonnes', 15);
-  if (!r.repondu) { S.dessine(`<g>${h}${T.halo(2, 0)}${T.n(2, 0, '?', { couleur: ROUGE })}</g>`); return; }
-  S.dessine(`<g>${h}</g>`);
-  const hl = S.dessine(`<g>${T.halo(0, 0, '#bbf7d0')}${T.halo(1, 0, '#bbf7d0')}</g>`);
-  const f = S.dessine(`<g>${ecrit(T.x + T.w / 2, 320, 'm•,₁ = 19 + 21 = 40', 22, VERT)}</g>`);
-  if (r.anim) { await S.apparait(hl, 300); await S.apparait(f, 300); }
-  const v = S.dessine(`<g>${T.halo(2, 0)}${T.n(2, 0, 40, { couleur: VERT, dy: 4 })}${T.sous(2, 0, 'm•,₁')}</g>`);
-  if (r.anim) await S.apparait(v, 400);
-}
-/* petite grille 2 × 2 avec l'ordre de remplissage */
-const grilleMini = (x, y, titre, c) => ecrit(x + 70, y - 14, titre, 14, c) + [0, 1].flatMap(i => [0, 1].map(j => `<rect x="${x + j * 70}" y="${y + i * 50}" width="70" height="50" fill="#fff" stroke="#b9c4d8" stroke-width="1.5"/>`)).join('');
-function casesMini(x, y, vals, ordre, c) {
-  const l = [];
-  [0, 1].forEach(i => [0, 1].forEach(j => {
-    const xx = x + j * 70, yy = y + i * 50;
-    l[ordre[i][j] - 1] = `${ecrit(xx + 40, yy + 33, vals[i][j], 20)}<circle cx="${xx + 13}" cy="${yy + 13}" r="9" fill="${c}"/>${ecrit(xx + 13, yy + 17.5, ordre[i][j], 11, '#fff')}`;
-  }));
-  return l;
-}
-async function scMatrix(S, r) {
-  APD.taper(S, { x: 20, y: 30, w: 530, taille: 12.5, lignes: C_TAB }, false);
-  S.dessine(`<g>${grilleMini(640, 70, 'byrow = TRUE : ligne par ligne', VERT)}${casesMini(640, 70, [[19, 13], [21, 2]], [[1, 2], [3, 4]], VERT).join('')}</g>`);
-  if (!r.repondu) return;
-  S.dessine(`<g>${grilleMini(640, 250, 'sans byrow : colonne par colonne', BLEU)}</g>`);
-  await montre(S, casesMini(640, 250, [[19, 21], [13, 2]], [[1, 3], [2, 4]], BLEU), r.anim, 320);
-}
-function scSaisieMatrix(S, r) {
-  S.dessine(`<g>${grilleMini(680, 120, 'à obtenir', VERT)}${casesMini(680, 120, [[19, 13], [21, 2]], [[1, 2], [3, 4]], VERT).join('')}</g>`);
-  return APD.taper(S, { x: 30, y: 90, w: 580, lignes: r.repondu ? ['> matrix(c(19, 13, 21, 2), nrow = 2, byrow = TRUE)', '     [,1] [,2]', '[1,]   19   13', '[2,]   21    2'] : ['> '] }, r.anim);
-}
-function scProduit(S, r) {
-  const T = tabS(), g = { couleur: GRIS };
-  let h = T.cadre + T.n(0, 2, 32, { ...g, dy: 2 }) + T.sous(0, 2, 'P ≈ 32/55', { couleur: VERT }) + T.n(1, 2, 23, g)
-    + T.n(2, 0, 40, { ...g, dy: 2 }) + T.sous(2, 0, 'P ≈ 40/55', { couleur: BLEU }) + T.n(2, 1, 15, g) + T.n(2, 2, 55, g) + T.halo(0, 0);
-  h += r.repondu ? T.n(0, 0, '≈ 0,423', { taille: 18, dy: 2, couleur: VERT }) + T.sous(0, 0, '32/55 × 40/55', { couleur: VERT }) : T.n(0, 0, '?', { couleur: ROUGE });
-  h += ecrit(185, 150, 'fréquences marginales :', 16, VERT) + ecrit(185, 178, 'total ÷ 55', 15);
-  h += ecrit(450, 330, 'Sous l\'indépendance : P(Contrôle et Présente) = P(Contrôle) × P(Présente)', 15);
-  S.dessine(`<g>${h}</g>`);
-}
-/* calcule c_{i,j} dans la scène : surligne les deux marges et le total, écrit le calcul, puis la valeur */
-async function calcCase(S, T, i, j, anim, garder) {
-  const hl = `<g>${T.halo(i, T.J)}${T.halo(T.I, j)}${T.halo(T.I, T.J, '#fde68a')}</g>`;
-  const f = `<g>${ecrit(T.x + T.w / 2, 320, `c${IND[i][j]} = ${TL[i]} × ${TC[j]} / 55 = ${ATT[i][j]}`, 24, BLEU)}</g>`;
-  const v = `<g>${T.n(i, j, ATT[i][j], { couleur: BLEU })}</g>`;
-  if (!anim) { if (garder) { S.dessine(hl); S.dessine(f); } S.dessine(v); return; }
-  const a = S.dessine(hl); await S.apparait(a, 280);
-  const b = S.dessine(f); await S.apparait(b, 280);
-  await S.apparait(S.dessine(v), 320);
-  await S.pause(450);
-  if (!garder) { a.remove(); b.remove(); }
-}
-async function scTheo(S, r, mode) {
-  const T = tabS();
-  S.dessine(`<g>${T.cadre}${marges(T)}${ecrit(185, 120, 'effectif théorique', 17, BLEU)}${ecrit(185, 150, '= total de la ligne', 16)}${ecrit(185, 176, '× total de la colonne', 16)}${ecrit(185, 202, '÷ total général', 16)}</g>`);
-  if (mode === 1) {
-    if (!r.repondu) { calcCase(S, T, 0, 0, false, true); return; }
-    calcCase(S, T, 0, 0, false, false);
-    await calcCase(S, T, 0, 1, r.anim, true);
-    return;
-  }
-  if (!r.repondu) {
-    [[0, 0], [0, 1], [1, 0]].forEach(([i, j]) => calcCase(S, T, i, j, false, false));
-    S.dessine(`<g>${T.halo(1, 2)}${T.halo(2, 1)}${T.halo(2, 2, '#fde68a')}${T.n(1, 1, '?', { couleur: ROUGE })}</g>`);
-    return;
-  }
-  for (const [i, j] of [[0, 0], [0, 1], [1, 0], [1, 1]]) await calcCase(S, T, i, j, r.anim, i === 1 && j === 1);
-}
-function scDeux(S) {
-  const { svg } = deuxTab({ theo: true, halo: true });
-  S.dessine(`<g>${svg}${ecrit(450, 318, 'mêmes marges : 32 · 23 · 40 · 15 · 55', 18, ORANGE)}${ecrit(450, 352, 'à l\'intérieur : des comptages (observé), des moyennes attendues (théorique)', 15, GRIS)}</g>`);
-}
+const V1 = { Y: 19.93243, pg: 0.01920886, pd: 0.9807911, pbi: 0.03841772, binf: 20.56938, bsup: 53.20335, q05: 22.46502,
+  xY: 46.234864, xinf: 32.357364, xsup: 71.420195, xpg: 0.3747698, xp: 0.7495396 };
+const PRELUDE1 = [SRC_ALPHA, SRC_EXO1].join('\n');
+const CHI35 = { f: chi(35), de: 0, a: 76, grad: [0, 10, 20, 30, 40, 50, 60, 70], titre: 'valeurs de Q si H₀ est vraie : χ² à 35 ddl' };
+const CHI50 = { f: chi(50), de: 0, a: 110, grad: [0, 20, 40, 60, 80, 100], titre: 'valeurs de stat si H₀ est vraie : χ² à 50 ddl' };
+const ECARTS1 = { centre: 50, de: 28, a: 72, grad: [30, 40, 50, 60, 70], label: 'μ = 50 (connue)', autre: [47.46143, 'mean(exo1) = 47,46'] };
+const chi35 = (S, o = {}) => loi(S, { ...CHI35, statNom: fini(o.stat) ? `Q_obs = ${virg(o.stat, 2)}` : '', depuis: 35, ...o });
+const DEBUT1 = 'n <- 35\nsigma0_sq <- 100\nsum_sq_known_mean <- sum((exo1-50)^2)\n\nQ_obs <- sum_sq_known_mean / sigma0_sq';
+const APPEL_LESS = 'test_variance_mu_connue(x = exo1, mu = 50, sigma0_carre = 100, alternative = "less")';
+const sortieFonction = (appel, p) => ['> ' + appel, '--- Test d\'une variance avec moyenne connue ---', 'Statistique du Khi-deux (Y obs) : 19.93243',
+  'Degrés de liberté (df)          : 35', 'p-value                         : ' + p];
+const S6B_32 = 'set.seed(32)\nn <- 50\nm <- 10\nsigma0_sq <- 4\nx <- rnorm(n, mean = m, sd = 2.4)\n\nsigma2_hat_known_m <- mean((x - m)^2)\nstat <- n * sigma2_hat_known_m / sigma0_sq\n\n'
+  + 'lower <- qchisq(alpha/2, df = n)\nupper <- qchisq(1-alpha/2, df = n)\n\nc(variance_estimee = sigma2_hat_known_m,\n  chi2_observe = stat,\n  borne_inf = lower,\n  borne_sup = upper,\n  rejet_H0 = stat < lower || stat > upper)';
+
+const SCRIPT1 = [
+  [-1, 'alpha <- 0.05'], [-1, 'exo1 <- c(40.34, 52.22, …, 36.97)'],
+  [1, 'n <- 35'], [1, 'sigma0_sq <- 100'], [1, 'sum_sq_known_mean <- sum((exo1-50)^2)'], [1, 'Q_obs <- sum_sq_known_mean / sigma0_sq'],
+  [3, 'p_value_less <- pchisq(Q_obs, df = n)'], [3, 'c(statistic = Q_obs, df = n, p_value = p_value_less,'], [3, '  reject_H0 = p_value_less < alpha)'],
+  [4, 'test_variance_mu_connue <- function(x, mu, sigma0_carre, alternative = "two.sided") { … }'],
+  [4, 'test_variance_mu_connue(x = exo1, mu = 50, sigma0_carre = 100, alternative = "less")'],
+  [5, 'test_variance_mu_connue(x = exo1, mu = 50, sigma0_carre = 100, alternative = "two.sided")']
+];
+const panneau1 = fabriquePanneau(SCRIPT1, [[-1, 'n ; μ ; σ₀²', '35 ; 50 ; 100'], [1, 'Q_obs', '19,93'], [3, 'p (H₁ : σ² &lt; 100)', '0,0192 : rejet'],
+  [4, 'ta fonction', 'p = 0,0192'], [5, 'bilatéral', 'p = 0,0384 : rejet']], 'Le test', 'H₀ : σ² = 100 · α = 5 %');
 
 JEU.niveau('m6-n1', {
-  panneauTitre: 'Le dossier',
-  description: 'Les souris du prof, leur tableau de contingence, puis le tableau qu\'on aurait sous l\'indépendance, calculé case par case',
-  astuce: 'Lis « Le cours » avant de répondre. Le dossier, à droite, garde ce que tu as établi. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier1,
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRELUDE1 },
+  description: 'Les écarts des 35 valeurs à μ = 50, puis la loi du khi-deux avec la statistique, les zones de rejet et les p-valeurs',
+  astuce: 'Choisis le code dans les menus : il tourne pour de vrai dans R (▶ Exécuter, gratuit). Seul « Vérifier » compte. À droite, ton script se construit.',
+  panneau: panneau1,
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `En 1952, une équipe expose des souris à la fumée de cigarette (groupe <b>Traitement</b>) et en garde d'autres à l'abri (groupe <b>Contrôle</b>). Puis elle compte celles qui développent une <b>tumeur au poumon</b> (d'après Essenberg, <i>Science</i>, 1952).
-        <p>Ta mission : dire s'il existe une <b>association</b> entre l'exposition à la fumée et l'apparition de la tumeur. Dans ce niveau, tu construis l'outil de base, le <b>tableau de contingence</b>, puis le tableau qu'on aurait si les deux n'avaient <b>aucun lien</b>.</p>`,
-      scene: (S, r) => scSouris(S, r.anim) },
+      texte: `On a mesuré <b>35 valeurs</b> d'une variable X qui suit une loi normale N(μ, σ²). Elles sont rangées dans R, dans le vecteur <code>exo1</code>.
+        <p>Ici, la moyenne est <b>connue</b> : l'énoncé donne <b>μ = 50</b>. Ce n'est pas la moyenne des 35 valeurs (qui vaut 47,46) : c'est la vraie moyenne de la population. La question porte sur la <b>variance</b> σ² :</p>
+        ${APD.f('H<sub>0</sub> : σ² = 100 &nbsp; contre &nbsp; H<sub>1</sub> : σ² &lt; 100, &nbsp; au risque α = 5 %')}
+        <p>Ta mission : écrire ce test dans R (statistique, loi, p-valeur), puis le ranger dans <b>ta propre fonction</b> : pour une variance à moyenne connue, R n'a pas de fonction toute faite. Enfin, sa version bilatérale.</p>
+        <p>Sur la scène, chaque trait relie une valeur à μ = 50 : la variance mesure la taille de ces écarts.</p>`,
+      scene: (S, r) => ecarts(S, EXO1, { ...ECARTS1, anim: r.anim }) },
 
-    { titre: 'Deux variables qualitatives', source: 'S8 association · introduction',
-      texte: 'Chaque souris est décrite par deux informations. Ce ne sont pas des nombres.',
-      lecon: H.def('Variable qualitative :', 'ses valeurs sont des catégories, appelées <b>modalités</b>.')
-        + '<ul><li><b>X</b> = le groupe, de modalités Contrôle et Traitement ;</li><li><b>Y</b> = la tumeur, de modalités Présente et Absente.</li></ul>'
-        + `<p>Avec deux variables qualitatives, <b>les moyennes et les variances n'existent plus</b>, donc le coefficient de corrélation non plus. Il ne reste qu'un élément exploitable : la <b>loi conjointe</b> du couple (X, Y), c'est-à-dire la probabilité de chaque combinaison de modalités.</p>`,
-      q: { p: 'Pourquoi ne peut-on pas calculer la moyenne de la variable « groupe » ?', colonne: true, o: [
-        ['Ses valeurs sont des catégories, pas des nombres', true, 'On ne peut pas additionner « Contrôle » et « Traitement ». Moyenne, variance et corrélation disparaissent : seule reste la loi conjointe du couple (X, Y).'],
-        ['Parce qu\'il n\'y a que 55 souris', false, 'La taille de l\'échantillon n\'y est pour rien : avec un million de souris, « Contrôle » et « Traitement » resteraient des catégories, qu\'on ne peut pas additionner.'],
-        ['On peut : il suffit de coder Contrôle = 0 et Traitement = 1', false, 'Ce codage est arbitraire : avec 1 et 2, ou 0 et 10, la « moyenne » changerait. Le cours le dit : avec deux variables qualitatives, moyennes et variances n\'existent plus.']] },
-      scene: scVariables },
+    { titre: 'La statistique',
+      cours: [
+        { texte: '<p>La variance est la moyenne des <b>carrés des écarts</b>. Quand μ est connue, on mesure les écarts à μ elle-même :</p>'
+            + APD.f('σ̂² = (1/n) Σ (x<sub>i</sub> − μ)²')
+            + '<p>Pour le test, on divise la somme des carrés par la variance σ₀² de H₀. On obtient la <b>statistique de test</b> Q :</p>'
+            + APD.f(`Q = ${APD.frac('Σ (x<sub>i</sub> − μ)²', 'σ<sub>0</sub>²')} = ${APD.frac('n σ̂²', 'σ<sub>0</sub>²')}`)
+            + '<p>En R : <code>(exo1-50)^2</code> met chaque écart au carré, <code>sum</code> les additionne, <code>round(…, 2)</code> arrondit à deux décimales.</p>',
+          faire: 'Exécute.', action: { r: 'round(sum((exo1-50)^2),2)' },
+          apres: '<p>La somme des carrés vaut 1993,24. Divisée par σ₀² = 100, elle donnera Q ≈ 19,93. Si σ² valait vraiment 100, Q serait-il si petit ? Pour le savoir, il faut la loi de Q.</p>',
+          scene: (S, c) => ecarts(S, EXO1, { ...ECARTS1, note: c.fait ? 'Σ (xᵢ − 50)² = 1993,24' : 'Σ (xᵢ − 50)² = ?' }) }
+      ],
+      q: { p: 'Choisis le code de la statistique <code>Q_obs</code> (n = 35, μ = 50, H₀ : σ² = 100).', r: {
+        depart: 'n <- 35\nsigma0_sq <- 100\nsum_sq_known_mean <- sum(___)\n\nQ_obs <- sum_sq_known_mean / ___\nQ_obs',
+        choix: [
+          ['(exo1-50)^2', ['(exo1-mean(exo1))^2', 'μ = 50 est connue : on mesure les écarts à μ, pas à la moyenne des données (47,46). R trouverait Q = 17,68.'],
+            ['exo1-50', 'Sans le carré, les écarts positifs et négatifs se compensent : R trouve −0,89, une « variance » négative.']],
+          ['sigma0_sq', ['sqrt(sigma0_sq)', 'σ₀² = 100 est une variance ; sa racine, 10, est l\'écart-type. En divisant par 10, R trouve 199,32.'],
+            ['n', 'Diviser par n donne σ̂² (56,95), l\'estimation de la variance, pas la statistique du test : on divise par σ₀² = 100.']]
+        ],
+        indices: ['La somme porte sur les carrés des écarts à μ = 50.', 'On divise par la variance de H₀, sigma0_sq.'],
+        valeurs: ['Q_obs'],
+        ex: 'Q_obs ≈ 19,93 : la somme des carrés des écarts à μ, mesurée en unités de σ₀². Reste à savoir si c\'est petit.' } },
+      scene: (S, r) => ecarts(S, EXO1, { ...ECARTS1, note: fini(r.R.Q_obs) ? `Q_obs = ${virg(r.R.Q_obs, 2)}` : r.repondu ? 'Q_obs = 19,93' : '' }) },
 
-    { titre: 'Trois questions, une méthode', source: 'S8 association · introduction',
-      texte: 'Avec la loi conjointe, le cours pose trois questions naturelles. Ce chapitre traite la première.',
-      lecon: `<ol style="margin:4px 0;padding-left:20px"><li>X et Y sont-elles <b>indépendantes</b> ? ← ce chapitre</li><li>Les distributions conditionnelles de Y sachant X sont-elles homogènes ?</li><li>La distribution du couple (X, Y) est-elle proche d'une distribution théorique ?</li></ol>`
-        + H.def('La méthode :', '① construire le tableau qu\'on aurait <b>sous l\'hypothèse d\'indépendance</b>, par le produit des fréquences marginales ; ② le <b>comparer</b> au tableau observé.')
-        + '<p>Si les deux tableaux sont identiques, les variables sont indépendantes ; s\'ils sont différents, elles ne le sont pas.</p>',
-      q: { p: 'Que compare la méthode ?', colonne: true, o: [
-        ['Le tableau observé et le tableau qu\'on aurait si X et Y étaient indépendantes', true, 'C\'est tout le principe : on fabrique le tableau « sans lien », puis on mesure l\'écart avec ce qu\'on a observé.'],
-        ['Les moyennes des deux groupes', false, 'Il n\'y a pas de moyenne pour des variables qualitatives. On compare deux tableaux d\'effectifs.'],
-        ['La ligne Contrôle et la ligne Traitement', false, 'On ne compare pas les lignes entre elles : on compare tout le tableau observé à un tableau théorique construit sous l\'hypothèse d\'indépendance.']] },
-      scene: scMethode },
+    { titre: 'La loi : khi-deux à n ddl',
+      cours: [
+        { texte: H.def('Théorème.', 'Si X suit N(μ, σ²) et si H₀ : σ² = σ₀² est vraie, alors Q = Σ (X<sub>i</sub> − μ)² / σ₀² suit la <b>loi du khi-deux à n degrés de liberté</b>, notée χ²<sub>n</sub>.')
+            + '<p>Pourquoi : chaque (X<sub>i</sub> − μ) / σ₀ suit N(0, 1), et la somme des carrés de n variables N(0, 1) indépendantes suit, par définition, la loi χ²<sub>n</sub>.</p>',
+          faire: 'Compare deux lois du khi-deux.', action: { bascule: ['χ² à 10 ddl', 'χ² à 35 ddl'] },
+          apres: ['<p>Une somme de carrés est toujours <b>positive</b> : la courbe part de 0. Elle n\'est <b>pas symétrique</b> : sa queue de droite est longue.</p>',
+            '<p>Avec 35 ddl, la courbe se décale vers la droite et s\'étale : son sommet est vers 33. C\'est la loi de Q pour nos 35 valeurs.</p>'],
+          scene: (S, c) => loi(S, { de: 0, a: 76, grad: [0, 10, 20, 30, 40, 50, 60, 70], titre: 'valeurs d\'une somme de carrés', ymax: 0.11,
+            f: c.choix === 0 ? chi(10) : chi(35), nom: c.choix === 0 ? [20, 0.78, 'χ² à 10 ddl'] : [50, 0.42, 'χ² à 35 ddl'],
+            autres: c.vus?.size > 1 ? [{ f: c.choix === 0 ? chi(35) : chi(10) }] : [], anim: c.anim }) },
+        { texte: '<p>Les <b>degrés de liberté</b> valent ici <b>n</b>, et non n − 1, parce que <b>rien n\'est estimé</b> : μ est donnée par l\'énoncé. (Au niveau suivant, μ sera inconnue : on l\'estimera, et on perdra un degré de liberté.)</p>'
+            + '<p>Dans R, le khi-deux s\'écrit <code>chisq</code> : <code>pchisq(q, df = n)</code> pour une aire à gauche, <code>qchisq(p, df = n)</code> pour un quantile.</p>',
+          scene: (S) => chi35(S, { nom: [50, 0.5, 'χ² à 35 ddl'] }) }
+      ],
+      q: { p: 'Autre cas : μ est connue et on a <b>50</b> mesures. Quelle est la loi de la statistique si H₀ est vraie ?', colonne: true, o: [
+        ['Khi-deux à 50 degrés de liberté', true, 'μ est donnée : rien n\'est estimé, donc n = 50 ddl. Dans R : df = n.'],
+        ['Khi-deux à 49 degrés de liberté', false, 'On ne perd un degré de liberté que si la moyenne est estimée sur les données. Ici μ est connue : 50 ddl.'],
+        ['Student à 49 degrés de liberté', false, 'Rappel : Student sert à tester une moyenne quand σ est inconnu. Ici on teste une variance : loi du khi-deux.']] },
+      scene: (S) => chi35(S, { nom: [50, 0.5, 'χ² à 35 ddl'] }) },
 
-    { titre: 'Pourquoi un test ?', source: 'S8 association · introduction',
-      texte: 'Il reste un problème : les deux tableaux ne sont presque jamais identiques.',
-      lecon: '<p>Même pour des variables <b>réellement indépendantes</b>, le tableau observé diffère presque toujours du tableau théorique, pour deux raisons :</p><ul><li>on observe un <b>échantillon</b> (55 souris), pas toute la population ;</li><li>il y a des <b>erreurs de mesure</b>.</li></ul>'
-        + '<p>Il faut donc un <b>test statistique</b> (monde 3) : il décide si l\'écart dépasse ce que le hasard explique, en maîtrisant les risques d\'erreur.</p>',
-      q: { p: 'Le tableau observé diffère un peu du tableau théorique. Que conclure tout de suite ?', colonne: true, o: [
-        ['Rien encore : il faut un test pour savoir si l\'écart dépasse le hasard', true, 'Un écart arrive même sans aucun lien, à cause de l\'échantillonnage et des erreurs de mesure. Le test du khi-deux (niveau 2) tranchera.'],
-        ['Les variables sont liées, puisque les tableaux diffèrent', false, 'Les tableaux diffèrent presque toujours, même pour des variables indépendantes : l\'échantillon n\'est pas la population. Il faut un test.'],
-        ['Les variables sont indépendantes, puisque l\'écart est petit', false, '« Petit » n\'a pas de sens sans référence. Seul un test dit si l\'écart est compatible avec le hasard, avec un risque d\'erreur connu.']] },
-      scene: scTest },
+    { titre: 'Unilatéral : pchisq',
+      cours: [
+        { texte: '<p>H₁ : σ² &lt; 100. Une petite variance donne de petits écarts, donc un <b>petit Q</b>. On rejette H₀ quand Q_obs est trop petit : la zone de rejet est <b>à gauche</b>.</p>'
+            + '<p>La valeur critique est le quantile d\'ordre α de la loi χ²₃₅ : <code>qchisq(alpha, df = n)</code>.</p>',
+          faire: 'Exécute.', action: { r: 'n <- 35\ncritical_Q <- qchisq(alpha, df = n)\ncritical_Q', valeurs: ['critical_Q'] },
+          apres: '<p>critical_Q ≈ 22,47 : 5 % des valeurs de χ²₃₅ sont en dessous. Q_obs = 19,93 est dessous : on rejette H₀.</p>',
+          scene: (S, c) => { const q = fini(c.R.critical_Q) ? c.R.critical_Q : null;
+            return chi35(S, { stat: V1.Y, rejet: q ? [[0, q]] : [], bornes: q ? [[q, `critical_Q = ${virg(q, 2)}`, ROUGE, 160, 50]] : [], textes: q ? [[q / 2, 0.08, '5 %', ROUGE, 16]] : [] }); } },
+        { texte: '<p>Avec la p-valeur : c\'est l\'aire à gauche de Q_obs sous la loi χ²₃₅, <code>pchisq(Q_obs, df = n)</code> (une aire à gauche, par défaut). On rejette H₀ si elle est plus petite que α.</p>',
+          faire: 'Regarde l\'aire.', action: { bascule: ['l\'aire à gauche de Q_obs'] },
+          apres: ['<p>L\'aire à gauche de 19,93 vaut environ 0,019 : moins de 5 %.</p>'],
+          scene: (S) => chi35(S, { stat: V1.Y, aire: [[0, V1.Y]], textes: [[9, 0.3, 'p ≈ 0,019', VIOLET, 17]] }) }
+      ],
+      q: { p: 'Complète la p-valeur du test unilatéral (H₁ : σ² &lt; 100) et la décision.', r: {
+        depart: DEBUT1 + '\np_value_less <- ___(Q_obs, df = ___)\n\nc(\n  statistic = Q_obs,\n  df = n,\n  p_value = p_value_less,\n  reject_H0 = p_value_less ___ alpha\n)',
+        choix: [
+          ['pchisq', ['qchisq', 'qchisq donne un quantile (une frontière), pas une aire : Q_obs n\'est pas une probabilité, R renvoie NaN.'],
+            ['pt', 'Rappel : pt est la loi de Student, celle d\'une moyenne. Q suit une loi du khi-deux : pchisq. (R trouve 1.)']],
+          ['n', ['n - 1', 'μ est connue : rien n\'est estimé, la loi a n = 35 ddl. Avec 34, R trouverait 0,0263.']],
+          ['<', ['>', 'On rejette H₀ quand la p-valeur est plus petite que α. Avec &gt;, R répond reject_H0 = 0 : on conserverait H₀ à tort.']]
+        ],
+        indices: ['Une p-valeur est une aire : la fonction commence par p, et la loi est celle du khi-deux. μ connue : combien de ddl ?', 'pchisq(Q_obs, df = n) ; rejet si p &lt; α.'],
+        valeurs: ['Q_obs', 'p_value_less'],
+        ex: 'p ≈ 0,0192 &lt; 0,05 : reject_H0 = 1. Au risque 5 %, la variance est significativement inférieure à 100. Même décision qu\'avec la valeur critique : 19,93 &lt; 22,47.' } },
+      scene: (S, r) => {
+        const p = r.R.p_value_less ?? (r.repondu ? V1.pg : null), gauche = !fini(p) || p < 0.5;
+        return chi35(S, { stat: r.R.Q_obs ?? V1.Y, aire: fini(p) ? [gauche ? [0, V1.Y] : [V1.Y, 76]] : [],
+          textes: fini(p) ? [[gauche ? 9 : 52, 0.3, `p = ${virg(p, 4)}`, VIOLET, 17]] : [], anim: r.anim && fini(r.R.p_value_less) });
+      } },
 
-    { titre: 'Le tableau de contingence', source: 'S8 association · tableau de données',
-      texte: 'Voici l\'outil de base du chapitre, avec ses notations.',
-      lecon: H.def('Tableau de contingence :', 'il croise les deux variables : une <b>ligne</b> par modalité de X (I lignes), une <b>colonne</b> par modalité de Y (J colonnes).')
-        + '<p>Dans la case de la ligne i et de la colonne j, on écrit l\'<b>effectif observé</b> m<sub>i,j</sub> : le nombre d\'individus qui ont la modalité i de X <b>et</b> la modalité j de Y. Le premier indice est toujours la ligne.</p>'
-        + APD.f('m<sub>1,2</sub> = 13 : 13 souris du groupe Contrôle sans tumeur'),
-      q: { p: 'Que vaut m<sub>2,1</sub> ? (tu peux cliquer la case)', o: [
-        ['21', true, 'Ligne 2 (Traitement), colonne 1 (tumeur présente) : 21 souris exposées ont développé une tumeur.', 'c10'],
-        ['13', false, '13, c\'est m<sub>1,2</sub> : ligne 1, colonne 2. Le premier indice donne la ligne, le second la colonne.', 'c01'],
-        ['19', false, '19, c\'est m<sub>1,1</sub> : ligne 1 (Contrôle), colonne 1. Il faut la ligne 2.', 'c00'],
-        ['2', false, '2, c\'est m<sub>2,2</sub> : la bonne ligne, mais la colonne 2 (tumeur absente). Il faut la colonne 1.', 'c11']] },
-      scene: scNotation },
+    { titre: 'Ta fonction',
+      cours: [
+        { texte: '<p>R n\'a <b>pas</b> de fonction toute faite pour ce test : celle du paquet TeachingDemos (niveau suivant) <b>estime</b> la moyenne, même quand l\'énoncé la donne. On écrit donc la sienne.</p>'
+            + '<p>Rappel du monde 5 : une fonction de test prend les données et les paramètres en arguments, choisit la p-valeur selon <code>alternative</code>, et renvoie une liste. Dans la fonction, la statistique s\'appelle <code>Y_obs</code>. Les trois p-valeurs :</p>'
+            + H.table(['alternative', 'H₁', 'p-valeur'], [['"less"', 'σ² &lt; σ₀²', '<code>pchisq(Y_obs, df = n)</code>'],
+              ['"greater"', 'σ² &gt; σ₀²', '<code>pchisq(Y_obs, df = n, lower.tail = FALSE)</code>'], ['"two.sided"', 'σ² ≠ σ₀²', '2 × la plus petite des deux']]),
+          faire: 'Regarde chaque cas sur la loi de Y.', action: { bascule: ['"less"', '"greater"', '"two.sided"'] },
+          apres: ['<p>L\'aire à gauche de 19,93 : p = 0,0192.</p>', '<p>L\'aire à droite (<code>lower.tail = FALSE</code>) : p = 0,981. De petits écarts ne plaident pas pour σ² &gt; 100.</p>', '<p>Deux fois la plus petite aire : p = 2 × 0,0192 = 0,0384.</p>'],
+          scene: (S, c) => chi35(S, { stat: V1.Y, statNom: 'Y_obs = 19,93', aire: c.choix === 1 ? [[V1.Y, 76]] : [[0, V1.Y]],
+            textes: [[c.choix === 1 ? 52 : 9, 0.3, `p = ${virg([V1.pg, V1.pd, V1.pbi][c.choix ?? 0], 4)}`, VIOLET, 17]] }) }
+      ],
+      q: { p: 'Complète ta fonction <code>test_variance_mu_connue</code>. L\'appel de la fin essaie la branche "less".', r: {
+        depart: SRC_FONCTION.replace('test_variance_mu_connue <- function(x, mu, sigma0_carre, alternative = "two.sided") {', 'test_variance_mu_connue <- ___ {')
+          .replace('if (alternative == "less") {', 'if (___) {').replace('return(invisible(list(statistic = Y_obs, df = n, p.value = p_val)))', 'return(___)') + '\n' + APPEL_LESS,
+        choix: [
+          ['function(x, mu, sigma0_carre, alternative = "two.sided")', ['function(x, sigma0_carre, alternative = "two.sided")', 'mu manque dans les arguments : R refuse l\'appel (« unused argument (mu = 50) »), et la fonction ne saurait pas de quelle valeur mesurer les écarts.'],
+            ['function(x, mu, alternative = "two.sided")', 'sigma0_carre manque : R refuse l\'appel (« unused argument (sigma0_carre = 100) »).']],
+          ['alternative == "less"', ['alternative = "less"', 'Un seul = n\'est pas une comparaison : dans un if, R refuse (erreur de syntaxe). Pour comparer, ==.'],
+            ['alternative == less', 'Sans guillemets, R cherche un objet nommé less, qui n\'existe pas : erreur.']],
+          ['invisible(list(statistic = Y_obs, df = n, p.value = p_val))', ['c(Y_obs, n, p_val)', 'Un vecteur sans noms : on ne pourrait pas lire la p-valeur avec $p.value. On renvoie une liste nommée (invisible : elle ne s\'affiche pas une 2e fois).'],
+            ['p_val', 'La fonction ne renverrait qu\'un nombre : on perd la statistique et les ddl.']]
+        ],
+        indices: ['Rappel du monde 5 : tous les arguments dans function(…), une comparaison avec == dans le if, une liste nommée à la fin.', 'function(x, mu, sigma0_carre, alternative = "two.sided") ; alternative == "less".'],
+        ex: 'La fonction affiche Y obs = 19,93, 35 ddl et p = 0,0192 : le calcul à la main, en une ligne. Les cat() font l\'affichage, invisible(list(…)) renvoie les résultats sans les répéter.' } },
+      scene: (S, r) => r.repondu ? console6(S, sortieFonction(APPEL_LESS, '0.01920886'), { taille: 12, y: 70, ligne: 4, titre: 'Console R · ta fonction' }) : chi35(S, { stat: V1.Y, statNom: 'Y_obs = 19,93' }) },
 
-    { titre: 'Les marges', source: 'S8 association · contexte du test',
-      texte: 'On ajoute au tableau le total de chaque ligne et de chaque colonne.',
-      lecon: '<p>Le <b>point</b> en indice veut dire « somme sur cet indice » :</p>'
-        + APD.f('m<sub>i,•</sub> = m<sub>i,1</sub> + … + m<sub>i,J</sub> &nbsp; (total de la ligne i)')
-        + APD.f('m<sub>•,j</sub> = m<sub>1,j</sub> + … + m<sub>I,j</sub> &nbsp; (total de la colonne j)')
-        + APD.f('m<sub>•,•</sub> = n &nbsp; (effectif total)')
-        + '<p>Ces totaux s\'écrivent au bord du tableau : ce sont les <b>marges</b>. Exemple : m<sub>1,•</sub> = 19 + 13 = 32 souris dans le groupe Contrôle.</p>',
-      q: { p: 'Que vaut m<sub>•,1</sub>, le nombre total de souris avec une tumeur ?', saisie: {
-        verifier: APD.nombre(40, 0, 'Additionne la colonne 1 (tumeur présente), dans les deux groupes.'), aide: 'un nombre entier', essai: '40',
-        ex: 'm<sub>•,1</sub> = m<sub>1,1</sub> + m<sub>2,1</sub> = 19 + 21 = 40 souris avec tumeur. De même m<sub>•,2</sub> = 13 + 2 = 15, et n = 40 + 15 = 32 + 23 = 55.' } },
-      anim: true, scene: scMarges },
-
-    { titre: 'Le tableau dans R', source: 'S8 association · cellule 10 ; cas 1',
-      texte: 'Dans R, un tableau de contingence se saisit comme une matrice.',
-      lecon: APD.r(R_TAB, S_TAB)
-        + '<ul><li><code>c(19, 13, 21, 2)</code> : les effectifs ;</li><li><code>nrow = 2</code> : deux lignes ;</li><li><code>byrow = TRUE</code> : remplir <b>ligne par ligne</b> ; sans cette option, R remplit <b>colonne par colonne</b> ;</li><li><code>dimnames</code> : les noms des variables et des modalités.</li></ul>'
-        + '<p>Les exercices du cours remplissent par colonnes : <code>matrix(c(470, 350, 380, 27, 50, 73), nrow = 3)</code>.</p>',
-      q: { p: 'Que donne <code>matrix(c(19, 13, 21, 2), nrow = 2)</code>, sans byrow ?', colonne: true, o: [
-        ['Ligne 1 : 19 21 ; ligne 2 : 13 2', true, 'Sans byrow, R remplit la colonne 1 (19, 13), puis la colonne 2 (21, 2). Pour obtenir le tableau des souris par colonnes, il faudrait écrire c(19, 21, 13, 2).'],
-        ['Ligne 1 : 19 13 ; ligne 2 : 21 2', false, 'C\'est le résultat avec byrow = TRUE. Sans cette option, R remplit colonne par colonne.'],
-        ['Une erreur : il manque byrow', false, 'byrow est facultatif : sans lui, R remplit simplement colonne par colonne.']] },
-      anim: true, scene: scMatrix },
-
-    { titre: 'À toi : saisir le tableau', source: 'S8 association · cellule 10',
-      texte: 'Tape toi-même l\'appel qui crée le tableau des souris (sans les noms).',
-      lecon: '<p>Rappel : <code>matrix(effectifs, nrow = nombre de lignes, byrow = TRUE)</code> remplit ligne par ligne. Les effectifs, ligne par ligne : 19, 13 puis 21, 2.</p>',
-      q: { p: 'Écris l\'appel <code>matrix(…)</code> qui range 19, 13, 21, 2 dans un tableau à 2 lignes, ligne par ligne.', saisie: {
-        verifier: APD.codeR(['matrix(c(19, 13, 21, 2), nrow = 2, byrow = TRUE)', 'matrix(c(19, 13, 21, 2), 2, byrow = TRUE)', 'matrix(c(19, 13, 21, 2), ncol = 2, byrow = TRUE)',
-          'matrix(c(19, 13, 21, 2), nrow = 2, ncol = 2, byrow = TRUE)', 'matrix(c(19, 21, 13, 2), nrow = 2)', 'matrix(c(19, 21, 13, 2), 2)', 'matrix(c(19, 21, 13, 2), ncol = 2)'],
-        'La forme : matrix(c(…), nrow = 2, byrow = TRUE).'),
-        aide: 'matrix(…)', essai: 'matrix(c(19, 13, 21, 2), nrow = 2, byrow = TRUE)',
-        ex: '<code>matrix(c(19, 13, 21, 2), nrow = 2, byrow = TRUE)</code> donne bien 19 13 / 21 2. Sans byrow, il faut donner les effectifs colonne par colonne : <code>c(19, 21, 13, 2)</code>.' } },
-      anim: true, scene: scSaisieMatrix },
-
-    { titre: 'Sous l\'indépendance : la règle du produit', source: 'S8 association · introduction ; cours 2',
-      texte: 'Construisons le tableau qu\'on aurait si X et Y étaient indépendantes.',
-      lecon: '<p>Cours 2 : deux événements A et B sont <b>indépendants</b> quand</p>' + APD.f('P(A et B) = P(A) × P(B)')
-        + '<p>On estime la probabilité de chaque modalité par sa <b>fréquence marginale</b> : P(Contrôle) ≈ 32/55 et P(Présente) ≈ 40/55. Sous l\'indépendance, la probabilité d\'être dans la case (Contrôle, Présente) est donc estimée par leur <b>produit</b>.</p>',
-      q: { p: 'Sous l\'hypothèse d\'indépendance, comment estime-t-on P(Contrôle et Présente) ?', colonne: true, o: [
-        [`${APD.frac('32', '55')} × ${APD.frac('40', '55')}`, true, '32/55 × 40/55 ≈ 0,423 : le produit des deux fréquences marginales, comme le veut la règle du produit.'],
-        [APD.frac('19', '55'), false, '19/55 est la fréquence <b>observée</b> de la case. Justement, on veut la comparer à ce qu\'on aurait sous l\'indépendance : elle ne sert pas à construire le tableau théorique.'],
-        [APD.frac('19', '32'), false, '19/32 est la proportion de tumeurs dans le groupe Contrôle : une fréquence conditionnelle, observée. La règle du produit n\'utilise que les marges.']] },
-      scene: scProduit },
-
-    { titre: 'L\'effectif théorique', source: 'S8 association · contexte du test',
-      texte: 'Il reste à passer d\'une probabilité à un nombre de souris.',
-      lecon: H.def('Effectif théorique c<sub>i,j</sub> :', 'l\'effectif qu\'on attendrait dans la case (i, j) si X et Y étaient indépendantes, <b>les marges étant fixées</b>.')
-        + APD.f(`c<sub>i,j</sub> = n × ${APD.frac('m<sub>i,•</sub>', 'n')} × ${APD.frac('m<sub>•,j</sub>', 'n')} = ${APD.frac('m<sub>i,•</sub> × m<sub>•,j</sub>', 'm<sub>•,•</sub>')}`)
-        + '<p>Total de la ligne × total de la colonne ÷ total général. Pour la case (Contrôle, Présente) :</p>'
-        + APD.f(`c<sub>1,1</sub> = ${APD.frac('32 × 40', '55')} = 23,27`)
-        + '<p>On en observe 19 : <b>moins</b> que prévu sous l\'indépendance.</p>',
-      q: { p: 'Quel calcul donne c<sub>1,2</sub> (Contrôle, tumeur absente) ?', o: [
-        ['32 × 15 / 55', true, 'Total de la ligne Contrôle (32) × total de la colonne Absente (15) ÷ 55 = 8,73.'],
-        ['13 × 15 / 55', false, 'L\'effectif observé de la case (13) n\'entre pas dans le calcul : seules les marges servent. Ligne 32, colonne 15.'],
-        ['32 × 40 / 55', false, 'C\'est c<sub>1,1</sub> : 40 est le total de la colonne Présente. Pour la colonne Absente, le total vaut 15.']] },
-      anim: true, scene: (S, r) => scTheo(S, r, 1) },
-
-    { titre: 'À toi : la dernière case', source: 'S8 association · contexte du test',
-      texte: 'Les trois premières cases sont calculées. À toi la case (Traitement, Absente).',
-      lecon: '<p>Même formule : total de la ligne × total de la colonne ÷ total général. Ligne Traitement : 23 ; colonne Absente : 15 ; n = 55.</p>',
-      q: { p: 'Que vaut c<sub>2,2</sub> ? (deux décimales)', saisie: {
-        verifier: APD.nombre(6.2727, 0.006, 'Calcule 23 × 15, puis divise par 55.'), aide: 'par exemple 12,34', essai: '6,27',
-        ex: 'c<sub>2,2</sub> = 23 × 15 / 55 = 345 / 55 = 6,27. Regarde la scène : les quatre cases se calculent de la même façon, case par case.' } },
-      anim: true, scene: (S, r) => scTheo(S, r, 2) },
-
-    { titre: 'Le tableau théorique', source: 'S8 association · contexte du test',
-      texte: 'Voici les deux tableaux côte à côte.',
-      lecon: '<p>Le tableau théorique a <b>les mêmes marges</b> que le tableau observé : 32 et 23 par ligne, 40 et 15 par colonne, 55 en tout. Seules les cases intérieures changent.</p>'
-        + H.def('Le piège :', 'un effectif théorique n\'est pas un entier, et c\'est normal : c\'est une <b>moyenne attendue</b>, pas un comptage.'),
-      q: { p: 'Le tableau théorique annonce 8,73 souris dans la case (Contrôle, Absente). Est-ce une erreur ?', colonne: true, o: [
-        ['Non : c\'est un effectif moyen attendu sous l\'indépendance, pas un comptage', true, 'On ne compte pas 8,73 souris : on dit qu\'en moyenne, sans lien, on en attendrait 8,73. Les décimales se gardent pour la suite du calcul.'],
-        ['Oui : il faut arrondir à 9', false, 'Arrondir fausserait le calcul du khi-deux (niveau 2). Un effectif théorique est une moyenne : ses décimales sont normales.'],
-        ['Oui : le tableau théorique doit contenir des entiers, comme l\'observé', false, 'Seul le tableau observé compte des individus. Le tableau théorique contient des moyennes attendues ; ses marges, elles, sont les mêmes.']] },
-      scene: scDeux },
-
-    { titre: 'Dans R : $expected', source: 'S8 association · cellules 11 et 27',
-      texte: 'R calcule le tableau théorique pour toi.',
-      lecon: APD.r(['chi_souris <- chisq.test(tab_souris, correct = FALSE)', 'chi_souris$expected'], S_EXP)
-        + '<p><code>chisq.test</code> fait le test du khi-deux (niveau 2). Son résultat est une <b>liste</b> : <code>$expected</code> en extrait le tableau des effectifs théoriques. L\'option <code>correct = FALSE</code> sera expliquée au niveau 3 ; elle ne change pas les effectifs théoriques.</p>',
-      q: { p: 'D\'après cette sortie, combien de souris exposées sans tumeur attendrait-on sous l\'indépendance ?', o: [
-        ['6.272727', true, 'Ligne Traitement, colonne Absente : 6,27, comme ton calcul 23 × 15 / 55.'],
-        ['2', false, '2 est l\'effectif observé (m<sub>2,2</sub>). $expected donne les effectifs théoriques.'],
-        ['8.727273', false, '8,73 est dans la ligne Contrôle. Les souris exposées sont dans la ligne Traitement.']] },
-      scene: (S, r) => consoleR(S, { x: 150, y: 90, w: 600, lignes: ['> chi_souris <- chisq.test(tab_souris, correct = FALSE)', '> chi_souris$expected', ...S_EXP], surl: r.repondu ? 5 : null }, false) },
-
-    { titre: 'À toi : afficher le tableau théorique', source: 'S8 association · cas 1',
-      texte: 'Une seule ligne suffit : on lance chisq.test et on prend $expected.',
-      lecon: '<p>Le cours l\'écrit aussi en une ligne : <code>chisq.test(exo1)$expected</code> (cas 1). Le tableau des souris s\'appelle <code>tab_souris</code>.</p>',
-      q: { p: 'Écris la ligne qui affiche les effectifs théoriques du tableau <code>tab_souris</code>.', saisie: {
-        verifier: APD.codeR(['chisq.test(tab_souris)$expected', 'chisq.test(tab_souris, correct = FALSE)$expected', 'chisq.test(tab_souris, correct = TRUE)$expected', 'chi_souris$expected'],
-          'La forme : chisq.test(tableau)$expected.'),
-        aide: 'chisq.test(…)$…', essai: 'chisq.test(tab_souris)$expected',
-        ex: '<code>chisq.test(tab_souris)$expected</code> affiche 23,27 · 8,73 · 16,73 · 6,27. Avec ou sans correct = FALSE, les effectifs théoriques sont les mêmes.' } },
-      anim: true, scene: (S, r) => APD.taper(S, { x: 150, y: 100, w: 600, lignes: r.repondu ? ['> chisq.test(tab_souris)$expected', ...S_EXP] : ['> '] }, r.anim) },
+    { titre: 'Bilatéral : deux bornes',
+      cours: [
+        { texte: '<p>H₁ : σ² ≠ σ₀² : on rejette si la statistique est trop petite <b>ou</b> trop grande, avec α/2 dans chaque queue.</p>'
+            + '<p>Mais la loi du khi-deux n\'est <b>pas symétrique</b> : la borne de droite n\'est pas l\'opposée de celle de gauche. On calcule deux quantiles, <code>qchisq(alpha/2, df = n)</code> et <code>qchisq(1-alpha/2, df = n)</code>.</p>'
+            + '<p>Exemple : un échantillon <code>x</code> de 50 valeurs tiré dans R, μ = m = 10 connue, H₀ : σ² = 4. Ici la statistique s\'écrit n σ̂² / σ₀², avec σ̂² = <code>mean((x - m)^2)</code> : c\'est la même.</p>',
+          faire: 'Exécute.', action: { r: S6B_32, valeurs: ['stat', 'lower', 'upper'] },
+          apres: '<p>Bornes 32,36 et 71,42. Le sommet de la courbe est vers 48 : la borne de droite en est bien plus loin que celle de gauche. stat = 46,23 est entre les deux : rejet_H0 = 0, on conserve H₀.</p>',
+          scene: (S, c) => { const v = vals(c.R, { stat: V1.xY, lower: V1.xinf, upper: V1.xsup });
+            return loi(S, { ...CHI50, stat: c.fait ? v.stat : null, statNom: `stat = ${virg(v.stat, 2)}`, depuis: 50, anim: c.anim,
+              rejet: c.fait ? [[0, v.lower], [v.upper, 110]] : [], bornes: c.fait ? [[v.lower, virg(v.lower, 2), ROUGE, 160, -36], [v.upper, virg(v.upper, 2), ROUGE, 160, 36]] : [] }); } },
+        { texte: '<p>La p-valeur bilatérale : on prend l\'aire de la queue <b>du côté de la statistique</b>, la plus petite des deux, et on la double.</p>'
+            + APD.f('p = 2 × min( P(Y ≤ y<sub>obs</sub>) ; P(Y ≥ y<sub>obs</sub>) )'),
+          faire: 'Regarde les deux queues.', action: { bascule: ['à gauche', 'à droite'] },
+          apres: ['<p>Pour l\'exemple x : à gauche de 46,23, l\'aire vaut 0,375.</p>', '<p>À droite, 0,625. La plus petite est 0,375 : p = 2 × 0,375 = 0,750, bien plus que 0,05.</p>'],
+          scene: (S, c) => loi(S, { ...CHI50, stat: V1.xY, statNom: 'stat = 46,23', aire: c.choix === 1 ? [[V1.xY, 110]] : [[0, V1.xY]],
+            textes: [[c.choix === 1 ? 80 : 25, 0.35, c.choix === 1 ? 'à droite : 0,625' : 'à gauche : 0,375', VIOLET, 16]] }) }
+      ],
+      q: { p: 'Retour à <code>exo1</code>, en bilatéral (H₁ : σ² ≠ 100). Complète la branche bilatérale de ta fonction, et l\'appel.', r: {
+        depart: SRC_FONCTION.replace('p_val <- 2 * min(', 'p_val <- 2 * ___(') + '\ntest_variance_mu_connue(x = exo1, mu = 50, sigma0_carre = 100, alternative = ___)',
+        choix: [
+          ['min', ['max', 'Deux fois la plus grande aire : R trouve 1,96, plus grand que 1 : ce n\'est pas une probabilité.'],
+            ['sum', 'Les deux aires font 1 en tout : 2 × 1 = 2, ce n\'est pas une p-valeur.']],
+          ['"two.sided"', ['"less"', '"less" fait le test unilatéral (p = 0,0192). H₁ : σ² ≠ 100 est bilatérale : "two.sided".'],
+            ['"greater"', '"greater" teste σ² &gt; 100 : p = 0,981. Ici H₁ : σ² ≠ 100.']]
+        ],
+        indices: ['On double l\'aire de la queue où tombe Y_obs : la plus petite des deux.', 'Bilatéral : alternative = "two.sided".'],
+        ex: 'p = 0,0384 &lt; 0,05 : en bilatéral aussi, on rejette H₀. (Y_obs = 19,93 est sous la borne de gauche, 20,57.)' } },
+      scene: (S, r) => r.repondu
+        ? console6(S, sortieFonction('test_variance_mu_connue(x = exo1, mu = 50, sigma0_carre = 100, alternative = "two.sided")', '0.03841772'), { taille: 12, y: 70, ligne: 4, titre: 'Console R · ta fonction' })
+        : chi35(S, { stat: V1.Y, rejet: [[0, V1.binf], [V1.bsup, 76]], bornes: [[V1.binf, '20,57', ROUGE, 175, -40], [V1.bsup, '53,20', ROUGE, 175, 30]] }) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu as construit le tableau des souris et le tableau qu\'on aurait sans aucun lien. Au niveau 2, tu mesures l\'écart entre les deux.'
-        + H.cle('deux variables qualitatives se résument dans un <b>tableau de contingence</b> : effectifs observés m<sub>i,j</sub> (ligne i, colonne j) et marges. '
-          + 'Sous l\'indépendance, l\'effectif théorique d\'une case vaut <b>total de la ligne × total de la colonne ÷ total</b> : c<sub>i,j</sub> = m<sub>i,•</sub> m<sub>•,j</sub> / n (jamais l\'effectif observé de la case). '
-          + 'Il n\'est pas entier, et le tableau théorique a les mêmes marges. En R : <code>matrix(c(…), nrow = 2, byrow = TRUE)</code>, puis <code>chisq.test(tab)$expected</code>.'),
-      scene: scDeux }
+      texte: 'Tu sais tester une variance quand la moyenne est connue, et tu as ta propre fonction pour le faire.'
+        + H.cle('μ connue : <code>Q_obs &lt;- sum_sq_known_mean / sigma0_sq</code>, avec <code>sum((exo1-50)^2)</code>, suit sous H₀ la loi du khi-deux à <b>n</b> ddl (rien n\'est estimé) ; σ₀² est une <b>variance</b>. '
+          + 'p-valeur : <code>pchisq(Q_obs, df = n)</code> si H₁ : σ² &lt; σ₀², <code>lower.tail = FALSE</code> si σ² &gt; σ₀², <code>2 * min(…, …)</code> en bilatéral ; '
+          + 'bornes <code>qchisq(alpha/2, df = n)</code> et <code>qchisq(1-alpha/2, df = n)</code>, pas symétriques. '
+          + 'Pas de fonction dans R : <code>test_variance_mu_connue(x = exo1, mu = 50, sigma0_carre = 100, alternative = "less")</code>, la tienne.'),
+      scene: (S) => chi35(S, { stat: V1.Y, rejet: [[0, V1.q05]], bornes: [[V1.q05, '22,47', ROUGE, 160, 40]] }) }
   ]
 });
 
 /* =====================================================================
-   Niveau 2 · Le khi-deux d'indépendance — hypothèses, statistique et contributions, loi du khi-deux, degrés de liberté,
-   conditions, région critique et p-valeur (qchisq, pchisq), chisq.test, décision, conclusion et risque (cas 2),
-   limites du test, cas pratique complet (cas 1).
-   S8 association : procédure de test (cellules 15-19), cellules 11, 27, cas 1 et 2 ; S6 pour qchisq.
+   m6-n2 · Une variance, moyenne inconnue.
+   Tout le code juste est celui des supports, tel quel.
+   Source : S6b, partie 4 (cellule 16 : set.seed(33), x <- rnorm(50, mean = 10, sd = 2.4), n, sigma0_sq <- 4,
+   sigma2_hat <- var(x), stat <- (n - 1) * sigma2_hat / sigma0_sq, lower et upper à n − 1 ddl, c(…, rejet_H0)) ; S7, exercice 2
+   (data_exo2, cellule 27 ; TeachingDemos::sigma.test(data_exo2, sigmasq = 4, alternative = "two.sided", conf.level = 0.95),
+   cellule 32 ; test_exo2 et la lecture de $estimate, $statistic, $parameter, $p.value, cellule 34).
+   Vérifié avec Rscript 4.6.1 : exemple x : sigma2_hat = 4,150193, stat = 50,83987, bornes (49 ddl) 31,554916 et 70,222414,
+   rejet 0 ; pièges : n × … → 51,87742 ; sd → 24,95573 ; ÷ sqrt(sigma0_sq) → 101,6797 ; lower à n ddl 32,35736 ;
+   upper qchisq(1-alpha) 66,33865 ; qchisq(alpha/2) 31,55492. data_exo2 (sigma.test recopié de TeachingDemos en R de base) :
+   X-squared = 11.223, df = 30, p-value = 0.001461, intervalle 0,9555582 2,6735757, variance 1,49638 ; pièges sigma = 4 →
+   X-squared 2,805713, p = 6,608403e-11 ; mu = 4 (ignoré, σ² = 1) → p = 0,07901823 ; t.test → p = 1,25256e-07.
+   exo1 : μ connue → p = 0,01920886 ; moyenne estimée → p = 0,009448067 (nombres affichés seulement, sans code).
+   À vérifier dans webR : les lignes TeachingDemos::sigma.test (paquet absent en local).
    ===================================================================== */
-const CONT = [0.784446, 2.091856, 1.091403, 2.910408], CONTt = ['0,784', '2,092', '1,091', '2,910'];
-const CONTc = ['#bbf7d0', '#86efac', '#4ade80', '#15803d'];
-const f1 = x => APD.loi.dchisq(x, 1);
-function dossier2(r) {
-  const d = H.champ('Observé', '19 · 13 · 21 · 2') + H.champ('Théorique', '23,27 · 8,73 · 16,73 · 6,27') + H.champ('Risque choisi', 'α = 5 %');
-  let t = '';
-  if (vu(r, 1)) t += H.champ('H₀', 'X et Y indépendantes', neuf(r, 1)) + H.champ('H₁', 'X et Y liées', neuf(r, 1));
-  if (vu(r, 3)) t += H.champ('Statistique', 'χ²(obs) = 6,878', neuf(r, 3));
-  if (vu(r, 4)) t += H.champ('Loi sous H₀', 'khi-deux à (I − 1)(J − 1) ddl', neuf(r, 4));
-  if (vu(r, 5)) t += H.champ('Degrés de liberté', '(2 − 1)(2 − 1) = 1', neuf(r, 5));
-  if (vu(r, 6)) t += H.champ('Conditions', 'n = 55 ≥ 50 · c ≥ 6,27 ≥ 5', neuf(r, 6));
-  let dec = '';
-  if (vu(r, 7)) dec += H.champ('Région critique', 'χ² ≥ 3,84', neuf(r, 7));
-  if (vu(r, 8)) dec += H.champ('p-valeur', '0,008726', neuf(r, 8));
-  if (vu(r, 10)) dec += H.champ('Décision', 'H₀ rejetée (à 5 % et à 1 %)', neuf(r, 10));
-  let ex = '';
-  if (vu(r, 11)) ex += H.champ('Cas 2 · photos', 'p = 0,7182 : H₀ conservée (β)', neuf(r, 11));
-  if (vu(r, 14)) ex += H.champ('Cas 1 · pièces', 'p = 6,5 × 10⁻⁷ : H₀ rejetée (α)', neuf(r, 14));
-  return H.env('data', 'Les tableaux', 'niveau 1', d) + (t ? H.env('paquet', 'Le test', 'khi-deux d\'indépendance', t) : '')
-    + (dec ? H.env('trame', 'La décision', 'souris', dec) : '') + (ex ? H.env('segment', 'Les exercices', 'notebook', ex) : '')
-    + (r.i < 1 ? H.vide('Les hypothèses, la statistique et la décision s\'ajouteront ici.') : '');
-}
-async function scEcarts(S, anim) {
-  const { svg } = deuxTab({ theo: true });
-  S.dessine(`<g>${svg}</g>`);
-  await montre(S, [ecrit(450, 320, 'écarts m − c : −4,27 · +4,27 · +4,27 · −4,27', 18, ROUGE), ecrit(450, 360, 'hasard ou vrai lien ? → χ²(obs) = ?', 20, VERT)], anim, 500);
-}
-function scHyp(S, r) {
-  let h = `<rect x="70" y="60" width="350" height="150" rx="20" fill="#ecfdf3" stroke="${VERT}" stroke-width="3"/>${ecrit(245, 102, 'H₀', 30, VERT)}${ecrit(245, 142, 'X et Y sont indépendantes', 17)}${ecrit(245, 180, 'référence, conservée par défaut', 14, GRIS)}`
-    + `<rect x="480" y="60" width="350" height="150" rx="20" fill="#e9f0ff" stroke="${BLEU}" stroke-width="3"/>${ecrit(655, 102, 'H₁', 30, BLEU)}${ecrit(655, 142, 'X et Y ne sont pas indépendantes', 17)}${ecrit(655, 180, 'choisie si les données l\'imposent', 14, GRIS)}`;
-  if (r.repondu) h += ecrit(245, 262, 'souris : exposition et tumeur', 16, VERT) + ecrit(245, 288, 'sans lien', 18, VERT) + ecrit(655, 262, 'souris : exposition et tumeur', 16, BLEU) + ecrit(655, 288, 'associées', 18, BLEU);
-  S.dessine(`<g>${h}</g>`);
-}
-function scStat(S, r) {
-  S.dessine(`<g>${ecrit(450, 60, 'contribution de la case (Contrôle, Présente)', 18, VERT)}</g>`);
-  return montre(S, [ecrit(450, 130, '(m − c)² / c = (19 − 23,27)² / 23,27', 24), ecrit(450, 190, '= (−4,27)² / 23,27', 24), ecrit(450, 250, '= 18,26 / 23,27', 24), ecrit(450, 320, '= 0,784', 30, VERT)], r.anim && r.repondu, 450);
-}
-async function scContrib(S, r) {
-  const T = tab({ x: 230, y: 24, lw: 150, cw: 120, ch: 54, hh: 40, lignes: LIG, cols: COL, marges: false, coin: '(m − c)² / c', taille: 20 });
-  let h = T.cadre;
-  CONTt.forEach((s, k) => { const i = k >> 1, j = k & 1; h += k < 3 || r.repondu ? T.fond(i, j, CONTc[k], 0.45) + T.n(i, j, s) : T.n(i, j, '?', { couleur: ROUGE }); });
-  const X0 = 80, E = 100, Y0 = 240;
-  const segs = []; let x = X0;
-  CONT.forEach((v, k) => { segs.push([x, v * E]); x += v * E; });
-  const seg = (k, w) => `<rect x="${segs[k][0].toFixed(1)}" y="${Y0}" width="${w.toFixed(1)}" height="46" fill="${CONTc[k]}" stroke="#fff" stroke-width="2"/>`;
-  const lab = k => ecrit(segs[k][0] + segs[k][1] / 2, Y0 + 29, CONTt[k], 14, k === 3 ? '#fff' : ENCRE);
-  h += ecrit(X0, Y0 - 14, 'somme des quatre contributions', 14, GRIS, 'text-anchor="start"') + [0, 1, 2].map(k => seg(k, segs[k][1]) + lab(k)).join('');
-  if (!r.repondu) {
-    h += `<rect x="${segs[3][0] + 4}" y="${Y0}" width="80" height="46" rx="6" fill="#fff" stroke="${ROUGE}" stroke-width="2" stroke-dasharray="6 4"/>${ecrit(segs[3][0] + 44, Y0 + 30, '?', 20, ROUGE)}`;
-    S.dessine(`<g>${h}</g>`); return;
-  }
-  S.dessine(`<g>${h}</g>`);
-  const s4 = S.dessine(`<g>${seg(3, r.anim ? 0 : segs[3][1])}</g>`);
-  if (r.anim) { const rc = s4.querySelector('rect'); await S.tween(800, k => rc.setAttribute('width', (segs[3][1] * k).toFixed(1))); }
-  S.dessine(`<g>${lab(3)}</g>`);
-  const tot = S.dessine(`<g><path d="M${X0} ${Y0 + 56}v10h${(6.878 * E).toFixed(1)}v-10" fill="none" stroke="${ENCRE}" stroke-width="2.5"/>${ecrit(X0 + 6.878 * E / 2, Y0 + 98, 'χ²(obs) = 0,784 + 2,092 + 1,091 + 2,910 = 6,878', 19)}</g>`);
-  if (r.anim) await S.apparait(tot, 400);
-}
-async function scLoi(S, r) {
-  const R = APD.repere({ x: 70, y: 50, w: 760, h: 260, de: 0, a: 12, ymax: 0.55, grad: [0, 2, 4, 6, 8, 10, 12], titre: 'valeur du χ²' });
-  const f2 = x => APD.loi.dchisq(x, 2), f6 = x => APD.loi.dchisq(x, 6);
-  S.dessine(`<g>${R.svg}${R.courbe(f6, { couleur: '#7c89a8', pointille: true })}${R.courbe(f2, { couleur: BLEU })}${R.courbe(f1, { ep: 3.5 })}
-    ${R.texte(1.25, 0.42, '1 ddl', `font-size="15" font-weight="800" fill="${ENCRE}"`)}${R.texte(3.3, 0.16, '2 ddl', `font-size="15" font-weight="800" fill="${BLEU}"`)}${R.texte(7.6, 0.13, '6 ddl', 'font-size="15" font-weight="800" fill="#55607a"')}</g>`);
-  if (!r.repondu) return;
-  const g = S.dessine(`<g>${R.aire(f1, 4, 12, { couleur: ROUGE, opacite: 0.45 })}${D.fleche(R.X(6), R.Y(0.3), R.X(10.5), R.Y(0.3), { couleur: ROUGE, ep: 4 })}
-    ${R.texte(8.3, 0.36, 'grandes valeurs : contre H₀', `font-size="16" font-weight="800" fill="${ROUGE}"`)}</g>`);
-  if (r.anim) await S.apparait(g, 500);
-}
-async function scDdl(S, r) {
-  const T = tab({ x: 30, y: 70, lw: 110, cw: 80, ch: 50, hh: 38, lignes: LIG, cols: COL, coin: 'marges fixées', taille: 19 });
-  S.dessine(`<g>${T.cadre}${marges(T)}${ecrit(T.x + T.w / 2, 48, '2 × 2 : une seule case libre', 16, VERT)}</g>`);
-  await montre(S, [T.fond(0, 0, '#bbf7d0') + T.n(0, 0, 19, { couleur: VERT, dy: 2 }) + T.sous(0, 0, 'libre', { couleur: VERT, dy: 20 }),
-    T.n(0, 1, 13, { dy: 2 }) + T.sous(0, 1, '32 − 19', { dy: 20 }), T.n(1, 0, 21, { dy: 2 }) + T.sous(1, 0, '40 − 19', { dy: 20 }),
-    T.n(1, 1, 2, { dy: 2 }) + T.sous(1, 1, '23 − 21', { dy: 20 })], r.anim, 380);
-  if (!r.repondu) return;
-  const x0 = 500, y0 = 80, cw = 66, ch = 50, libres = [], deduites = [];
-  for (let i = 0; i <= 3; i++) for (let j = 0; j <= 4; j++) {
-    const marge = i === 3 || j === 4, libre = i < 2 && j < 3;
-    const c = `<rect x="${x0 + j * cw}" y="${y0 + i * ch}" width="${cw}" height="${ch}" fill="${marge ? '#eef1f7' : libre ? '#bbf7d0' : '#e5e7eb'}" stroke="#b9c4d8" stroke-width="1.5"/>`
-      + (marge ? ecrit(x0 + j * cw + cw / 2, y0 + i * ch + 30, i === 3 && j === 4 ? 'n' : 'total', 12, GRIS) : ecrit(x0 + j * cw + cw / 2, y0 + i * ch + 30, libre ? 'libre' : 'déduite', 12, libre ? VERT : GRIS));
-    (marge ? deduites : libre ? libres : deduites).push(c);
-  }
-  S.dessine(`<g>${ecrit(x0 + 165, 56, '3 × 4 : (3 − 1)(4 − 1) = 6 cases libres', 16, BLEU)}</g>`);
-  await montre(S, [deduites.join(''), ...libres], r.anim, 220);
-}
-function scConditions(S, r) {
-  const T = tabS({ coin: 'c (théorique)' });
-  let h = T.cadre + T.halo(1, 1, '#fde68a') + valeurs(T, ATT, { couleur: BLEU }) + marges(T)
-    + ecrit(185, 110, 'n = 55', 22) + ecrit(185, 146, 'plus petit c : 6,27', 18, BLEU);
-  if (r.repondu) h += ecrit(185, 200, 'n ≥ 50 ✓', 18, VERT) + ecrit(185, 230, 'tous les c ≥ 5 ✓', 18, VERT);
-  S.dessine(`<g>${h}</g>`);
-  if (r.repondu) S.dessine(APD.tampon(627, 330, 'CONDITIONS REMPLIES', VERT));
-}
-const repChi = () => APD.repere({ x: 70, y: 60, w: 760, h: 240, de: 0, a: 10, ymax: 0.5, grad: [0, 2, [3.841, '3,84'], 6, 8, 10], titre: 'χ² à 1 ddl' });
-function scRegion(S, r) {
-  const R = repChi(), b = R.base, top = 50, xs = R.X(3.841);
-  let h = `<rect x="${R.X(0)}" y="${top}" width="${xs - R.X(0)}" height="${b - top}" fill="${VERT}" opacity=".07"/><rect x="${xs}" y="${top}" width="${R.X(10) - xs}" height="${b - top}" fill="${ROUGE}" opacity=".08"/>`
-    + R.svg + R.aire(f1, 3.841, 10, { couleur: ROUGE, opacite: 0.5 }) + R.courbe(f1)
-    + ecrit((R.X(0) + xs) / 2, top + 22, 'on conserve H₀', 15, VERT) + ecrit((xs + R.X(10)) / 2, top + 22, 'région critique : 5 % à droite', 15, ROUGE)
-    + R.marque(3.841, { couleur: ROUGE, haut: b - top - 34 }) + R.marque(6.878, { label: 'χ²(obs) = 6,88', haut: 150, pointille: false, ep: 3 });
-  if (r.repondu) h += ecrit(R.X(8.4), b - 52, 'p-valeur : l\'aire à droite', 14, ROUGE) + ecrit(R.X(8.4), b - 32, 'de 6,88 = 0,0087', 14, ROUGE);
-  h += `<g data-k="acc"><rect class="cadre" x="${R.X(0)}" y="${top}" width="${xs - R.X(0)}" height="${b - top}" fill="#fff" fill-opacity="0"/></g>`
-    + `<g data-k="rc"><rect class="cadre" x="${xs}" y="${top}" width="${R.X(10) - xs}" height="${b - top}" fill="#fff" fill-opacity="0"/></g>`;
-  S.dessine(`<g>${h}</g>`);
-}
-async function scSortie(S, r) {
-  await consoleR(S, { x: 120, y: 50, w: 660, taille: 15, lignes: ['> chi_souris <- chisq.test(tab_souris, correct = FALSE)', '> chi_souris', ...S_CHI], surl: r.repondu ? 5 : null }, false);
-  if (!r.repondu) return;
-  const cx = n => 134 + n * 9.03, yb = 236;
-  S.dessine(`<g>${D.fleche(cx(9), 300, cx(9), yb, { couleur: VERT })}${ecrit(cx(9), 322, 'statistique χ²(obs)', 14, VERT)}${D.fleche(cx(22.5), 300, cx(22.5), yb, { couleur: ORANGE })}${ecrit(cx(22.5), 344, 'ddl', 14, ORANGE)}
-    ${D.fleche(cx(37), 300, cx(37), yb, { couleur: ROUGE })}${ecrit(cx(37) + 20, 322, 'p-valeur', 14, ROUGE)}</g>`);
-}
-function scDecision(S, r) {
-  S.dessine(`<g>${echelleP([['khi-deux', 0.008726, 'p = 0,0087', BLEU]], r.repondu ? [[0.05, 'α = 5 %'], [0.01, 'α = 1 %']] : [[0.05, 'α = 5 %']], { y0: 110 })}</g>`);
-  S.dessine(APD.tampon(450, 310, r.repondu ? 'H₀ REJETÉE À 5 % ET À 1 %' : 'H₀ REJETÉE À 5 %', ROUGE));
-}
-function scCas2(S, r) {
-  const T = tab({ x: 30, y: 60, lw: 70, cw: 76, ch: 50, hh: 40, lignes: ['A', 'B'], cols: ['S', 'SUE', 'SE'], coin: 'procédé', taille: 19 });
-  S.dessine(`<g>${T.cadre}${valeurs(T, [[115, 15, 10], [120, 12, 8]])}${bords(T, [140, 140], [235, 27, 18], 280)}${ecrit(T.x + T.w / 2, 42, 'Cas 2 · photographies', 16, VERT)}</g>`);
-  APD.taper(S, { x: 440, y: 50, w: 440, taille: 12.5, lignes: ['> exo2 <- matrix(c(115, 120, 15, 12, 10, 8), nrow = 2)', '> chisq.test(exo2)', ...S_EXO2] }, false);
-  if (r.repondu) { S.dessine(APD.tampon(230, 330, 'H₀ CONSERVÉE', VERT)); S.dessine(APD.tampon(650, 330, '≠ INDÉPENDANCE PROUVÉE', ROUGE)); }
-}
-const LIMITES = ['Pas pour des échantillons appariés', 'Conditions contraignantes : n ≥ 50, tous les c ≥ 5', 'Sinon : simulation, fusion de modalités, Yates, tests exacts',
-  'Ne tient pas compte d\'un ordre des modalités', 'Modèles plus complexes : modèle log-linéaire'];
-function scLimites(S, r) {
-  S.dessine(`<g>${LIMITES.map((l, k) => `<g><rect x="120" y="${28 + k * 70}" width="660" height="56" rx="14" fill="${r.repondu && k === 0 ? '#fff7d6' : '#fff'}" stroke="${r.repondu && k === 0 ? ROUGE : '#c3cde0'}" stroke-width="${r.repondu && k === 0 ? 4 : 2}"/>
-    <circle cx="156" cy="${56 + k * 70}" r="16" fill="${VERT}"/>${ecrit(156, 61 + k * 70, k + 1, 15, '#fff')}${ecrit(190, 62 + k * 70, l, 16, ENCRE, 'text-anchor="start"')}</g>`).join('')}</g>`);
-}
-const tabExo1 = () => tab({ x: 24, y: 50, lw: 90, cw: 100, ch: 46, hh: 40, lignes: ['Court', 'Moyen', 'Long'], cols: ['Faible', 'Importante'], coin: 'rang ↓', taille: 19 });
-function scCas1(S, r, decision) {
-  const T = tabExo1();
-  S.dessine(`<g>${T.cadre}${valeurs(T, [[470, 27], [350, 50], [380, 73]])}${bords(T, [497, 400, 453], [1200, 150], 1350)}${ecrit(T.x + T.w / 2, 34, 'Cas 1 · dispersion et rang', 16, VERT)}</g>`);
-  const lignes = decision || r.repondu ? ['> chisq.test(exo1)', ...S_EXO1] : ['> exo1 <- matrix(c(470, 350, 380, 27, 50, 73), nrow = 3)', '> '];
-  const p = consoleR(S, { x: 436, y: 50, w: 456, taille: 12.5, lignes, surl: decision && r.repondu ? 4 : null }, !decision && r.anim);
-  if (decision && r.repondu) S.dessine(APD.tampon(660, 300, 'H₀ REJETÉE', ROUGE));
-  return p;
-}
-function scChaine(S, anim) {
-  const B = [['Tableau observé', '19 · 13 · 21 · 2'], ['Effectifs théoriques', '23,27 · 8,73 · 16,73 · 6,27'], ['Statistique', 'χ²(obs) = 6,878'],
-    ['Loi sous H₀', 'khi-deux à 1 ddl'], ['p-valeur', '0,0087 < 0,05'], ['Décision', 'H₀ rejetée, risque α']];
-  const pos = k => [60 + (k % 3) * 290, k < 3 ? 70 : 230];
-  const morceaux = B.map(([t, s], k) => { const [x, y] = pos(k); return carte(x, y, 230, 90, t, s, k === 5 ? ROUGE : VERT) + (k % 3 < 2 ? D.fleche(x + 236, y + 45, x + 284, y + 45, { couleur: GRIS }) : ''); });
-  morceaux[2] += D.fleche(pos(2)[0] + 115, 166, pos(3)[0] + 115, 224, { couleur: GRIS });
-  return montre(S, morceaux, anim, 300);
-}
+const V2 = { stat: 11.22285, binf: 16.79077, bsup: 46.97924, p: 0.001461114, xstat: 50.83987, xinf: 31.554916, xsup: 70.222414 };
+const PRELUDE2 = [SRC_ALPHA, SRC_EXO2].join('\n');
+const ECARTS2 = { centre: 1.51, de: -2, a: 4.5, grad: [-2, -1, 0, 1, 2, 3, 4], label: 'm̂ = mean(data_exo2) = 1,51', titre: 'les 31 valeurs de data_exo2, dans l\'ordre' };
+const CHI30 = { f: chi(30), de: 0, a: 62, grad: [0, 10, 20, 30, 40, 50, 60], titre: 'valeurs de la statistique si H₀ est vraie : χ² à 30 ddl' };
+const CHI49 = { f: chi(49), de: 0, a: 100, grad: [0, 20, 40, 60, 80, 100], titre: 'χ² à 49 ddl' };
+const SORTIE_EXO2 = ['> TeachingDemos::sigma.test(data_exo2, sigmasq = 4, alternative = "two.sided", conf.level = 0.95)', '', '    One sample Chi-squared test for variance', '', 'data:  data_exo2',
+  'X-squared = 11.223, df = 30, p-value = 0.001461', 'alternative hypothesis: true variance is not equal to 4', '95 percent confidence interval:', ' 0.9555582 2.6735757',
+  'sample estimates:', 'var of data_exo2 ', '         1.49638 '];
+const S6B_33 = 'set.seed(33)\nx <- rnorm(50, mean = 10, sd = 2.4)\nn <- length(x)\nsigma0_sq <- 4\n\n';
+
+const SCRIPT2 = [
+  [-1, 'alpha <- 0.05'], [-1, 'data_exo2 <- c(1.16, 2.7, …, 1.23)'],
+  [1, '# exemple : set.seed(33) ; x <- rnorm(50, mean = 10, sd = 2.4)'], [1, 'sigma2_hat <- var(x)'], [1, 'stat <- (n - 1) * sigma2_hat / sigma0_sq'],
+  [2, 'lower <- qchisq(alpha/2, df = n - 1)'], [2, 'upper <- qchisq(1-alpha/2, df = n - 1)'],
+  [3, 'TeachingDemos::sigma.test(data_exo2, sigmasq = 4,'], [3, '  alternative = "two.sided", conf.level = 0.95)'],
+  [4, 'test_exo2$estimate ; test_exo2$statistic ; test_exo2$parameter ; test_exo2$p.value']
+];
+const panneau2 = fabriquePanneau(SCRIPT2, [[-1, 'σ₀²', '4'], [1, 'stat (exemple x)', '50,84'], [2, 'bornes (49 ddl)', '31,55 et 70,22'],
+  [3, 'sigma.test (data_exo2)', 'p = 0,001461'], [4, 'variance estimée', '1,50']], 'Le test', 'H₀ : σ² = 4 · H₁ : σ² ≠ 4 · α = 5 %');
 
 JEU.niveau('m6-n2', {
-  panneauTitre: 'Le dossier',
-  description: 'Le test du khi-deux sur les souris : contributions qui s\'additionnent, loi du khi-deux, région critique, sortie de chisq.test, puis deux cas du notebook',
-  astuce: 'Lis « Le cours » avant de répondre. Le dossier, à droite, garde chaque étape du test. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier2,
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRELUDE2, paquets: ['TeachingDemos'] },
+  description: 'Les écarts des valeurs à leur moyenne, la loi du khi-deux à n − 1 ddl, puis la sortie de sigma.test',
+  astuce: 'Choisis le code dans les menus : il tourne pour de vrai dans R (▶ Exécuter, gratuit). Seul « Vérifier » compte. À droite, ton script se construit.',
+  panneau: panneau2,
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Au niveau 1, tu as construit deux tableaux : l'observé et le théorique, celui qu'on aurait sans aucun lien. Ils diffèrent : chaque case s'écarte de <b>4,27</b>.
-        <p>Ta mission : décider, au risque <b>α = 5 %</b>, si cet écart vient du hasard ou d'une vraie association. L'outil : le <b>test du khi-deux d'indépendance</b> (<i>chi-squared test</i>), avec le raisonnement du monde 3 : hypothèses, statistique, loi sous H₀, p-valeur, décision, conclusion.</p>`,
-      scene: (S, r) => scEcarts(S, r.anim) },
+      texte: `Nouvel échantillon : <b>31 valeurs</b> d'une loi normale, dans le vecteur <code>data_exo2</code>. Cette fois, <b>la moyenne μ est inconnue</b> : l'énoncé ne la donne pas.
+        ${APD.f('H<sub>0</sub> : σ² = 4 &nbsp; contre &nbsp; H<sub>1</sub> : σ² ≠ 4, &nbsp; au risque α = 5 %')}
+        <p>Ta mission : adapter le test du niveau précédent à une moyenne inconnue (statistique, degrés de liberté), d'abord sur un échantillon <code>x</code> tiré dans R, puis faire le test de <code>data_exo2</code> en une ligne avec la fonction <code>sigma.test</code>, et lire sa sortie.</p>
+        <p>Sur la scène, sans μ, on mesure les écarts à la seule moyenne qu'on a : celle des données, m̂ = 1,51.</p>`,
+      scene: (S, r) => ecarts(S, EXO2, { ...ECARTS2, anim: r.anim }) },
 
-    { titre: 'Les hypothèses', source: 'S8 association · procédure de test',
-      texte: 'Première étape de tout test : écrire H₀ et H₁.',
-      lecon: H.def('H₀ :', 'les variables X et Y sont <b>indépendantes</b>.') + H.def('H₁ :', 'les variables X et Y <b>ne sont pas indépendantes</b> (elles sont liées, associées).')
-        + '<p>Comme au monde 3, H₀ est la référence, conservée par défaut : on ne la rejette que si les données la contredisent nettement.</p>',
-      q: { p: 'Pour les souris, que dit H₀ ?', colonne: true, o: [
-        ['L\'exposition à la fumée et la tumeur sont indépendantes', true, 'H₀ est l\'absence de lien : la fumée ne changerait rien à l\'apparition de la tumeur. H₁ dit qu\'elles sont associées.'],
-        ['L\'exposition à la fumée et la tumeur sont associées', false, 'C\'est H₁. L\'hypothèse de référence, H₀, est toujours l\'indépendance.'],
-        ['Les deux groupes ont autant de souris', false, 'Les effectifs des groupes (32 et 23) sont des marges : ils sont fixés et ne sont pas testés. H₀ porte sur le lien entre les deux variables.']] },
-      scene: scHyp },
+    { titre: 'La statistique',
+      cours: [
+        { texte: '<p>μ est inconnue : on la remplace par son estimation m̂ = <code>mean(x)</code>. La variance s\'estime alors en divisant par <b>n − 1</b> : c\'est exactement <code>var(x)</code>.</p>'
+            + APD.f(`σ̂² = ${APD.frac('1', 'n − 1')} Σ (x<sub>i</sub> − m̂)²`)
+            + '<p>La statistique devient :</p>'
+            + APD.f(`${APD.frac('Σ (x<sub>i</sub> − m̂)²', 'σ<sub>0</sub>²')} = ${APD.frac('(n − 1) σ̂²', 'σ<sub>0</sub>²')}`),
+          faire: 'Compare les deux cas.', action: { bascule: ['μ connue', 'μ inconnue'] },
+          apres: ['<p>μ connue (niveau précédent) : la somme des carrés des écarts à μ, divisée par σ₀². Autrement dit n σ̂² / σ₀², avec σ̂² = moyenne des carrés des écarts à μ.</p>',
+            '<p>μ inconnue : les écarts à m̂, et σ̂² = <code>var(x)</code>, qui divise par n − 1. Donc (n − 1) × <code>var(x)</code> redonne la somme des carrés, et on divise par σ₀².</p>'],
+          scene: (S, c) => S.dessine(carte(70, 80, 360, 200, 'μ connue', ['n σ̂² / σ₀²', ['σ̂² = mean((x - m)^2)', 15, GRIS]], { bord: c.choix === 0 ? ROSE : '#d6deee', ep: c.choix === 0 ? 4 : 2, pas: 60 })
+            + carte(470, 80, 360, 200, 'μ inconnue', ['(n − 1) σ̂² / σ₀²', ['σ̂² = var(x)', 15, GRIS]], { bord: c.choix === 1 ? ROSE : '#d6deee', ep: c.choix === 1 ? 4 : 2, pas: 60 })) }
+      ],
+      q: { p: 'Exemple : <code>x</code>, 50 valeurs tirées dans R, moyenne inconnue, H₀ : σ² = 4. Complète la statistique.', r: {
+        depart: S6B_33 + 'sigma2_hat <- ___(x)\nstat <- (___) * sigma2_hat / ___\nstat',
+        choix: [
+          ['var', ['sd', 'sd est l\'écart-type, la racine de la variance : la statistique porte sur la variance. R trouverait 24,96.']],
+          ['n - 1', ['n', 'var divise déjà par n − 1 : il faut remultiplier par n − 1 pour retrouver la somme des carrés. Avec n, R trouve 51,88.']],
+          ['sigma0_sq', ['sqrt(sigma0_sq)', 'σ₀² = 4 est une variance ; sa racine, 2, est l\'écart-type. En divisant par 2, R trouve 101,68.']]
+        ],
+        indices: ['(n − 1) × la variance estimée, divisée par la variance de H₀.', 'var(x) divise par n − 1 ; sigma0_sq = 4.'],
+        valeurs: ['stat', 'sigma2_hat'],
+        ex: 'stat ≈ 50,84, avec une variance estimée de 4,15. Reste à la comparer à la bonne loi.' } },
+      scene: (S, r) => loi(S, { ...CHI49, stat: r.R.stat ?? (r.repondu ? V2.xstat : null), statNom: `stat = ${virg(r.R.stat ?? V2.xstat, 2)}`, depuis: 49 }) },
 
-    { titre: 'La statistique du khi-deux', source: 'S8 association · statistique du test',
-      texte: 'Il faut un nombre qui mesure la distance entre le tableau observé et le tableau théorique.',
-      lecon: '<p>On additionne une <b>contribution</b> par case :</p>'
-        + APD.f(`χ²(obs) = Σ<sub>i</sub> Σ<sub>j</sub> ${APD.frac('(m<sub>i,j</sub> − c<sub>i,j</sub>)²', 'c<sub>i,j</sub>')}`)
-        + '<ul><li>l\'écart est mis <b>au carré</b> : les écarts positifs et négatifs ne se compensent pas ;</li><li>on divise par c<sub>i,j</sub> : un même écart pèse plus là où l\'on attend peu d\'individus.</li></ul>'
-        + APD.f(`case (Contrôle, Présente) : ${APD.frac('(19 − 23,27)²', '23,27')} = ${APD.frac('18,26', '23,27')} = 0,784`),
-      q: { p: 'Si le tableau observé était exactement le tableau théorique, que vaudrait χ²(obs) ?', o: [
-        ['0', true, 'Tous les écarts m − c seraient nuls, donc toutes les contributions aussi. Plus le tableau observé s\'éloigne de l\'indépendance, plus χ²(obs) grandit.'],
-        ['1', false, 'Chaque contribution vaudrait 0² / c = 0 : la somme vaut 0, pas 1.'],
-        ['55, l\'effectif total', false, 'χ²(obs) n\'additionne pas des effectifs mais des écarts au carré. Sans écart, il vaut 0.']] },
-      anim: true, scene: scStat },
+    { titre: 'La loi : n − 1 ddl',
+      cours: [
+        { texte: H.def('Théorème.', 'Si X suit N(m, σ²) et si H₀ : σ² = σ₀² est vraie, alors (n − 1) σ̂² / σ₀² suit la loi du khi-deux à <b>n − 1</b> degrés de liberté.')
+            + '<p>Pourquoi n − 1 et pas n : la moyenne m̂ a été calculée <b>avec les mêmes données</b>. Les écarts à m̂ ne sont plus libres : leur somme vaut toujours 0, donc le dernier est imposé par les autres. On perd un degré de liberté.</p>',
+          faire: 'Regarde les écarts à la moyenne de data_exo2.', action: { bascule: ['les écarts à m̂'] },
+          apres: ['<p>Les écarts positifs (en rose) compensent exactement les écarts négatifs (en bleu) : leur somme vaut 0. Au niveau précédent, μ était donnée : rien n\'était estimé, n ddl.</p>'],
+          scene: (S) => ecarts(S, EXO2, { ...ECARTS2, barres: true, note: 'somme des écarts à m̂ = 0' }) },
+        { texte: '<p>Pour l\'exemple <code>x</code> (50 valeurs), les bornes du test bilatéral à 5 % dépendent des ddl.</p>',
+          faire: 'Compare 49 et 50 ddl.', action: { bascule: ['n − 1 = 49 ddl', 'n = 50 ddl'] },
+          apres: ['<p>49 ddl : bornes 31,55 et 70,22. C\'est la bonne loi.</p>', '<p>50 ddl : 32,36 et 71,42. Les bornes bougent : avec le mauvais nombre de ddl, la décision peut changer.</p>'],
+          scene: (S, c) => { const k = c.choix === 1 ? 50 : 49, bi = c.choix === 1 ? 32.357364 : V2.xinf, bs = c.choix === 1 ? 71.420195 : V2.xsup;
+            return loi(S, { f: chi(k), de: 0, a: 100, grad: [0, 20, 40, 60, 80, 100], titre: `χ² à ${k} ddl`, stat: V2.xstat, statNom: 'stat = 50,84',
+              rejet: [[0, bi], [bs, 100]], bornes: [[bi, virg(bi, 2), ROUGE, 160, -36], [bs, virg(bs, 2), ROUGE, 160, 36]] }); } }
+      ],
+      q: { p: 'Toujours sur <code>x</code> : complète les bornes du test bilatéral à 5 %.', r: {
+        depart: S6B_33 + 'sigma2_hat <- var(x)\nstat <- (n - 1) * sigma2_hat / sigma0_sq\nlower <- qchisq(alpha/2, df = ___)\nupper <- qchisq(___, df = n - 1)\n\n'
+          + 'c(variance_estimee = sigma2_hat,\n  chi2_observe = stat,\n  borne_inf = lower,\n  borne_sup = upper,\n  rejet_H0 = stat < lower || stat > upper)',
+        choix: [
+          ['n - 1', ['n', 'μ a été estimée par la moyenne des données : on perd un ddl. Avec n, la borne de gauche devient 32,36.']],
+          ['1-alpha/2', ['1-alpha', 'Bilatéral : α/2 de chaque côté. Avec 1 − α, R trouve 66,34 : la borne d\'un test unilatéral à droite.'],
+            ['alpha/2', 'alpha/2 redonne la borne de gauche (31,55). La borne de droite laisse α/2 à sa droite : 1 − α/2.']]
+        ],
+        indices: ['La moyenne est estimée : n − 1 ddl. La borne de droite laisse α/2 au-delà.', 'qchisq(alpha/2, df = n - 1) et qchisq(1-alpha/2, df = n - 1).'],
+        valeurs: ['stat', 'lower', 'upper'],
+        ex: 'Bornes 31,55 et 70,22 ; stat = 50,84 est entre les deux : rejet_H0 = 0, on conserve H₀ pour x.' } },
+      scene: (S, r) => { const bi = r.R.lower ?? (r.repondu ? V2.xinf : null), bs = r.R.upper ?? V2.xsup;
+        return loi(S, { ...CHI49, stat: V2.xstat, statNom: 'stat = 50,84', depuis: 49,
+          rejet: fini(bi) ? [[0, bi], [bs, 100]] : [], bornes: fini(bi) ? [[bi, virg(bi, 2), ROUGE, 160, -36], [bs, virg(bs, 2), ROUGE, 160, 36]] : [] }); } },
 
-    { titre: 'Les contributions s\'additionnent', source: 'S8 association · statistique du test',
-      texte: 'Trois contributions sont calculées. À toi la dernière, puis la somme se fait sous tes yeux.',
-      lecon: '<p>Les trois premières contributions : 0,784 (Contrôle, Présente), 2,092 (Contrôle, Absente), 1,091 (Traitement, Présente).</p>'
-        + '<p>La quatrième case est (Traitement, Absente) : m<sub>2,2</sub> = 2 souris observées, c<sub>2,2</sub> = 6,27 attendues.</p>',
-      q: { p: 'Calcule la contribution (2 − 6,27)² / 6,27. (trois décimales)', saisie: {
-        verifier: APD.nombre(2.910, 0.006, 'Calcule l\'écart 2 − 6,27, mets-le au carré, puis divise par 6,27.'), aide: 'par exemple 1,234', essai: '2,910',
-        ex: '(2 − 6,27)² / 6,27 = 18,26 / 6,27 = 2,910. En tout : χ²(obs) = 0,784 + 2,092 + 1,091 + 2,910 = <b>6,878</b>. Les deux cases au petit effectif théorique (8,73 et 6,27) pèsent le plus.' } },
-      anim: true, scene: scContrib },
+    { titre: 'La fonction : sigma.test',
+      cours: [
+        { texte: '<p>Ce test existe tout fait, dans le paquet <b>TeachingDemos</b> : <code>sigma.test</code>. Elle estime la moyenne (n − 1 ddl), comme ici. On peut l\'appeler sans charger le paquet, en écrivant <code>TeachingDemos::sigma.test</code>.</p>'
+            + '<p>Ses arguments :</p>',
+          faire: 'Clique sur chaque argument.', action: { bascule: ['les données', 'sigmasq', 'alternative', 'conf.level'] },
+          apres: ['<p>Le vecteur des valeurs, en premier.</p>', '<p><code>sigmasq</code> (pour <i>sigma squared</i>, sigma au carré) : la <b>variance</b> σ₀² de H₀. Attention, <code>sigma</code> serait l\'écart-type.</p>',
+            '<p><code>alternative</code> : <code>"two.sided"</code> (par défaut), <code>"less"</code> ou <code>"greater"</code>.</p>', '<p><code>conf.level</code> : le niveau de l\'intervalle de confiance, 0,95 par défaut.</p>'],
+          scene: (S, c) => S.dessine(carte(150, 90, 600, 200, 'TeachingDemos::sigma.test(', [['données,', 17, c.choix === 0 ? ROSE : ENCRE], ['sigmasq = variance de H₀,', 17, c.choix === 1 ? ROSE : ENCRE],
+            ['alternative = …, conf.level = …)', 17, c.choix >= 2 ? ROSE : ENCRE]], { pas: 40 })) }
+      ],
+      q: { p: 'Fais le test de <code>data_exo2</code> (H₀ : σ² = 4, bilatéral) en une ligne.', r: {
+        depart: '___(\n  data_exo2,\n  ___ = 4,\n  alternative = "two.sided",\n  conf.level = 0.95\n)',
+        choix: [
+          ['TeachingDemos::sigma.test', ['t.test', 'Rappel : t.test teste une moyenne (ici μ = 0) ; il ignore sigmasq sans rien dire. R donne p = 1,3 × 10⁻⁷ : la réponse à une autre question.'],
+            ['var.test', 'var.test compare deux variances : avec un seul échantillon, R plante (« argument "y" is missing »).']],
+          ['sigmasq', ['sigma', 'sigma est l\'écart-type : sigma = 4 veut dire σ² = 16. R teste alors σ² = 16 (X-squared = 2,81, p = 6,6 × 10⁻¹¹).'],
+            ['mu', 'sigma.test n\'a pas d\'argument mu : il est ignoré sans erreur, et la variance testée reste celle par défaut, σ² = 1 (p = 0,079). Piège silencieux.']]
+        ],
+        indices: ['La fonction du paquet TeachingDemos pour une variance, et l\'argument qui donne σ₀² (une variance).', 'TeachingDemos::sigma.test(…, sigmasq = 4, …).'],
+        ex: 'X-squared = 11,22, df = 30, p = 0,001461 &lt; 0,05 : on rejette H₀.' } },
+      scene: (S, r) => r.repondu ? console6(S, SORTIE_EXO2, { taille: 12, ligne: 5, titre: 'Console R · sigma.test' }) : ecarts(S, EXO2, ECARTS2) },
 
-    { titre: 'La loi du khi-deux', source: 'S8 association · statistique du test',
-      texte: 'Pour juger si 6,878 est grand, il faut savoir comment χ²(obs) varie quand H₀ est vraie.',
-      lecon: '<p>Si H₀ est vraie et si les conditions d\'application sont remplies (on les verra plus loin), χ²(obs) est une réalisation d\'une variable qui suit <b>approximativement</b> la loi du khi-deux à (I − 1)(J − 1) degrés de liberté.</p>'
-        + H.def('Loi du khi-deux :', 'une loi continue sur les nombres positifs (cours 4). Son paramètre, le nombre de <b>degrés de liberté</b> (ddl, en anglais <i>degrees of freedom</i>, « df » dans R), change sa forme.')
-        + '<p>χ²(obs) mesure une distance à l\'indépendance : plus il est <b>grand</b>, plus les données contredisent H₀.</p>',
-      q: { p: 'Quelles valeurs de χ²(obs) sont défavorables à H₀ ?', colonne: true, o: [
-        ['Les grandes valeurs, à droite de la courbe', true, 'Un grand χ² veut dire un tableau observé loin du tableau théorique : la région critique est à droite, et la p-valeur est l\'aire à droite de χ²(obs).'],
-        ['Les valeurs proches de 0', false, 'χ²(obs) proche de 0 veut dire : observé presque égal au théorique, ce qui va dans le sens de H₀.'],
-        ['Les deux extrémités, comme un test bilatéral', false, 'χ²(obs) est une somme de carrés, toujours positive : il mesure une distance. Seules les grandes valeurs contredisent l\'indépendance.']] },
-      anim: true, scene: scLoi },
+    { titre: 'Lire la sortie',
+      cours: [
+        { texte: '<p>La sortie de <code>sigma.test</code> sur <code>data_exo2</code>. Chaque morceau a un sens.</p>',
+          faire: 'Clique sur chaque morceau.', action: { bascule: ['X-squared', 'df', 'p-value', 'intervalle', 'var of data_exo2'] },
+          apres: ['<p><b>X-squared = 11.223</b> : la statistique (n − 1) σ̂² / σ₀².</p>',
+            '<p><b>df = 30</b> : les degrés de liberté, n − 1. La moyenne a été estimée.</p>',
+            '<p><b>p-value = 0.001461</b> : la p-valeur, bilatérale (la ligne suivante dit « not equal to 4 »).</p>',
+            '<p><b>95 percent confidence interval</b> : un intervalle de confiance à 95 % pour la variance σ². On ne s\'en sert pas pour la décision ici.</p>',
+            '<p><b>var of data_exo2 = 1.49638</b> : la variance estimée σ̂², c\'est-à-dire <code>var(data_exo2)</code>.</p>'],
+          scene: (S, c) => console6(S, SORTIE_EXO2, { taille: 12, titre: 'Console R · sigma.test',
+            zone: [[5, 0, 18], [5, 20, 7], [5, 29, 18], [8, 0, 20], [11, 0, 16]][c.choix ?? 0] }) },
+        { texte: '<p>Le résultat se range dans un objet ; chaque morceau se lit avec <code>$</code> : <code>$estimate</code> (la variance estimée), <code>$statistic</code>, <code>$parameter</code> (les ddl), <code>$p.value</code>. <code>unname</code> retire le nom collé au nombre.</p>',
+          faire: 'Exécute.', action: { r: 'test_exo2 <- TeachingDemos::sigma.test(\n  data_exo2, sigmasq = 4, alternative = "two.sided"\n)\n\nc(\n  sample_variance = unname(test_exo2$estimate),\n  statistic = unname(test_exo2$statistic),\n  df = unname(test_exo2$parameter),\n  p_value = test_exo2$p.value\n)' },
+          apres: '<p>1,496 ; 11,22 ; 30 ; 0,001461. Avec <code>$p.value</code>, la décision s\'écrit comme à la main.</p>',
+          scene: (S) => console6(S, SORTIE_EXO2, { taille: 12, titre: 'Console R · sigma.test', ligne: 5 }) }
+      ],
+      q: { p: 'Que conclure du test sur <code>data_exo2</code>, au risque 5 % ?', colonne: true, o: [
+        ['On rejette H₀ : la variance diffère de 4 (p = 0,0015). Il y a 31 valeurs.', true, 'p = 0,001461 &lt; 0,05 : rejet. df = 30 = n − 1, donc n = 31.'],
+        ['On rejette H₀, et il y a 30 valeurs, puisque df = 30.', false, 'df = n − 1 quand la moyenne est estimée : 30 ddl, c\'est 31 valeurs.'],
+        ['On conserve H₀, car X-squared = 11,22 est plus petit que df = 30.', false, 'On ne compare pas la statistique aux ddl, mais aux bornes (16,79 et 46,98), ou la p-valeur à α. Ici 11,22 &lt; 16,79 : rejet.']] },
+      scene: (S) => loi(S, { ...CHI30, stat: V2.stat, statNom: 'X-squared = 11,22', rejet: [[0, V2.binf], [V2.bsup, 62]],
+        bornes: [[V2.binf, '16,79', ROUGE, 175, -30], [V2.bsup, '46,98', ROUGE, 175, 30]] }) },
 
-    { titre: 'Les degrés de liberté', source: 'S8 association · statistique du test ; Fisher-Freeman-Halton',
-      texte: 'D\'où vient le nombre (I − 1)(J − 1) ?',
-      lecon: '<p>Les marges sont fixées. Une fois choisies (I − 1)(J − 1) cases, toutes les autres se déduisent <b>par soustraction</b>.</p>'
-        + '<p>Dans un tableau 2 × 2, une seule case suffit : avec m<sub>1,1</sub> = 19, on a 13 = 32 − 19, 21 = 40 − 19 et 2 = 23 − 21. D\'où (2 − 1)(2 − 1) = <b>1 degré de liberté</b>. D\'ailleurs, les quatre écarts m − c valent tous ± 4,27.</p>',
-      q: { p: 'Un tableau a 3 lignes et 4 colonnes. Combien de degrés de liberté pour le khi-deux d\'indépendance ?', saisie: {
-        verifier: APD.nombre(6, 0, 'Applique (I − 1)(J − 1) avec I = 3 lignes et J = 4 colonnes.'), aide: 'un nombre entier', essai: '6',
-        ex: '(3 − 1)(4 − 1) = 2 × 3 = 6. Dans la scène : 6 cases libres, les autres se déduisent des marges.' } },
-      anim: true, scene: scDdl },
-
-    { titre: 'Les conditions d\'application', source: 'S8 association · conditions d\'application',
-      texte: 'L\'approximation par la loi du khi-deux a ses conditions.',
-      lecon: '<p>Elle n\'est valable que si :</p><ul><li>l\'échantillon est formé de <b>réalisations indépendantes</b> du couple (X, Y), de taille n = m<sub>•,•</sub> ;</li><li>tous les <b>effectifs théoriques</b> vérifient c<sub>i,j</sub> ≥ 5 ;</li><li>l\'effectif total vérifie <b>n ≥ 50</b>.</li></ul>'
-        + '<p>Attention : la condition porte sur les effectifs <b>théoriques</b>, pas sur les observés.</p>',
-      q: { p: 'Les conditions sont-elles remplies pour les souris ?', colonne: true, o: [
-        ['Oui : n = 55 ≥ 50 et le plus petit effectif théorique vaut 6,27 ≥ 5', true, 'Les deux inégalités sont vérifiées, et les souris sont supposées indépendantes : on peut utiliser la loi du khi-deux.'],
-        ['Non : la case (Traitement, Absente) ne contient que 2 souris', false, '2 est un effectif observé. La condition porte sur les effectifs théoriques : ici 6,27 ≥ 5.'],
-        ['Non : il faudrait n ≥ 100', false, 'Le cours demande n ≥ 50. Avec 55 souris, c\'est bon.']] },
-      scene: scConditions },
-
-    { titre: 'Région critique et p-valeur', source: 'S8 association · règle de décision ; S6 · qchisq',
-      texte: 'On place χ²(obs) = 6,88 sur la loi du khi-deux à 1 degré de liberté.',
-      lecon: '<p>Rappel du monde 3 : la <b>région critique</b> regroupe les valeurs de la statistique qui font rejeter H₀ ; sous H₀, sa probabilité vaut α. Ici, c\'est la partie droite de la loi du khi-deux à 1 ddl :</p>'
-        + APD.r(['qchisq(0.95, df = 1)'], ['[1] 3.841459'])
-        + '<p>On rejette H₀ si χ²(obs) ≥ 3,84. La <b>p-valeur</b> est l\'aire à droite de χ²(obs) : la probabilité, sous H₀, d\'un écart au moins aussi grand.</p>'
-        + APD.r(['pchisq(6.8781, df = 1, lower.tail = FALSE)'], ['[1] 0.008725827'])
-        + '<p>Les deux règles disent la même chose : χ²(obs) dans la région critique ⇔ p-valeur &lt; α.</p>',
-      q: { p: 'Où tombe χ²(obs) = 6,88 ? (tu peux cliquer sur la courbe)', o: [
-        ['Dans la région critique', true, '6,88 ≥ 3,84 : la statistique est dans la zone rouge. Et sa p-valeur, 0,0087, est bien inférieure à 0,05.', 'rc'],
-        ['Dans la zone où l\'on conserve H₀', false, 'Cette zone va de 0 à 3,84. Or 6,88 est plus grand que 3,84.', 'acc'],
-        ['Exactement sur le seuil', false, 'Le seuil vaut 3,84 ; 6,88 est nettement au-delà.']] },
-      scene: scRegion },
-
-    { titre: 'chisq.test dans R', source: 'S8 association · cellules 11 et 27',
-      texte: 'En pratique, R fait tout le calcul en une ligne.',
-      lecon: APD.r(['chi_souris <- chisq.test(tab_souris, correct = FALSE)', 'chi_souris'], S_CHI)
-        + '<p><code>X-squared</code> est χ²(obs), <code>df</code> le nombre de degrés de liberté, <code>p-value</code> la p-valeur. (<code>correct = FALSE</code> : sans correction, voir le niveau 3.)</p>',
-      q: { p: 'Que vaut df dans cette sortie ?', o: [
-        ['1', true, 'df = 1 : les degrés de liberté, (2 − 1)(2 − 1). Vérifier df, c\'est vérifier que R a bien compris la forme du tableau.'],
-        ['6.8781', false, '6.8781 suit X-squared : c\'est la statistique χ²(obs).'],
-        ['0.008726', false, '0.008726 suit p-value : c\'est la p-valeur.']] },
-      scene: scSortie },
-
-    { titre: 'À toi : lancer le test', source: 'S8 association · cellule 11',
-      texte: 'Tape toi-même l\'appel R du test.',
-      lecon: '<p>La forme de l\'appel : <code>chisq.test(tableau, correct = FALSE)</code>. Le tableau des souris s\'appelle <code>tab_souris</code>.</p>',
-      q: { p: 'Écris l\'appel qui lance le test du khi-deux sans correction sur <code>tab_souris</code>.', saisie: {
-        verifier: APD.codeR(['chisq.test(tab_souris, correct = FALSE)', 'chisq.test(x = tab_souris, correct = FALSE)'], 'La forme : chisq.test(tableau, correct = FALSE).'),
-        aide: 'chisq.test(…)', essai: 'chisq.test(tab_souris, correct = FALSE)',
-        ex: 'R affiche X-squared = 6.8781, df = 1, p-value = 0.008726.' } },
-      anim: true, scene: (S, r) => APD.taper(S, { x: 110, y: 110, w: 680, taille: 14, lignes: r.repondu ? ['> chisq.test(tab_souris, correct = FALSE)', ...S_CHI] : ['> '] }, r.anim) },
-
-    { titre: 'La décision', source: 'S8 association · règle de décision',
-      texte: 'On compare la p-valeur au risque α choisi avant le test.',
-      lecon: APD.f('p-valeur = 0,0087 &lt; α = 0,05') + `<p>Au risque α = 5 %, on <b>rejette H₀</b> ${APD.verdict(true)}. Rappel : α est fixé <b>avant</b> de regarder les données.</p>`,
-      q: { p: 'Et si l\'on avait choisi α = 1 % avant le test ?', colonne: true, o: [
-        ['On rejette encore H₀ : 0,0087 &lt; 0,01', true, 'La p-valeur ne dépend pas de α : on la compare au nouveau seuil. 0,0087 est sous 0,01 : rejet, même à 1 %.'],
-        ['On conserve H₀ : 0,0087 &gt; 0,01', false, 'Compare bien : 0,0087 = 0,87 %, plus petit que 1 %. On rejette encore.'],
-        ['Il faut relancer chisq.test avec α = 0,01', false, 'chisq.test ne prend pas α : il donne la p-valeur, et c\'est toi qui la compares au risque choisi.']] },
-      scene: scDecision },
-
-    { titre: 'Rédiger la conclusion', source: 'S8 association · remarque ; cas 2',
-      texte: 'Une conclusion nomme toujours le risque qu\'elle prend.',
-      lecon: '<ul><li><b>Rejet</b> de H₀ : « au risque α = 5 %, l\'exposition et la tumeur sont associées » ; le risque associé est un risque de <b>première espèce</b>, α = 5 %.</li><li><b>Non-rejet</b> : « on ne peut pas rejeter l\'indépendance » ; le risque associé est le risque de <b>seconde espèce</b> β, qu\'il faudrait calculer. Un test non significatif n\'établit pas l\'indépendance.</li></ul>'
-        + '<p>Cas 2 du notebook : deux procédés de photographie A et B ; photos satisfaisantes (S), sur-exposées (SUE) ou sous-exposées (SE). Conditions : n = 280, effectifs théoriques 117,5 ; 13,5 ; 9.</p>'
-        + APD.r(['exo2 <- matrix(c(115, 120, 15, 12, 10, 8), nrow = 2)', 'chisq.test(exo2)'], S_EXO2),
-      q: { p: 'Pour les photographies, quelle conclusion au risque 5 % ?', colonne: true, o: [
-        ['On ne peut pas rejeter l\'indépendance entre la qualité et le procédé ; le risque est β, à évaluer', true, '0,7182 &gt; 0,05 : test non significatif. On le dit sans prétendre avoir prouvé l\'indépendance, et le risque associé est β.'],
-        ['La qualité ne dépend pas du procédé : c\'est prouvé', false, 'Conserver H₀ ne la prouve pas (monde 3). Le risque d\'erreur est β, qu\'on n\'a pas calculé.'],
-        ['On rejette l\'indépendance, avec un risque α = 5 %', false, 'Il faudrait une p-valeur inférieure à 0,05. Ici p = 0,7182 : on ne rejette pas.']] },
-      scene: scCas2 },
-
-    { titre: 'Les limites du test', source: 'S8 association · remarque (difficultés)',
-      texte: 'Le cours liste les difficultés de ce test.',
-      lecon: '<ol style="margin:4px 0;padding-left:20px"><li>Tel quel, il ne s\'applique pas à des échantillons <b>appariés</b>.</li><li>Ses conditions sont <b>contraignantes</b> : n supérieur à 50, effectifs théoriques supérieurs à 5.</li>'
-        + '<li>Si elles ne sont pas remplies : p-valeur par <b>simulation</b> (<code>simulate.p.value = TRUE</code>), <b>fusion</b> de modalités (mais on change les variables testées, l\'interprétation devient plus difficile), correction de <b>Yates</b> ou <b>tests exacts</b> (niveaux 3 et 4).</li>'
-        + '<li>Il ne tient pas compte d\'un éventuel <b>ordre</b> sur les lignes ou les colonnes.</li><li>Pour des modélisations plus complexes (corrélations partielles), on pourrait utiliser un <b>modèle log-linéaire</b>.</li></ol>',
-      q: { p: 'Les données viennent d\'échantillons appariés (les mêmes individus mesurés deux fois). Peut-on utiliser ce test tel quel ?', colonne: true, o: [
-        ['Non : tel qu\'il est exposé, il ne s\'applique pas aux échantillons appariés', true, 'C\'est la première limite du cours : le test suppose des réalisations indépendantes du couple (X, Y).'],
-        ['Oui, si n ≥ 50', false, 'La taille ne règle pas le problème : des mesures appariées ne sont pas des réalisations indépendantes.'],
-        ['Oui, avec correct = FALSE', false, 'L\'option correct concerne la correction de Yates (niveau 3), pas l\'appariement.']] },
-      scene: scLimites },
-
-    { titre: 'Un cas complet : dispersion et rang', source: 'S8 association · cas 1',
-      texte: 'Le cas 1 du notebook, rédigé comme à l\'examen.',
-      lecon: '<p>Énoncé : un industriel veut savoir si la <b>dispersion</b> et le <b>rang</b> du calibre de pièces métalliques dépendent l\'un de l\'autre. α = 5 %, échantillonnage indépendant.</p>'
-        + '<ol style="margin:4px 0;padding-left:20px"><li>Question d\'indépendance entre deux variables qualitatives → khi-deux d\'indépendance.</li><li>Saisir le tableau.</li><li>H₀ : rang et dispersion indépendants ; H₁ : associés.</li>'
-        + '<li>Conditions : échantillonnage indépendant, n = 1350 ≥ 50, effectifs théoriques ≥ 5 (le plus petit vaut 44,44).</li><li>Lancer le test, vérifier df, comparer la p-valeur à α.</li><li>Conclure en nommant le risque.</li></ol>'
-        + APD.r(['exo1 <- matrix(c(470, 350, 380, 27, 50, 73), nrow = 3)', 'rownames(exo1) <- c("Court", "Moyen", "Long")', 'colnames(exo1) <- c("Faible", "Importante")', 'chisq.test(exo1)$expected'],
-          ['        Faible Importante', 'Court 441.7778   55.22222', 'Moyen 355.5556   44.44444', 'Long  402.6667   50.33333']),
-      q: { p: 'Étape 5 : écris l\'appel qui lance le test sur <code>exo1</code>.', saisie: {
-        verifier: APD.codeR(['chisq.test(exo1)', 'chisq.test(exo1, correct = FALSE)', 'chisq.test(x = exo1)'], 'La forme : chisq.test(tableau).'),
-        aide: 'chisq.test(…)', essai: 'chisq.test(exo1)',
-        ex: 'Le notebook écrit <code>chisq.test(exo1)</code>. Pour un tableau 3 × 2, R n\'applique aucune correction : c\'est le khi-deux classique (niveau 3).' } },
-      anim: true, scene: (S, r) => scCas1(S, r, false) },
-
-    { titre: 'La décision du cas 1', source: 'S8 association · cas 1',
-      texte: 'Lis la sortie et conclus.',
-      lecon: APD.r(['chisq.test(exo1)'], S_EXO1)
-        + '<p>df = (3 − 1)(2 − 1) = 2 ✓. Lire la notation scientifique : <code>6.505e-07</code> = 6,505 × 10<sup>−7</sup> = 0,0000006505. (Le notebook affiche « data: exo41 », un ancien nom de variable ; R donne bien exo1.)</p>',
-      q: { p: 'Que conclure au risque α = 5 % ?', colonne: true, o: [
-        ['On rejette H₀ : le rang et la dispersion sont associés, avec un risque de première espèce de 5 %', true, '6,5 × 10⁻⁷ &lt; 0,05 : test significatif, décision D₁. C\'est la conclusion du notebook.'],
-        ['On conserve H₀ : 6.505 est plus grand que 0,05', false, 'Le « e-07 » compte : 6.505e-07 = 0,00000065, minuscule. On rejette H₀.'],
-        ['On conserve H₀ : df = 2 est plus grand que 0,05', false, 'df est le nombre de degrés de liberté, pas une probabilité. On compare la p-valeur à α.']] },
-      scene: (S, r) => scCas1(S, r, true) },
+    { titre: 'μ connue ou inconnue ?',
+      cours: [
+        { texte: '<p>Les deux tests ne donnent pas la même réponse. Exemple : les 35 valeurs <code>exo1</code>, H₀ : σ² = 100, H₁ : σ² &lt; 100.</p>',
+          faire: 'Compare les deux calculs.', action: { bascule: ['μ = 50 connue', 'moyenne estimée'] },
+          apres: ['<p>Avec μ = 50 (ta fonction, 35 ddl) : p = 0,0192.</p>',
+            '<p>En estimant la moyenne (34 ddl) : p = 0,0094. Ce ne sont pas les mêmes calculs. La règle : <b>si l\'énoncé donne μ</b>, on l\'utilise (ta fonction, n ddl) ; <b>sinon</b>, on l\'estime (<code>sigma.test</code>, n − 1 ddl). <code>sigma.test</code> estime toujours la moyenne.</p>'],
+          scene: (S, c) => barres(S, [[0.01920886, 'μ = 50 connue (n ddl)', ROSE, '0,0192'], [0.009448067, 'moyenne estimée (n − 1 ddl)', BLEU, '0,0094']].slice(0, (c.choix ?? 0) + 1), { echelle: 11000, largeur: 200, x0: 120, x1: 780 }) }
+      ],
+      q: { p: 'Pour <code>exo1</code>, l\'énoncé donne <b>μ = 50</b>, et on teste H₀ : σ² = 100 contre σ² &lt; 100. Quel appel ?', colonne: true, o: [
+        ['<code>test_variance_mu_connue(x = exo1, mu = 50, sigma0_carre = 100, alternative = "less")</code>', true, 'μ est donnée : on l\'utilise, loi du khi-deux à n = 35 ddl. C\'est ta fonction.'],
+        ['<code>TeachingDemos::sigma.test(exo1, sigmasq = 100, alternative = "less")</code>', false, 'sigma.test estime la moyenne (34 ddl) et n\'utilise pas μ = 50 : on jette une information donnée par l\'énoncé.'],
+        ['<code>TeachingDemos::sigma.test(exo1, sigma = 100, alternative = "less")</code>', false, 'Double erreur : la moyenne est estimée, et sigma = 100 veut dire σ² = 10 000.'],
+        ['<code>test_variance_mu_connue(x = exo1, mu = mean(exo1), sigma0_carre = 100, alternative = "less")</code>', false, 'mean(exo1) est une estimation, pas μ = 50. Et ta fonction garderait n ddl alors qu\'une moyenne estimée en fait perdre un.']] },
+      scene: (S) => S.dessine(carte(80, 70, 340, 230, 'μ donnée par l\'énoncé', ['ta fonction', 'sum((x - mu)^2) / sigma0_carre', 'khi-deux à n ddl'], { bord: ROSE, ep: 3, pas: 44 })
+        + carte(480, 70, 340, 230, 'μ inconnue', ['sigma.test(x, sigmasq = …)', '(n - 1) * var(x) / sigma0_sq', 'khi-deux à n − 1 ddl'], { bord: BLEU, ep: 3, pas: 44 })) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu as mené ton premier test du khi-deux d\'indépendance, du tableau à la conclusion.'
-        + H.cle('H₀ « X et Y indépendantes » contre H₁ « liées ». Statistique χ²(obs) = Σ (m − c)² / c ; sous H₀, elle suit approximativement la loi du khi-deux à <b>(I − 1)(J − 1)</b> ddl, si n ≥ 50 et tous les c ≥ 5. '
-          + 'Les grandes valeurs font rejeter H₀. En R : <code>chisq.test(tab, correct = FALSE)</code> ; on lit X-squared, df, p-value. Rejet : risque α ; non-rejet : risque β, l\'indépendance n\'est pas prouvée.'),
-      scene: (S, r) => scChaine(S, r.anim) }
+      texte: 'Tu sais tester une variance quand la moyenne est inconnue, à la main et avec sigma.test.'
+        + H.cle('μ inconnue : <code>sigma2_hat &lt;- var(x)</code>, <code>stat &lt;- (n - 1) * sigma2_hat / sigma0_sq</code> suit, sous H₀, la loi du khi-deux à <b>n − 1</b> ddl (la moyenne est estimée) ; '
+          + 'bornes <code>qchisq(alpha/2, df = n - 1)</code> et <code>qchisq(1-alpha/2, df = n - 1)</code>. '
+          + 'Tout fait : <code>TeachingDemos::sigma.test(data_exo2, sigmasq = 4, alternative = "two.sided", conf.level = 0.95)</code> ; <b>sigmasq</b> est la variance (sigma, l\'écart-type) ; '
+          + 'on lit <code>$estimate</code>, <code>$statistic</code>, <code>$parameter</code> (ddl), <code>$p.value</code>. μ donnée : ta fonction, n ddl.'),
+      scene: (S) => loi(S, { ...CHI30, stat: V2.stat, statNom: 'X-squared = 11,22', rejet: [[0, V2.binf], [V2.bsup, 62]],
+        bornes: [[V2.binf, '16,79', ROUGE, 175, -30], [V2.bsup, '46,98', ROUGE, 175, 30]] }) }
   ]
 });
 
 /* =====================================================================
-   Niveau 3 · Yates et les résidus — petits effectifs, correction de continuité, correct = TRUE, réglage par défaut de R,
-   résidus de Pearson, résidus standardisés, $residuals et $stdres, barplot des résidus, mosaïque (cas 1), cas 3.
-   S8 association : correction de Yates (cellules 20, 22), étude des résidus (23, 28, 29), cas 1 (66-83), cas 3 (106-128).
+   m6-n3 · Deux variances.
+   Tout le code juste est celui des supports, tel quel.
+   Source : S6b, partie 5 (cellule 18 : set.seed(36), x1 <- rnorm(30, mean = 10, sd = 2), x2 <- rnorm(35, mean = 12, sd = 3),
+   var.test(x1, x2, alternative = "two.sided") ; cellule 19 : F_obs, df1, df2, c(F_observe, borne_inf = qf(alpha/2, df1, df2),
+   borne_sup = qf(1-alpha/2, df1, df2)) ; propriété F(n1−1 ; n2−1 ; p) = 1 / F(n2−1 ; n1−1 ; 1 − p)) ; S7, exercice 3
+   (fil_A, fil_B, round(c(var_A = var(fil_A), var_B = var(fil_B)),3), var.test(fil_A, fil_B, alternative = "greater",
+   ratio = 1, conf.level = 0.90)) et exercice 4, question 1 (variance_test_exo5 <- var.test(ech1, ech2, "two.sided", …)).
+   Écart : S6b « Calcul explicite » affiche F_observe = 0,4004587 (autre état du générateur) : le code, réexécuté, donne
+   0,5543541, la valeur de var.test. S7 ex. 3 arrondit les variances à 0,005 et 0,002 (F exact 2,398, et non 2,5).
+   Vérifié avec Rscript 4.6.1 : x1 / x2 : variances 4,0076033 et 7,2293200, F = 0,5543541, ddl 29 et 34, bornes 0,484905 et
+   2,020678 ; var.test : « F = 0.55435, num df = 29, denom df = 34, p-value = 0.1087 » ; pièges F : sd(x1)/var(x2) = 0,276914,
+   var(x1) − var(x2) = −3,221717, var(x1)/sd(x2) = 1,490514 ; bornes : qf(alpha) 0,5459 ; qf(1-alpha) 1,802 ; df1 = 30 →
+   0,4893 et 2,0118. fil : 0,005 et 0,002 (arrondis) ; var.test "greater" p = 0,006387 ("less" 0,9936134 ; "two.sided"
+   0,01277327 ; fil_B puis fil_A 0,9936134 ; un échantillon deux fois 0,5). ech1 / ech2 : F = 2,0709, p = 0,03662 ("greater"
+   0,01830843, "less" 0,9816916).
    ===================================================================== */
-const YAT = [0.6115945, 1.630919, 0.8509140, 2.269104], YATt = ['0,612', '1,631', '0,851', '2,269'];
-const RESn = [[-0.886, 1.446], [1.045, -1.706]], RESt = [['−0,886', '+1,446'], ['+1,045', '−1,706']];
-const STDn = [[-2.622616, 2.622616], [2.622616, -2.622616]];
-const couleurRes = v => (v >= 0 ? BLEU : ROUGE);
-function dossier3(r) {
-  let d = H.champ('Sans correction', 'X-squared = 6,8781 · p = 0,008726');
-  if (vu(r, 1)) d += H.champ('Yates si', 'certains c &lt; 5, tous les c &gt; 3', neuf(r, 1));
-  if (vu(r, 2)) d += H.champ('Statistique de Yates', '(|m − c| − 1/2)² / c', neuf(r, 2));
-  if (vu(r, 3)) d += H.champ('Avec Yates', 'X-squared = 5,3625 · p = 0,02057', neuf(r, 3));
-  if (vu(r, 5)) d += H.champ('Défaut de R', '2 × 2 corrigé : correct = FALSE sinon', neuf(r, 5));
-  let e = '';
-  if (vu(r, 6)) e += H.champ('Résidus', '(m − c) / √c', neuf(r, 6));
-  if (vu(r, 7)) e += H.champ('Résidus standardisés', '± 2,62 : |z| &gt; 2, anormal', neuf(r, 7));
-  if (vu(r, 8)) e += H.champ('Dans R', '$residuals · $stdres', neuf(r, 8));
-  if (vu(r, 10)) e += H.champ('Lecture', 'exposées : plus de tumeurs qu\'attendu', neuf(r, 10));
-  if (vu(r, 11)) e += H.champ('Mosaïque', 'bleu : plus · rouge : moins', neuf(r, 11));
-  if (vu(r, 12)) e += H.champ('Cas 3', 'B, médiocre : +11,42', neuf(r, 12));
-  return H.env('paquet', 'La statistique', 'souris', d) + (e ? H.env('trame', 'Les résidus', 'où est l\'écart ?', e) : '') + (r.i < 6 ? H.vide('Les résidus s\'ajouteront ici.') : '');
-}
-async function scMission3(S, anim) {
-  const { A, B, svg } = deuxTab({ theo: true });
-  S.dessine(`<g>${svg}${B.halo(1, 1, '#fed7aa', 0.8)}${B.n(1, 1, '6,27', { couleur: BLEU, taille: 19 })}</g>`);
-  await montre(S, [ecrit(B.x + B.w / 2, 320, '6,27 : tout près de 5. Fiable ?', 17, ORANGE), ecrit(A.x + A.w / 2, 320, 'où est l\'écart ?', 17, ROUGE)], anim, 500);
-}
-function scRegle(S, r) {
-  const X = v => 80 + v * 74, y = 150;
-  let h = `<rect x="${X(0)}" y="${y}" width="${X(3) - X(0)}" height="56" fill="#fecaca"/><rect x="${X(3)}" y="${y}" width="${X(5) - X(3)}" height="56" fill="#fed7aa"/><rect x="${X(5)}" y="${y}" width="${X(10) - X(5)}" height="56" fill="#bbf7d0"/>`
-    + ecrit(X(1.5), y + 25, 'test exact', 15, ROUGE) + ecrit(X(1.5), y + 45, 'ou simulation', 13, ROUGE) + ecrit(X(4), y + 34, 'Yates', 16, ORANGE) + ecrit(X(7.5), y + 34, 'khi-deux classique', 16, VERT)
-    + `<path d="M${X(0)} ${y + 56}H${X(10) + 10}" stroke="#55607a" stroke-width="2"/>`
-    + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(v => `<path d="M${X(v)} ${y + 56}v7" stroke="#55607a" stroke-width="2"/>` + D.txt(X(v), y + 80, v, 'font-size="13" fill="#33415f"')).join('')
-    + ecrit(450, y + 110, 'plus petit effectif théorique du tableau', 15, GRIS) + ecrit(450, 70, 'La règle des petits effectifs', 19);
-  const marque = (v, t, c) => `<path d="M${X(v)} ${y - 4}l-9 -16h18z" fill="${c}"/>${ecrit(X(v), y - 28, t, 14, c)}`;
-  h += marque(6.27, 'souris : 6,27', VERT);
-  if (r.repondu) h += marque(4.2, '4,2 : Yates', ORANGE) + marque(2.4, '2,4 : pas Yates', ROUGE);
-  S.dessine(`<g>${h}</g>`);
-}
-function jauge(x0, y, vals, textes, E, h = 40) {
-  let x = x0, s = '';
-  vals.forEach((v, k) => { s += `<rect x="${x.toFixed(1)}" y="${y}" width="${(v * E).toFixed(1)}" height="${h}" fill="${CONTc[k]}" stroke="#fff" stroke-width="2"/>` + ecrit(x + v * E / 2, y + h / 2 + 5, textes[k], 13, k === 3 ? '#fff' : ENCRE); x += v * E; });
-  return s;
-}
-async function scYates(S, r) {
-  const E = 100, X0 = 120;
-  S.dessine(`<g>${ecrit(450, 46, '|écart| = 4,27 → 4,27 − 0,5 = 3,77 dans chaque case', 18, ORANGE)}${ecrit(X0 - 10, 130, 'sans correction', 14, ENCRE, 'text-anchor="end"')}${jauge(X0, 106, CONT, CONTt, E)}${ecrit(X0 + 6.878 * E + 10, 131, '6,878', 16, ENCRE, 'text-anchor="start"')}</g>`);
-  if (!r.repondu) return;
-  S.dessine(`<g>${ecrit(X0 - 10, 250, 'avec Yates', 14, ORANGE, 'text-anchor="end"')}</g>`);
-  const g = S.dessine(`<g>${jauge(X0, 226, r.anim ? CONT : YAT, r.anim ? CONTt : YATt, E)}</g>`);
-  if (r.anim) {
-    await S.pause(300);
-    await S.tween(1000, k => { g.innerHTML = jauge(X0, 226, CONT.map((v, i) => v + (YAT[i] - v) * k), k < 1 ? ['', '', '', ''] : YATt, E); });
-    g.innerHTML = jauge(X0, 226, YAT, YATt, E);
-  }
-  const t = S.dessine(`<g>${ecrit(X0 + 5.3625 * E + 10, 251, '5,363', 16, ORANGE, 'text-anchor="start"')}${ecrit(450, 330, 'contributions plus petites → statistique plus petite → p-valeur plus grande', 16, ORANGE)}</g>`);
-  if (r.anim) await S.apparait(t, 400);
-}
-function scCorrect(S, r) {
-  APD.taper(S, { x: 40, y: 24, w: 820, taille: 13.5, lignes: ['> chisq.test(tab_souris, correct = TRUE)', ...S_YATES], surl: null }, false);
-  S.dessine(`<g>${echelleP([['sans correction', 0.008726, '0,0087', BLEU], ['avec Yates', 0.02057, '0,0206', ORANGE]], [[0.05, 'α = 5 %'], [0.01, 'α = 1 %']], { y0: 236, pas: 48 })}</g>`);
-  if (r.repondu) S.dessine(`<rect x="48" y="${24 + 35 + 4 * 21}" width="804" height="20" rx="5" fill="#ffd84d" opacity=".35"/>`);
-}
-function scDefaut(S, r) {
-  return consoleR(S, { x: 90, y: 40, w: 720, taille: 13.5, lignes: ['> chisq.test(tab_souris)', ...S_YATES, '> chisq.test(tab_souris, correct = FALSE)', ...S_CHI], surl: r.repondu ? [0, 1] : null }, false);
-}
-async function scResidus(S, r) {
-  const T = tab({ x: 230, y: 40, lw: 150, cw: 140, ch: 70, hh: 42, lignes: LIG, cols: COL, marges: false, coin: '(m − c) / √c', taille: 22 });
-  S.dessine(`<g>${T.cadre}</g>`);
-  const morceaux = [];
-  [0, 1].forEach(i => [0, 1].forEach(j => {
-    const v = RESn[i][j];
-    morceaux.push(T.fond(i, j, couleurRes(v), 0.12 + Math.abs(v) * 0.12) + T.n(i, j, RESt[i][j], { couleur: couleurRes(v), dy: 4 }) + T.sous(i, j, `${OBS[i][j]} contre ${ATT[i][j]}`, { dy: 26 }));
-  }));
-  await montre(S, morceaux, r.anim && r.repondu, 350);
-  S.dessine(`<g><rect x="230" y="270" width="22" height="22" fill="${BLEU}" opacity=".4"/>${ecrit(262, 287, r.repondu ? 'positif : plus qu\'attendu' : 'positif', 15, BLEU, 'text-anchor="start"')}
-    <rect x="500" y="270" width="22" height="22" fill="${ROUGE}" opacity=".4"/>${ecrit(532, 287, r.repondu ? 'négatif : moins qu\'attendu' : 'négatif', 15, ROUGE, 'text-anchor="start"')}
-    ${ecrit(450, 340, '(−0,886)² = 0,784 : le carré du résidu est la contribution', 15, GRIS)}</g>`);
-}
-/* droite verticale des valeurs de z, avec les seuils ±2 */
-function droiteZ(x, o = {}) {
-  const Y = z => 200 - z * 46;
-  let h = `<rect x="${x - 40}" y="${Y(3.4)}" width="80" height="${Y(2) - Y(3.4)}" fill="${BLEU}" opacity=".08"/><rect x="${x - 40}" y="${Y(-2)}" width="80" height="${Y(-3.4) - Y(-2)}" fill="${ROUGE}" opacity=".08"/>`
-    + `<path d="M${x} ${Y(3.4)}V${Y(-3.4)}" stroke="#55607a" stroke-width="2"/>`
-    + [-3, -2, -1, 0, 1, 2, 3].map(z => `<path d="M${x - 6} ${Y(z)}h12" stroke="#55607a" stroke-width="2"/>` + D.txt(x - 14, Y(z) + 5, String(z).replace('-', '−'), 'font-size="13" fill="#33415f" text-anchor="end"')).join('')
-    + [2, -2].map(z => `<path d="M${x - 40} ${Y(z)}h80" stroke="${ROUGE}" stroke-width="2" stroke-dasharray="6 5"/>`).join('');
-  if (o.simples) h += [-0.886, 1.446, 1.045, -1.706].map(z => `<circle cx="${x - 18}" cy="${Y(z)}" r="6" fill="#9aa6bd"/>`).join('') + ecrit(x - 18, Y(-3.4) + 22, '$residuals', 12, GRIS);
-  if (o.std) h += [2.622616, -2.622616].map(z => `<circle cx="${x + 18}" cy="${Y(z)}" r="7" fill="${couleurRes(z)}"/>`).join('') + ecrit(x + 24, Y(-3.4) + 40, '$stdres', 12, VERT);
-  return h;
-}
-function scStd(S, r) {
-  const T = tab({ x: 60, y: 60, lw: 130, cw: 120, ch: 70, hh: 42, lignes: LIG, cols: COL, marges: false, coin: 'résidu standardisé', taille: 22 });
-  let h = T.cadre;
-  [0, 1].forEach(i => [0, 1].forEach(j => {
-    const v = STDn[i][j];
-    h += T.fond(i, j, couleurRes(v), 0.35) + T.n(i, j, v > 0 ? '+2,62' : '−2,62', { couleur: couleurRes(v) });
-    if (r.repondu) h += `<rect x="${T.X(j) + 4}" y="${T.Y(i) + 4}" width="${T.cw - 8}" height="${T.ch - 8}" rx="8" fill="none" stroke="${ENCRE}" stroke-width="3.5"/>`;
-  }));
-  h += ecrit(T.x + T.w / 2, 280, '−4,27 / √((1 − 32/55)(1 − 40/55) × 23,27) = −2,62', 14, GRIS) + droiteZ(700, { std: true })
-    + ecrit(790, 64, 'anormal', 13, BLEU) + ecrit(790, 350, 'anormal', 13, ROUGE);
-  if (r.repondu) h += ecrit(T.x + T.w / 2, 330, '|± 2,62| > 2 : les quatre cases sont anormales', 16, ENCRE);
-  S.dessine(`<g>${h}</g>`);
-}
-function scSortieRes(S, r) {
-  const p = consoleR(S, { x: 30, y: 30, w: 520, taille: 13, lignes: ['> chi_souris$residuals', ...S_RES, '> chi_souris$stdres', ...S_STD], surl: r.repondu ? [8, 9] : null }, false);
-  if (r.repondu) S.dessine(`<g>${droiteZ(720, { simples: true, std: true })}${ecrit(720, 30, 'seuls les $stdres dépassent ± 2', 13, ENCRE)}</g>`);
-  return p;
-}
-const BARRES = [['Contrôle', 'Présente', 0, 0], ['Contrôle', 'Absente', 0, 1], ['Traitement', 'Présente', 1, 0], ['Traitement', 'Absente', 1, 1]];
-function scBarplot(S) {
-  const y0 = 200, E = 50;
-  let h = ecrit(450, 30, 'Résidus standardisés du test du khi-deux', 17)
-    + [-2, -1, 0, 1, 2].map(z => `<path d="M140 ${y0 - z * E}h-7" stroke="#55607a" stroke-width="2"/>` + D.txt(126, y0 - z * E + 5, String(z).replace('-', '−'), 'font-size="13" fill="#33415f" text-anchor="end"')).join('')
-    + `<path d="M140 ${y0 - 3 * E}V${y0 + 3 * E}" stroke="#55607a" stroke-width="2"/>`;
-  BARRES.forEach(([l, c, i, j], k) => {
-    const v = STDn[i][j], x = 190 + k * 150, yy = v > 0 ? y0 - v * E : y0;
-    h += `<g data-k="b${i}${j}"><rect class="cadre" x="${x}" y="${yy.toFixed(1)}" width="100" height="${(Math.abs(v) * E).toFixed(1)}" fill="${couleurRes(v)}" opacity=".85"/></g>`
-      + ecrit(x + 50, v > 0 ? yy - 8 : yy + Math.abs(v) * E + 20, v > 0 ? '+2,62' : '−2,62', 14, couleurRes(v))
-      + ecrit(x + 50, 372, l, 13) + ecrit(x + 50, 390, c, 13, GRIS);
-  });
-  h += `<path d="M140 ${y0}H800" stroke="#55607a" stroke-width="1.5"/>` + [2, -2].map(z => `<path d="M140 ${y0 - z * E}H800" stroke="${ENCRE}" stroke-width="2" stroke-dasharray="7 6"/>`).join('');
-  S.dessine(`<g>${h}</g>`);
-}
-/* mosaïque de exo1 : résidus de Pearson ; bleu si > 2, rouge si < −2 (mosaicplot, shade = TRUE) */
-const EXO1 = [[470, 27], [350, 50], [380, 73]], PEARSON1 = [[1.34, -3.80], [-0.29, 0.83], [-1.13, 3.19]];
-function scMosaic(S, r) {
-  const x0 = 120, y0 = 50, W = 540, Hh = 290, gap = 10, tot = [497, 400, 453], N = 1350, noms = ['Court', 'Moyen', 'Long'];
-  let h = mono(x0 + W / 2, 30, 'mosaicplot(exo1, shade = TRUE)', 14), x = x0;
-  noms.forEach((nom, i) => {
-    const w = (W - 2 * gap) * tot[i] / N; let y = y0;
-    [0, 1].forEach(j => {
-      const hh = (Hh - gap) * EXO1[i][j] / tot[i], res = PEARSON1[i][j];
-      const fill = res > 2 ? '#8080ff' : res < -2 ? '#ff8080' : '#fff';
-      h += `<g data-k="mo${i}${j}"><rect class="cadre" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}" fill="${fill}" stroke="${ENCRE}" stroke-width="1.5" ${res < 0 ? 'stroke-dasharray="5 4"' : ''}/></g>`;
-      if (hh > 30) h += ecrit(x + w / 2, y + hh / 2 + 5, EXO1[i][j], 15, ENCRE, 'pointer-events="none"');
-      y += hh + gap;
-    });
-    h += ecrit(x + w / 2, y0 + Hh + 24, nom, 15);
-    x += w + gap;
-  });
-  h += ecrit(x0 - 10, y0 + 130, 'Faible', 14, ENCRE, 'text-anchor="end"') + ecrit(x0 - 10, y0 + Hh - 14, 'Importante', 14, ENCRE, 'text-anchor="end"')
-    + `<rect x="700" y="90" width="26" height="22" fill="#8080ff" stroke="${ENCRE}"/>${ecrit(734, 107, 'résidu > 2', 14, BLEU, 'text-anchor="start"')}`
-    + `<rect x="700" y="130" width="26" height="22" fill="#ff8080" stroke="${ENCRE}" stroke-dasharray="5 4"/>${ecrit(734, 147, 'résidu < −2', 14, ROUGE, 'text-anchor="start"')}`
-    + `<rect x="700" y="170" width="26" height="22" fill="#fff" stroke="${ENCRE}"/>${ecrit(734, 187, 'entre −2 et 2', 14, GRIS, 'text-anchor="start"')}`
-    + ecrit(790, 240, 'surface ∝ effectif', 14, GRIS);
-  if (r.repondu) h += ecrit(790, 290, '27 observées', 14, ROUGE) + ecrit(790, 310, 'contre 55,22 attendues', 14, ROUGE);
-  S.dessine(`<g>${h}</g>`);
-}
-const STD3 = [[9.07, -11.42, 1.31], [-9.07, 11.42, -1.31]];
-function scCas3(S, r) {
-  const T = tab({ x: 30, y: 50, lw: 60, cw: 130, ch: 64, hh: 40, lignes: ['A', 'B'], cols: ['Satisfaisant', 'Médiocre', 'Défectueux'], marges: false, coin: 'type', taille: 20 });
-  let h = T.cadre + ecrit(T.x + T.w / 2, 34, 'Cas 3 · laminoir : effectif et résidu standardisé', 15, VERT);
-  [[870, 98, 73], [122, 86, 10]].forEach((l, i) => l.forEach((m, j) => {
-    const z = STD3[i][j], fort = Math.abs(z) > 2;
-    h += (fort ? T.fond(i, j, couleurRes(z), Math.min(0.5, 0.1 + Math.abs(z) * 0.035)) : '') + (r.repondu && i === 1 && j === 1 ? `<rect x="${T.X(1) + 4}" y="${T.Y(1) + 4}" width="${T.cw - 8}" height="${T.ch - 8}" rx="8" fill="none" stroke="${ENCRE}" stroke-width="3.5"/>` : '')
-      + T.n(i, j, m, { dy: 2 }) + T.sous(i, j, `z = ${z > 0 ? '+' : '−'}${String(Math.abs(z)).replace('.', ',')}`, { dy: 24, couleur: fort ? couleurRes(z) : GRIS });
-  }));
-  S.dessine(`<g>${h}${cles(T, 'z')}</g>`);
-  APD.taper(S, { x: 510, y: 40, w: 375, taille: 12.5, lignes: ['> chisq.test(exo3)', ...S_EXO3] }, false);
-  APD.taper(S, { x: 30, y: 236, w: 450, taille: 13, lignes: ['> round(chisq.test(exo3)$stdres, 2)', '  Satisfaisant Médiocre Défectueux', 'A         9.07   -11.42       1.31', 'B        -9.07    11.42      -1.31'] }, false);
-  if (r.repondu) S.dessine(`<g>${ecrit(700, 260, 'B, médiocre :', 16, BLEU)}${ecrit(700, 288, '86 observés', 16, BLEU)}${ecrit(700, 314, 'contre 31,86 attendus', 16, BLEU)}</g>`);
-}
+const V3 = { F: 2.397633, p: 0.006386633, crit10: 1.55904, xF: 0.5543541, xinf: 0.484905, xsup: 2.020678, eF: 2.070878, ep: 0.03661687 };
+const PRELUDE3 = [SRC_ALPHA, SRC_FIL_A, SRC_FIL_B, SRC_ECH].join('\n');
+const SEL = { de: 0.86, a: 1.16, grad: [0.9, 0.95, 1, 1.05, 1.1, 1.15] };
+const deuxSel = (S, anim) => Promise.all([
+  points(S, FIL_A, { ...SEL, y: 160, couleur: ROSE, titre: 'fil_A : 40 mesures (mg/L)', moy: [1.0057, 'moyenne 1,006'], anim }),
+  points(S, FIL_B, { ...SEL, y: 335, couleur: BLEU, titre: 'fil_B : 33 mesures (mg/L)', moy: [1.052758, 'moyenne 1,053'], anim })]);
+const FIS39 = { f: fis(39, 32), de: 0, a: 3.5, grad: [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], titre: 'valeurs de F si H₀ est vraie : Fisher (39, 32)' };
+const FIS29 = { f: fis(29, 34), de: 0, a: 3, grad: [0, 0.5, 1, 1.5, 2, 2.5, 3], titre: 'valeurs de F si H₀ est vraie : Fisher (29, 34)' };
+const FIS31 = { f: fis(31, 36), de: 0, a: 3.5, grad: [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], titre: 'valeurs de F si H₀ est vraie : Fisher (31, 36)' };
+const S6B_36 = 'set.seed(36)\nx1 <- rnorm(30, mean = 10, sd = 2)\nx2 <- rnorm(35, mean = 12, sd = 3)\n\n';
+const SORTIE_V = ['> var.test(x1, x2, alternative = "two.sided")', '', '    F test to compare two variances', '', 'data:  x1 and x2', 'F = 0.55435, num df = 29, denom df = 34, p-value = 0.1087',
+  'alternative hypothesis: true ratio of variances is not equal to 1', '95 percent confidence interval:', ' 0.2743406 1.1432222', 'sample estimates:', 'ratio of variances ', '         0.5543541 '];
+
+const SCRIPT3 = [
+  [-1, 'alpha <- 0.05'], [-1, 'fil_A <- c(…) ; fil_B <- c(…) ; ech1 <- c(…) ; ech2 <- c(…)'],
+  [1, '# exemple : set.seed(36) ; x1 (30 valeurs), x2 (35 valeurs)'], [1, 'F_obs <- var(x1) / var(x2)'],
+  [3, 'df1 <- length(x1) - 1'], [3, 'df2 <- length(x2) - 1'], [3, 'c(F_observe = F_obs, borne_inf = qf(alpha/2, df1, df2),'], [3, '  borne_sup = qf(1-alpha/2, df1, df2))'],
+  [4, 'variance_test_exo5 <- var.test(ech1, ech2, alternative = "two.sided",'], [4, '  ratio = 1, conf.level = 0.95)'],
+  [5, 'var.test(fil_A, fil_B, alternative = "greater", ratio = 1, conf.level = 0.90)']
+];
+const panneau3 = fabriquePanneau(SCRIPT3, [[1, 'F_obs (x1 / x2)', '0,554'], [2, 'loi (fil)', 'Fisher (39, 32)'], [3, 'bornes (x1 / x2)', '0,485 et 2,021'],
+  [4, 'ech1 / ech2', 'p = 0,0366 : rejet'], [5, 'fil_A / fil_B', 'p = 0,006387 : rejet']], 'Les tests', 'H₀ : σ₁² = σ₂²');
 
 JEU.niveau('m6-n3', {
-  panneauTitre: 'Le dossier',
-  description: 'La correction de Yates qui rétrécit les contributions, puis les résidus colorés des souris, leur diagramme en barres et une mosaïque',
-  astuce: 'Lis « Le cours » avant de répondre. Bleu : plus qu\'attendu ; rouge : moins qu\'attendu. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier3,
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRELUDE3 },
+  description: 'Deux séries de mesures, leurs variances, puis la loi de Fisher avec la statistique F et les zones de rejet',
+  astuce: 'Choisis le code dans les menus : il tourne pour de vrai dans R (▶ Exécuter, gratuit). Seul « Vérifier » compte. À droite, ton script se construit.',
+  panneau: panneau3,
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Le khi-deux a parlé : p = 0,0087, l'exposition et la tumeur sont associées. Deux questions restent.
-        <ul><li>Un effectif théorique vaut <b>6,27</b>, tout près du seuil 5 : l'approximation par la loi du khi-deux est-elle fiable ? Réponse du cours : la <b>correction de Yates</b>.</li>
-        <li>Le test dit <b>si</b> les variables sont liées, pas <b>où</b> dans le tableau. Réponse : les <b>résidus</b>.</li></ul>`,
-      scene: (S, r) => scMission3(S, r.anim) },
+      texte: `On mesure la <b>teneur en sel</b> (en mg/L) de deux séries de production : <code>fil_A</code> (40 mesures) et <code>fil_B</code> (33 mesures). Les deux suivent des lois normales, de moyennes inconnues.
+        <p>Sur la scène, la série A semble plus <b>étalée</b>. Est-ce significatif ?</p>
+        ${APD.f('H<sub>0</sub> : σ<sub>A</sub>² = σ<sub>B</sub>² &nbsp; contre &nbsp; H<sub>1</sub> : σ<sub>A</sub>² &gt; σ<sub>B</sub>², &nbsp; au risque α = 10 %')}
+        <p>Ta mission : construire le test de Fisher (statistique, loi, bornes) sur un exemple tiré dans R, puis faire les tests avec <code>var.test</code> : sur deux séries de résistances, puis sur les teneurs en sel.</p>`,
+      scene: (S, r) => deuxSel(S, r.anim) },
 
-    { titre: 'Entiers contre loi continue', source: 'S8 association · correction de Yates',
-      texte: 'Pourquoi les petits effectifs posent-ils problème ?',
-      lecon: '<p>Les effectifs sont des <b>entiers</b> ; la loi du khi-deux est <b>continue</b>. Avec de petits effectifs, l\'approximation exagère l\'écart.</p>'
-        + H.def('Correction de Yates :', 'une <b>correction de continuité</b> de la statistique, utilisable quand certains effectifs théoriques sont <b>inférieurs à 5</b>, à condition qu\'ils soient <b>tous supérieurs à 3</b>.')
-        + '<p>En dessous de 3, il faut une autre solution : simulation ou test exact (niveau 4).</p>',
-      q: { p: 'Dans quel cas peut-on utiliser la correction de Yates ?', colonne: true, o: [
-        ['Le plus petit effectif théorique vaut 4,2', true, 'Sous 5 mais au-dessus de 3 : c\'est exactement le cas prévu par le cours.'],
-        ['Le plus petit effectif théorique vaut 2,4', false, '2,4 est sous 3 : le cours exige que tous les effectifs théoriques dépassent 3. Il faut un test exact ou une simulation (niveau 4).'],
-        ['Un effectif observé vaut 2, mais tous les théoriques dépassent 5', false, 'Les conditions portent sur les effectifs théoriques. S\'ils sont tous ≥ 5, le khi-deux classique s\'applique : c\'est le cas des souris (6,27).']] },
-      scene: scRegle },
+    { titre: 'Le rapport des variances',
+      cours: [
+        { texte: '<p>Pour comparer deux variances, on ne les soustrait pas : on les <b>divise</b>. La statistique de test est le rapport des variances estimées :</p>'
+            + APD.f(`F = ${APD.frac('σ̂<sub>1</sub>²', 'σ̂<sub>2</sub>²')}`)
+            + '<p>Si H₀ est vraie (variances égales), F est proche de 1. Les variances des teneurs en sel, arrondies à 3 décimales :</p>',
+          faire: 'Exécute.', action: { r: 'round(c(var_A = var(fil_A), var_B = var(fil_B)),3)' },
+          apres: '<p>0,005 et 0,002 : la variance de A est environ 2,4 fois celle de B (avec les valeurs exactes, 0,004537 / 0,001892 ≈ 2,40 ; les arrondis donneraient 2,5). Loin de 1 ? Il faudra la loi de F.</p>',
+          scene: (S, c) => { barres(S, [[0.004536626, 'var(fil_A)', ROSE, c.fait ? '0,005' : '?'], [0.001892127, 'var(fil_B)', BLEU, c.fait ? '0,002' : '?']], { echelle: 50000, largeur: 160, x0: 60, x1: 520 });
+            S.dessine(carte(560, 110, 300, 150, 'le rapport', [c.fait ? 'F ≈ 2,40' : 'F = ?', ['(1 si variances égales)', 15, GRIS]], { pas: 44 })); } }
+      ],
+      q: { p: 'Exemple : deux échantillons tirés dans R, <code>x1</code> (30 valeurs) et <code>x2</code> (35 valeurs). Complète la statistique de Fisher (x1 en haut).', r: {
+        depart: S6B_36 + 'F_obs <- ___(x1) ___ ___(x2)\nF_obs',
+        choix: [
+          ['var', ['sd', 'sd est l\'écart-type : le test porte sur les variances. Avec sd en haut, R trouve 0,277.']],
+          ['/', ['-', 'On compare deux variances par leur rapport, pas leur différence : sous H₀, c\'est le rapport qui suit une loi connue. R trouverait −3,22.']],
+          ['var', ['sd', 'Il faut une variance en bas aussi : avec sd(x2), R trouve 1,49.']]
+        ],
+        indices: ['Un rapport de deux variances estimées.', 'var(x1) / var(x2).'],
+        valeurs: ['F_obs'],
+        ex: 'F ≈ 0,554 : moins que 1, car la variance du haut (4,01) est la plus petite (7,23 en bas).' } },
+      scene: (S, r) => { barres(S, [[4.0076033, 'var(x1)', ROSE, '4,01'], [7.22932, 'var(x2)', BLEU, '7,23']], { echelle: 30, largeur: 160, x0: 60, x1: 520 });
+        S.dessine(carte(560, 110, 300, 150, 'le rapport', [fini(r.R.F_obs) ? `F_obs = ${virg(r.R.F_obs, 3)}` : r.repondu ? 'F_obs = 0,554' : 'F_obs = ?'], { pas: 44 })); } },
 
-    { titre: 'La statistique de Yates', source: 'S8 association · correction de Yates',
-      texte: 'La correction tient en une demi-unité.',
-      lecon: '<p>On retire <b>1/2</b> à la valeur absolue de chaque écart avant de l\'élever au carré :</p>'
-        + APD.f(`χ²<sub>n</sub> = Σ<sub>i</sub> Σ<sub>j</sub> ${APD.frac('( |N<sub>i,j</sub> − c<sub>i,j</sub>| − 1/2 )²', 'c<sub>i,j</sub>')} &nbsp; avec c<sub>i,j</sub> = ${APD.frac('N<sub>i,•</sub> × N<sub>•,j</sub>', 'n')}`)
-        + '<p>(Le notebook note ici N<sub>i,j</sub> les effectifs, les m<sub>i,j</sub> du niveau 1.) Pour les souris : |19 − 23,27| = 4,27 devient 4,27 − 0,5 = 3,77, et la contribution vaut 3,77² / 23,27 = 0,612 au lieu de 0,784.</p>',
-      q: { p: 'Quel effet a la correction sur la statistique et la p-valeur ?', colonne: true, o: [
-        ['La statistique diminue, donc la p-valeur augmente', true, 'Chaque écart est réduit d\'une demi-unité : les contributions baissent, la statistique aussi (6,88 → 5,36), et l\'aire à droite, la p-valeur, grandit.'],
-        ['La statistique augmente, donc la p-valeur diminue', false, 'On retire 1/2 aux écarts : ils rétrécissent, la statistique ne peut que baisser.'],
-        ['La statistique diminue, mais la p-valeur ne change pas', false, 'La p-valeur est l\'aire à droite de la statistique : si la statistique recule vers la gauche, cette aire grandit.']] },
-      anim: true, scene: scYates },
+    { titre: 'La loi de Fisher',
+      cours: [
+        { texte: H.def('Théorème.', 'Deux échantillons indépendants, de lois normales, de tailles n₁ et n₂. Si H₀ : σ₁² = σ₂² est vraie, F = σ̂₁² / σ̂₂² suit la <b>loi de Fisher</b> à (n₁ − 1, n₂ − 1) degrés de liberté.')
+            + '<p>Chaque variance estimée fait perdre un ddl (sa moyenne est estimée). Le <b>premier</b> ddl est celui du <b>numérateur</b>. Dans R, la loi de Fisher s\'écrit <code>f</code> : <code>qf(p, df1, df2)</code> pour un quantile. Pour x1 et x2 :</p>',
+          faire: 'Calcule les ddl.', action: { r: S6B_36 + 'df1 <- length(x1) - 1\ndf2 <- length(x2) - 1\ndf1\ndf2', valeurs: ['df1', 'df2'] },
+          apres: '<p>29 et 34 : F suit la loi de Fisher (29, 34). Elle est positive (un rapport de variances), pas symétrique, avec un sommet près de 1.</p>',
+          scene: (S, c) => { const v = vals(c.R, { df1: 29, df2: 34 }); return c.fait ? loi(S, { ...FIS29, f: fis(v.df1, v.df2), titre: `Fisher (${v.df1}, ${v.df2})`, nom: [1.7, 0.7, `Fisher (${v.df1}, ${v.df2})`], anim: c.anim })
+            : deuxSel(S, false); } },
+        { texte: '<p>L\'ordre compte : Fisher (29, 34) n\'est pas Fisher (34, 29). Si on met x2 en haut, le rapport s\'inverse, et les ddl aussi.</p>',
+          faire: 'Compare les deux lois.', action: { bascule: ['Fisher (29, 34)', 'Fisher (34, 29)'] },
+          apres: ['<p>La loi de var(x1) / var(x2).</p>', '<p>La loi de var(x2) / var(x1) : une autre courbe.</p>'],
+          scene: (S, c) => loi(S, { ...FIS29, ymax: 1.4, f: c.choix === 1 ? fis(34, 29) : fis(29, 34), nom: [1.8, 0.7, c.choix === 1 ? 'Fisher (34, 29)' : 'Fisher (29, 34)'],
+            autres: c.vus?.size > 1 ? [{ f: c.choix === 1 ? fis(29, 34) : fis(34, 29) }] : [], titre: 'deux lois de Fisher' }) }
+      ],
+      q: { p: 'Teneurs en sel : F = <code>var(fil_A) / var(fil_B)</code>, avec 40 mesures dans fil_A et 33 dans fil_B. Quelle est la loi de F sous H₀ ?', colonne: true, o: [
+        ['Fisher (39, 32)', true, 'fil_A est au numérateur : 40 − 1 = 39 en premier, puis 33 − 1 = 32.'],
+        ['Fisher (32, 39)', false, 'Le premier ddl est celui du numérateur, ici fil_A : Fisher (39, 32).'],
+        ['Fisher (40, 33)', false, 'Chaque variance estimée fait perdre un ddl : 40 − 1 et 33 − 1.'],
+        ['Student à 71 ddl', false, 'Rappel : Student sert pour les moyennes. Un rapport de deux variances suit une loi de Fisher.']] },
+      scene: (S) => loi(S, { ...FIS39, nom: [2, 0.6, 'Fisher (39, 32)'] }) },
 
-    { titre: 'Dans R : correct = TRUE', source: 'S8 association · cellule 22',
-      texte: 'Le notebook relance le test des souris avec la correction.',
-      lecon: APD.r(['chisq.test(tab_souris, correct = TRUE)'], S_YATES)
-        + '<p>La statistique passe de 6,88 à <b>5,36</b>, la p-valeur de 0,0087 à <b>0,0206</b> : même conclusion au risque 5 %, mais moins tranchée. (Le notebook applique la correction aux souris pour comparer, bien que tous leurs effectifs théoriques dépassent 5.)</p>',
-      q: { p: 'Au risque α = 1 %, que donne le test corrigé ?', colonne: true, o: [
-        ['On ne peut pas rejeter H₀ : 0,02057 &gt; 0,01', true, 'Sans correction (0,0087), on rejetait à 1 % ; avec Yates, non. D\'où la règle : choisir son test avant de regarder les résultats.'],
-        ['On rejette H₀ : 0,02057 &lt; 0,01', false, 'Compare : 0,02057 = 2,06 %, plus grand que 1 %. On ne rejette pas.'],
-        ['On rejette H₀, comme sans correction', false, 'Sans correction, p = 0,0087 &lt; 0,01 : rejet. Avec Yates, p = 0,02057 &gt; 0,01 : pas de rejet. Les deux versions ne concluent pas pareil à 1 %.']] },
-      scene: scCorrect },
+    { titre: 'Bilatéral : deux bornes',
+      cours: [
+        { texte: '<p>H₁ : σ₁² ≠ σ₂² : on rejette si F est trop petit <b>ou</b> trop grand, α/2 de chaque côté. Les bornes sont deux quantiles de la loi de Fisher.</p>'
+            + '<p>Une propriété utile : le quantile d\'ordre p de Fisher (n₁ − 1, n₂ − 1) est l\'inverse du quantile d\'ordre 1 − p de Fisher (n₂ − 1, n₁ − 1).</p>'
+            + APD.f(`F<sub>n₁−1 ; n₂−1 ; p</sub> = ${APD.frac('1', 'F<sub>n₂−1 ; n₁−1 ; 1−p</sub>')}`),
+          faire: 'Regarde les deux bornes.', action: { bascule: ['borne de gauche', 'borne de droite'] },
+          apres: ['<p>Elle laisse α/2 = 2,5 % de l\'aire à sa gauche : le quantile d\'ordre α/2.</p>', '<p>Elle laisse α/2 à sa droite : le quantile d\'ordre 1 − α/2. Elle n\'est pas à la même distance de 1 que celle de gauche : la loi n\'est pas symétrique.</p>'],
+          scene: (S, c) => loi(S, { ...FIS29, rejet: c.choix === 1 ? [[V3.xsup, 3]] : [[0, V3.xinf]], bornes: c.choix === 1 ? [[V3.xsup, 'ordre 1 − α/2', ROUGE, 160, 40]] : [[V3.xinf, 'ordre α/2', ROUGE, 160, -40]] }) }
+      ],
+      q: { p: 'Sur x1 et x2, test bilatéral à 5 % : complète les ddl et les bornes.', r: {
+        depart: S6B_36 + 'F_obs <- var(x1) / var(x2)\ndf1 <- ___\ndf2 <- length(x2) - 1\n\nc(F_observe = F_obs,\n  borne_inf = qf(___, df1, df2),\n  borne_sup = qf(___, df1, df2))',
+        choix: [
+          ['length(x1) - 1', ['length(x1)', 'La variance de x1 est estimée avec sa moyenne : on perd un ddl, n₁ − 1.'],
+            ['length(x2) - 1', 'df1 est le ddl du numérateur, var(x1) : il vient de x1.']],
+          ['alpha/2', ['alpha', 'Bilatéral : α/2 de chaque côté. Avec α, R trouve 0,546, la borne d\'un test unilatéral à gauche.']],
+          ['1-alpha/2', ['1-alpha', 'Bilatéral : α/2 à droite. Avec 1 − α, R trouve 1,80, la borne d\'un test unilatéral.'],
+            ['alpha/2', 'alpha/2 redonne la borne de gauche. La borne de droite laisse α/2 à sa droite : 1 − α/2.']]
+        ],
+        indices: ['Les ddl du numérateur viennent de x1 ; chaque borne laisse α/2 au-delà.', 'qf(alpha/2, df1, df2) et qf(1-alpha/2, df1, df2).'],
+        valeurs: ['F_obs'],
+        ex: 'Bornes 0,485 et 2,021 ; F = 0,554 est entre les deux : on conserve H₀, les variances ne diffèrent pas significativement.' } },
+      scene: (S, r) => loi(S, { ...FIS29, stat: V3.xF, statNom: 'F_obs = 0,554', depuis: 1,
+        rejet: r.repondu ? [[0, V3.xinf], [V3.xsup, 3]] : [], bornes: r.repondu ? [[V3.xinf, '0,485', ROUGE, 150, -40], [V3.xsup, '2,021', ROUGE, 160, 30]] : [] }) },
 
-    { titre: 'À toi : le test corrigé', source: 'S8 association · cellule 22',
-      texte: 'Tape l\'appel avec la correction.',
-      lecon: '<p>L\'option <code>correct</code> de <code>chisq.test</code> commande la correction : <code>TRUE</code> pour l\'appliquer, <code>FALSE</code> pour le khi-deux classique.</p>',
-      q: { p: 'Écris l\'appel qui lance le test avec la correction de Yates sur <code>tab_souris</code>.', saisie: {
-        verifier: APD.codeR(['chisq.test(tab_souris, correct = TRUE)', 'chisq.test(tab_souris)', 'chisq.test(x = tab_souris, correct = TRUE)'], 'La forme : chisq.test(tableau, correct = TRUE).'),
-        aide: 'chisq.test(…)', essai: 'chisq.test(tab_souris, correct = TRUE)',
-        ex: 'R affiche X-squared = 5.3625, df = 1, p-value = 0.02057. Pour un 2 × 2, <code>chisq.test(tab_souris)</code> tout court donne la même chose : c\'est l\'étape suivante.' } },
-      anim: true, scene: (S, r) => APD.taper(S, { x: 60, y: 110, w: 780, taille: 14, lignes: r.repondu ? ['> chisq.test(tab_souris, correct = TRUE)', ...S_YATES] : ['> '] }, r.anim) },
+    { titre: 'La fonction : var.test',
+      cours: [
+        { texte: '<p>R fait tout le test avec <code>var.test(x, y, alternative = …)</code>. Elle calcule <code>var(x) / var(y)</code> : le <b>premier</b> échantillon est au numérateur.</p>',
+          faire: 'Exécute sur x1 et x2.', action: { r: S6B_36 + 'var.test(x1, x2, alternative = "two.sided")' },
+          apres: '<p>F = 0,554, ddl 29 et 34 : les nombres trouvés à la main. Et la p-valeur, 0,109.</p>',
+          scene: (S, c) => c.fait ? console6(S, SORTIE_V, { taille: 13, ligne: 5, titre: 'Console R · var.test' }) : loi(S, { ...FIS29, stat: V3.xF, statNom: 'F_obs = 0,554' }) },
+        { texte: '<p>Les morceaux de la sortie :</p>',
+          faire: 'Clique sur chaque morceau.', action: { bascule: ['F', 'num df', 'denom df', 'p-value', 'ratio of variances'] },
+          apres: ['<p><b>F = 0.55435</b> : la statistique, var(x1) / var(x2).</p>', '<p><b>num df = 29</b> : les ddl du numérateur, n₁ − 1.</p>',
+            '<p><b>denom df = 34</b> : les ddl du dénominateur, n₂ − 1.</p>', '<p><b>p-value = 0.1087</b> : bilatérale (« not equal to 1 » : le rapport des variances vaut 1 sous H₀). 0,109 &gt; 0,05 : on conserve H₀.</p>',
+            '<p><b>ratio of variances</b> : le rapport estimé, égal à F.</p>'],
+          scene: (S, c) => console6(S, SORTIE_V, { taille: 13, titre: 'Console R · var.test', zone: [[5, 0, 11], [5, 13, 11], [5, 26, 13], [5, 41, 16], [11, 0, 18]][c.choix ?? 0] }) }
+      ],
+      q: { p: 'Résistances électriques (en Ω) : <code>ech1</code> (32 valeurs) et <code>ech2</code> (37 valeurs). Test bilatéral à 5 % de H₀ : σ₁² = σ₂². Complète.', r: {
+        depart: 'variance_test_exo5 <- ___(\n  ech1, ech2,\n  alternative = ___,\n  ratio = 1,\n  conf.level = 0.95\n)\n\nvariance_test_exo5',
+        choix: [
+          ['var.test', ['t.test', 'Rappel : t.test compare les moyennes, pas les variances (et ignore ratio).']],
+          ['"two.sided"', ['"greater"', '"greater" teste σ₁² &gt; σ₂² (p = 0,018). Ici H₁ : σ₁² ≠ σ₂², bilatérale.'],
+            ['"less"', '"less" teste σ₁² &lt; σ₂² (p = 0,98). Ici H₁ est bilatérale.']]
+        ],
+        indices: ['La fonction des deux variances, et l\'alternative bilatérale.', 'var.test(…, alternative = "two.sided", …).'],
+        valeurs: ['variance_test_exo5$p.value'],
+        ex: 'F = 2,07, p = 0,0366 &lt; 0,05 : on rejette H₀, les variances des résistances diffèrent. On s\'en souviendra au niveau suivant.' } },
+      scene: (S, r) => loi(S, { ...FIS31, stat: V3.eF, statNom: 'F = 2,07', depuis: 1, rejet: [[0, 0.4966146], [1.977786, 3.5]],
+        bornes: [[0.4966146, '0,497', ROUGE, 150, -40], [1.977786, '1,978', ROUGE, 160, -40]], textes: r.repondu ? [[3, 0.6, 'p = 0,0366', VIOLET, 17]] : [] }) },
 
-    { titre: 'Le réglage par défaut de R', source: 'S8 association · correction de Yates (remarque)',
-      texte: 'Un piège classique de l\'examen.',
-      lecon: '<p>R n\'applique cette correction <b>par défaut</b> qu\'aux tableaux <b>2 × 2</b> :</p><ul><li>pour un 2 × 2, <code>chisq.test(tab)</code> seul donne la version corrigée ; il faut <code>correct = FALSE</code> pour le khi-deux classique ;</li>'
-        + '<li>pour un tableau plus grand (le 3 × 2 du cas 1), aucune correction ;</li><li>si la p-valeur est calculée par simulation (<code>simulate.p.value = TRUE</code>), aucune correction n\'est faite.</li></ul>',
-      q: { p: '<code>chisq.test(tab_souris)</code> affiche X-squared = 5.3625. Pourquoi pas 6.8781 ?', colonne: true, o: [
-        ['Pour un tableau 2 × 2, R applique la correction de Yates par défaut', true, 'C\'est le piège : sans option, un 2 × 2 est corrigé. Pour retrouver 6.8781, il faut écrire correct = FALSE.'],
-        ['Parce qu\'un effectif observé vaut 2', false, 'R ne regarde pas les effectifs pour décider : il corrige par défaut tout tableau 2 × 2.'],
-        ['R s\'est trompé', false, 'Pas d\'erreur : 5.3625 est la statistique corrigée de Yates, appliquée par défaut aux 2 × 2.']] },
-      scene: scDefaut },
-
-    { titre: 'Les résidus', source: 'S8 association · étude des résidus',
-      texte: 'Le test dit si les variables sont associées ; les résidus disent où.',
-      lecon: H.def('Résidu (de Pearson) :', 'le terme dont le carré est la contribution de la case au khi-deux.')
-        + APD.f(`${APD.frac('N<sub>i,j</sub> − c<sub>i,j</sub>', APD.rac('c<sub>i,j</sub>'))} &nbsp; ; &nbsp; case (Contrôle, Présente) : ${APD.frac('19 − 23,27', APD.rac('23,27'))} = −0,886`)
-        + '<p>(−0,886)² = 0,784 : on retrouve la contribution. Sous H₀, les résidus suivent approximativement une loi normale centrée réduite. <b>Positif</b> : plus d\'individus qu\'attendu ; <b>négatif</b> : moins.</p>',
-      q: { p: 'Le résidu de la case (Traitement, Présente) vaut +1,045. Que dit le signe + ?', colonne: true, o: [
-        ['On observe plus de souris exposées avec tumeur qu\'attendu sous l\'indépendance', true, '21 observées contre 16,73 attendues : l\'écart est positif, la case est en bleu.'],
-        ['On observe moins de souris exposées avec tumeur qu\'attendu', false, 'Moins qu\'attendu donnerait un résidu négatif (en rouge), comme pour (Contrôle, Présente) : 19 contre 23,27.'],
-        ['La case est anormale', false, 'Le signe dit seulement le sens de l\'écart. Pour juger qu\'une case est anormale, on compare le résidu standardisé à 2 : étape suivante.']] },
-      anim: true, scene: scResidus },
-
-    { titre: 'Les résidus standardisés', source: 'S8 association · étude des résidus',
-      texte: 'Pour lire un résidu comme une valeur de la loi normale, il faut le standardiser.',
-      lecon: '<p>Une meilleure approximation de la loi normale centrée réduite s\'obtient en divisant encore par une estimation de l\'écart-type, ' + APD.rac('(1 − N<sub>i,•</sub>/n)(1 − N<sub>•,j</sub>/n)') + '. On obtient les</p>'
-        + H.def('Écarts réduits (résidus standardisés) :', APD.frac('N<sub>i,j</sub> − c<sub>i,j</sub>', APD.rac('(1 − N<sub>i,•</sub>/n)(1 − N<sub>•,j</sub>/n) c<sub>i,j</sub>')))
-        + APD.f(`${APD.frac('19 − 23,27', APD.rac('(1 − 32/55)(1 − 40/55) × 23,27'))} = −2,62`)
-        + '<p>On les lit comme des valeurs d\'une loi normale centrée réduite : <b>au-delà de 2 en valeur absolue</b>, la case est anormale. On peut aussi les étudier comme des résidus de régression (normalité, valeurs aberrantes).</p>',
-      q: { p: 'Les quatre écarts réduits valent ± 2,62. Combien de cases sont anormales ?', o: [
-        ['Les quatre', true, '|± 2,62| = 2,62 &gt; 2 dans chaque case : les quatre s\'écartent nettement de l\'indépendance.'],
-        ['Aucune', false, '2,62 dépasse 2 : on est au-delà du seuil.'],
-        ['Seulement les deux négatives', false, 'On compare la valeur absolue à 2 : −2,62 et +2,62 sont aussi anormales l\'une que l\'autre.']] },
-      scene: scStd },
-
-    { titre: 'Dans R : $residuals et $stdres', source: 'S8 association · cellule 28',
-      texte: 'R donne les deux sortes de résidus.',
-      lecon: APD.r(['chi_souris <- chisq.test(tab_souris, correct = FALSE)', 'chi_souris$residuals', 'chi_souris$stdres'], [...S_RES, ...S_STD])
-        + H.def('Le piège :', 'les résidus simples (<code>$residuals</code>) ne dépassent pas 2 ici, alors que le test est significatif. Ce sont les résidus standardisés (<code>$stdres</code>) qu\'on compare à 2.'),
-      q: { p: 'Quelle sortie compares-tu à 2 pour repérer les cases anormales ?', o: [
-        ['$stdres', true, 'Les résidus standardisés suivent mieux la loi normale centrée réduite : ± 2,62, au-delà de 2.'],
-        ['$residuals', false, 'Les résidus simples sont trop petits pour cette lecture (au plus 1,71 ici) : ils cacheraient l\'association.'],
-        ['$expected', false, '$expected donne les effectifs théoriques, pas des écarts.']] },
-      scene: scSortieRes },
-
-    { titre: 'À toi : les résidus standardisés', source: 'S8 association · cellule 28',
-      texte: 'Extrais-les toi-même.',
-      lecon: '<p>Comme pour <code>$expected</code>, on extrait les résidus de la liste rendue par <code>chisq.test</code>. Le résultat du test est rangé dans <code>chi_souris</code>.</p>',
-      q: { p: 'Écris la ligne qui affiche les résidus standardisés du test rangé dans <code>chi_souris</code>.', saisie: {
-        verifier: APD.codeR(['chi_souris$stdres', 'chisq.test(tab_souris, correct = FALSE)$stdres', 'chisq.test(tab_souris)$stdres', 'chisq.test(tab_souris, correct = TRUE)$stdres'], 'Le nom du résultat, un $, puis stdres.'),
-        aide: 'chi_souris$…', essai: 'chi_souris$stdres',
-        ex: '<code>chi_souris$stdres</code> affiche ± 2,622616 dans les quatre cases.' } },
-      anim: true, scene: (S, r) => APD.taper(S, { x: 150, y: 110, w: 600, taille: 14, lignes: r.repondu ? ['> chi_souris$stdres', ...S_STD] : ['> '] }, r.anim) },
-
-    { titre: 'Le diagramme des résidus', source: 'S8 association · cellule 29',
-      texte: 'Le notebook dessine les résidus standardisés.',
-      lecon: APD.r(['barplot(as.vector(chi_souris$stdres),', '        names.arg = paste(rep(rownames(tab_souris), each = ncol(tab_souris)),', '                          rep(colnames(tab_souris), times = nrow(tab_souris)),',
-        '                          sep = " / "),', '        las = 2, ylab = "Résidu standardisé",', '        main = "Résidus standardisés du test du khi-deux")', 'abline(h = c(-2, 2), lty = 2)'])
-        + '<p>Une barre qui dépasse une ligne pointillée (−2 ou 2) signale une case anormale ; vers le haut, plus qu\'attendu ; vers le bas, moins.</p>',
-      q: { p: 'Quelle barre montre que les souris exposées ont plus de tumeurs qu\'attendu ? (tu peux cliquer)', o: [
-        ['Traitement / Présente', true, '+2,62 : au-dessus de la ligne 2. Et Contrôle / Présente à −2,62 : moins de tumeurs qu\'attendu chez les souris de contrôle. (Remarque sur le notebook : son code range les noms ligne par ligne et les valeurs colonne par colonne ; pour ce 2 × 2, les signes coïncident et le graphique reste juste.)', 'b10'],
-        ['Contrôle / Présente', false, '−2,62 : sous la ligne −2. Elle montre moins de tumeurs qu\'attendu chez les souris de contrôle.', 'b00'],
-        ['Traitement / Absente', false, '−2,62 : moins de souris exposées sans tumeur qu\'attendu. C\'est l\'autre face du même constat, mais la question porte sur les tumeurs.', 'b11']] },
-      scene: scBarplot },
-
-    { titre: 'Le graphique en mosaïque', source: 'S8 association · cas 1 (graphiques)',
-      texte: 'Pour le cas 1 (dispersion et rang), le notebook trace une mosaïque.',
-      lecon: APD.r(['mosaicplot(exo1, shade = TRUE, type = "pearson")'])
-        + '<p>Chaque rectangle est une case, de <b>surface proportionnelle à son effectif</b>. Avec <code>shade = TRUE</code>, les résidus (ici de Pearson) colorent les cases : <b>bleu</b> = plus d\'observations qu\'attendu sous l\'indépendance, <b>rouge</b> = moins ; seules les cases dont le résidu dépasse 2 en valeur absolue sont colorées. Le notebook trace aussi <code>vcd::assoc</code> et <code>vcd::mosaic</code> (package vcd, absent ici : graphiques seulement cités).</p>'
-        + '<p>Remarque sur le notebook : sa légende écrit « rouge : valeur absolue des résidus inférieure 2 » ; il faut lire « résidu inférieur à −2 ».</p>',
-      q: { p: 'Que signifie le rectangle rouge (Court, Importante) ? (tu peux cliquer)', colonne: true, o: [
-        ['Il y a moins de pièces courtes à dispersion importante qu\'attendu sous l\'indépendance', true, '27 observées contre 55,22 attendues : résidu −3,80, case rouge. Les résidus standardisés du cas 1 le confirment : −5,07 pour (Court, Importante), +5,07 pour (Court, Faible).', 'mo01'],
-        ['Il y a plus de pièces longues à dispersion importante qu\'attendu', false, 'C\'est vrai, mais c\'est le rectangle bleu (Long, Importante), résidu +3,19.', 'mo21'],
-        ['La case est rouge parce qu\'elle contient peu de pièces', false, 'La taille du rectangle dit l\'effectif ; la couleur dit le résidu. Une petite case reste blanche si elle est proche de l\'attendu.']] },
-      scene: scMosaic },
-
-    { titre: 'Cas 3 : le laminoir', source: 'S8 association · cas 3',
-      texte: 'Dernier exercice du notebook sur le khi-deux.',
-      lecon: '<p>Énoncé : à la sortie d\'un laminoir, des bobines de tôle sont cerclées avec des feuillards de type A ou B. Cerclages satisfaisants, médiocres ou défectueux, sur 1259 bobines. Le type de feuillard a-t-il une influence sur la qualité du cerclage ?</p>'
-        + APD.r(['exo3 <- matrix(c(870, 122, 98, 86, 73, 10), nrow = 2)', 'chisq.test(exo3)'], S_EXO3)
-        + '<p><code>&lt; 2.2e-16</code> : plus petit que ce que R affiche (la valeur exacte, lue avec <code>$p.value</code>, vaut 5,0 × 10<sup>−29</sup>). Conditions remplies (plus petit effectif théorique : 14,37). On rejette l\'indépendance. (Le notebook écrit, par coquille, H₁ : « le type et la catégorie sont indépendants » ; il faut lire « associés ».)</p>',
-      q: { p: 'Quelle case a le plus grand écart réduit ? (tu peux cliquer)', o: [
-        ['B, médiocre (+11,42)', true, '86 cerclages médiocres observés avec le type B contre 31,86 attendus : le type B donne bien plus de cerclages médiocres qu\'attendu.', 'z11'],
-        ['A, satisfaisant (+9,07)', false, '+9,07 est grand aussi, mais +11,42 l\'est davantage (et −11,42 pour A, médiocre).', 'z00'],
-        ['B, défectueux (−1,31)', false, '|−1,31| &lt; 2 : cette case ne s\'écarte pas nettement de l\'indépendance.', 'z12']] },
-      scene: scCas3 },
+    { titre: 'Unilatéral : l\'ordre compte',
+      cours: [
+        { texte: '<p>Retour aux teneurs en sel : H₁ : σ<sub>A</sub>² &gt; σ<sub>B</sub>². Si A varie plus, la variance du haut est grande : <b>F est grand</b>, la zone de rejet est <b>à droite</b>.</p>'
+            + '<p>Avec <code>var.test</code>, <code>alternative = "greater"</code> veut dire : « la variance du <b>1er</b> échantillon est plus grande ». L\'ordre des échantillons décide donc de ce qu\'on teste.</p>',
+          faire: 'Compare les deux ordres.', action: { bascule: ['fil_A puis fil_B', 'fil_B puis fil_A'] },
+          apres: ['<p>F = var(fil_A) / var(fil_B) ≈ 2,40, loin à droite de Fisher (39, 32) : c\'est H₁ : σA² &gt; σB².</p>', '<p>F = var(fil_B) / var(fil_A) ≈ 0,42 : avec "greater", on testerait σB² &gt; σA², l\'inverse de la question.</p>'],
+          scene: (S, c) => c.choix === 1 ? loi(S, { ...FIS39, f: fis(32, 39), titre: 'Fisher (32, 39)', stat: 1 / V3.F, statNom: 'F = 0,42' })
+            : loi(S, { ...FIS39, stat: V3.F, statNom: 'F = 2,40', rejet: [[V3.crit10, 3.5]], bornes: [[V3.crit10, '10 %', ROUGE, 160, -40]] }) }
+      ],
+      q: { p: 'Fais le test des teneurs en sel (H₁ : σ<sub>A</sub>² &gt; σ<sub>B</sub>², α = 10 %).', r: {
+        depart: 'var.test(\n  ___,\n  ___,\n  alternative = ___,\n  ratio = 1,\n  conf.level = 0.90\n)',
+        choix: [
+          ['fil_A', ['fil_B', 'Le 1er échantillon va au numérateur, et « greater » veut dire : la variance du 1er est plus grande. Pour H₁ : σA² &gt; σB², fil_A d\'abord.']],
+          ['fil_B', ['fil_A', 'Le 2e échantillon est celui du dénominateur : fil_B. Avec deux fois fil_A, R compare A à lui-même.']],
+          ['"greater"', ['"less"', '"less" teste σA² &lt; σB² : p = 0,994.'], ['"two.sided"', 'C\'est le test bilatéral (p = 0,0128). H₁ : σA² &gt; σB² est unilatérale.']]
+        ],
+        indices: ['var.test(x, y) calcule var(x) / var(y) ; « greater » : la variance de x est plus grande.', 'fil_A, fil_B, alternative = "greater".'],
+        ex: 'F = 2,40, p = 0,006387 &lt; 0,10 : on rejette H₀. La teneur en sel de A varie significativement plus que celle de B.' } },
+      scene: (S, r) => r.repondu
+        ? console6(S, ['> var.test(fil_A, fil_B, alternative = "greater", ratio = 1, conf.level = 0.90)', '', '    F test to compare two variances', '', 'data:  fil_A and fil_B',
+          'F = 2.3976, num df = 39, denom df = 32, p-value = 0.006387', 'alternative hypothesis: true ratio of variances is greater than 1'], { taille: 13, y: 60, ligne: 5, titre: 'Console R · var.test' })
+        : deuxSel(S, false) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu sais corriger le khi-deux pour les petits effectifs, et trouver où se cache l\'association.'
-        + H.cle('<b>Yates</b> : quand certains effectifs théoriques sont sous 5 (mais tous au-dessus de 3), on retire 1/2 à chaque |écart| ; la statistique baisse, la p-valeur monte. '
-          + 'R corrige <b>par défaut</b> les 2 × 2 : <code>correct = FALSE</code> pour le khi-deux classique. <b>Résidus</b> : <code>$residuals</code> = (m − c) / √c ; on compare à 2 les <b>résidus standardisés</b> <code>$stdres</code>. '
-          + 'Positif : plus qu\'attendu (bleu) ; négatif : moins (rouge).'),
-      scene: scBarplot }
+      texte: 'Tu sais comparer deux variances : avec la loi de Fisher, et avec var.test.'
+        + H.cle('<code>F_obs &lt;- var(x1) / var(x2)</code> suit, sous H₀ : σ₁² = σ₂², la loi de <b>Fisher (n₁ − 1, n₂ − 1)</b> : <code>df1 &lt;- length(x1) - 1</code> (numérateur) d\'abord. '
+          + 'Bornes bilatérales <code>qf(alpha/2, df1, df2)</code> et <code>qf(1-alpha/2, df1, df2)</code>. '
+          + 'Tout fait : <code>var.test(x, y, alternative = …, ratio = 1, conf.level = …)</code> ; le 1er échantillon est au numérateur, « greater » = la variance du 1er est plus grande.'),
+      scene: (S) => loi(S, { ...FIS39, stat: V3.F, statNom: 'F = 2,40', rejet: [[V3.crit10, 3.5]], aire: [[V3.F, 3.5]], bornes: [[V3.crit10, '1,56', ROUGE, 160, -40]] }) }
   ]
 });
 
 /* =====================================================================
-   Niveau 4 · Les tests exacts — effectifs théoriques trop petits (yeux × cheveux), solutions (simulation, fusion, Yates,
-   tests exacts), Fisher (cadre, loi hypergéométrique, fisher.test), Barnard, quatre p-valeurs, Fisher-Freeman-Halton
-   (tableaux de mêmes marges, P(γ), D, p₂, remarques), exemple simulé, cas 4, quel test choisir.
-   S8 association : remarque (cellule 19), tests exacts (30-58), cas 4 (129).
+   m6-n4 · Deux moyennes.
+   Tout le code juste est celui des supports, tel quel. La variance commune et la statistique de Student n'ont pas de code
+   dans les supports (formules seulement) : elles sont enseignées par des QCM et des scènes, sans code.
+   Source : S6b, partie 6 (formules de la variance commune, de T, de Welch et de ν ; 6.1 cellule 23 : set.seed(36),
+   x2 <- rnorm(35, mean = 12, sd = 2), t.test(x1, x2, alternative = "two.sided", var.equal = TRUE) ; cellule 25 : n1, n2,
+   s1sq, s2sq, nu ; 6.2 cellule 26 : set.seed(37), x2 <- rnorm(35, mean = 11, sd = 4), t.test(…, var.equal = FALSE)) ;
+   S7, remarque méthodologique (Welch = valeur par défaut de t.test).
+   Écart : S6b affiche ν = 58,84866 juste après 6.1 : c'est bien le ν des données de 6.1 (celui de la sortie de Welch sur ces
+   données, df = 58,849) ; pour les données de 6.2, le même code donne 53,48147 (le df de la sortie de 6.2).
+   Vérifié avec Rscript 4.6.1 : 6.1 : moyennes 10,229566 et 12,065958, variances 4,007603 et 3,213031, s2 = 3,578787,
+   t = −3,9015, df = 63, p = 0,000235 ; pièges : var.test → 0,5326693 ; "less" → 0,0001174917 ; "greater" → 0,9998825 ;
+   var.equal = FALSE → Welch df 58,849, p = 0,0002768 ; ν = 58,84866. 6.2 : ν = 53,48147 (pièges 60917,92 ; 85,37888 ;
+   53,68782 ; 54,40397) ; Welch t = −1,6039, df = 53,481, p = 0,1146 ; pièges : TRUE → Student df 63, p = 0,1296 ;
+   var.test → 0,000923257 ; "less" → 0,05730946.
    ===================================================================== */
-function dossier4(r) {
-  let d = H.champ('Yeux × cheveux', '4 × 4, n = 120');
-  if (vu(r, 1)) d += H.champ('Effectifs théoriques', '6 cases ≤ 5, dont 4 ≤ 3', neuf(r, 1));
-  if (vu(r, 2)) d += H.champ('Solution', 'un test exact', neuf(r, 2));
-  let s = '';
-  if (vu(r, 3)) s += H.champ('H₀ (Fisher)', 'π<sub>A,1</sub> = π<sub>A,2</sub>', neuf(r, 3));
-  if (vu(r, 4)) s += H.champ('Loi sous H₀', 'hypergéométrique (exacte)', neuf(r, 4));
-  if (vu(r, 5)) s += H.champ('fisher.test', 'p = 0,01304', neuf(r, 5));
-  if (vu(r, 7)) s += H.champ('Barnard (bilatéral)', 'p = 0,0094', neuf(r, 7));
-  if (vu(r, 8)) s += H.champ('Choix du test', 'avant, d\'après les conditions', neuf(r, 8));
-  let f = '';
-  if (vu(r, 9)) f += H.champ('Cases libres', '(h − 1)(k − 1) = 9', neuf(r, 9));
-  if (vu(r, 10)) f += H.champ('Anormal', 'peu probable sous H₀', neuf(r, 10));
-  if (vu(r, 11)) f += H.champ('Niveau', 'au plus α : conservatif', neuf(r, 11));
-  if (vu(r, 12)) f += H.champ('Yeux × cheveux', 'p = 0,000168 : H₀ rejetée', neuf(r, 12));
-  if (vu(r, 14)) f += H.champ('Cas 1 à 3', 'mêmes conclusions qu\'au khi-deux', neuf(r, 14));
-  return H.env('data', 'Les données', 'conditions', d) + (s ? H.env('paquet', 'Souris, 2 × 2', 'Fisher et Barnard', s) : '')
-    + (f ? H.env('trame', 'Plus de deux modalités', 'Fisher-Freeman-Halton', f) : '');
-}
-async function scMissionY(S, anim) {
-  const T = tabY();
-  S.dessine(`<g>${T.cadre}</g>`);
-  await montre(S, [...OBSY.map((l, i) => l.map((m, j) => T.n(i, j, m)).join('')), bords(T, TLY, TCY, 120)], anim, 380);
-  const t = S.dessine(`<g>${ecrit(455, 362, '16 cases pour 120 personnes : des effectifs théoriques petits', 16, ORANGE)}</g>`);
-  if (anim) await S.apparait(t, 400);
-}
-const couleurC = c => (c <= 3 ? '#fecaca' : c <= 5 ? '#fed7aa' : '#dcfce7');
-function scExpY(S, r) {
-  const T = tabY({ coin: 'c (théorique)' });
-  let h = T.cadre;
-  EXPY.forEach((l, i) => l.forEach((c, j) => { h += T.fond(i, j, couleurC(c)) + T.n(i, j, APD.num(c).replace(/,(\d)$/, ',$10'), { couleur: c <= 3 ? ROUGE : c <= 5 ? ORANGE : ENCRE }); }));
-  h += bords(T, TLY, TCY, 120) + `<rect x="200" y="346" width="22" height="20" fill="#fecaca"/>${ecrit(230, 361, 'c ≤ 3 : 4 cases', 14, ROUGE, 'text-anchor="start"')}`
-    + `<rect x="420" y="346" width="22" height="20" fill="#fed7aa"/>${ecrit(450, 361, '3 < c ≤ 5 : 2 cases', 14, ORANGE, 'text-anchor="start"')}<rect x="640" y="346" width="22" height="20" fill="#dcfce7"/>${ecrit(670, 361, 'c > 5', 14, VERT, 'text-anchor="start"')}`;
-  S.dessine(`<g>${h}</g>`);
-  if (r.repondu) S.dessine(APD.tampon(796, 190, 'YATES EXCLU', ROUGE));
-}
-function scSolutions(S, r) {
-  const C = [['Simulation', 'simulate.p.value = TRUE', BLEU], ['Fusionner des modalités', 'change les variables testées', GRIS], ['Correction de Yates', 'seulement si tous les c > 3', ORANGE],
-    ['Test exact', 'Fisher, Barnard (2 × 2) · Fisher-Freeman-Halton', VERT]];
-  S.dessine(`<g>${ecrit(450, 46, 'Effectifs théoriques trop petits → quatre solutions', 19)}${C.map(([t, s, c], k) => carte(60 + (k % 2) * 400, 80 + Math.floor(k / 2) * 140, 380, 110, t, s, c, r.repondu && k === 3)).join('')}</g>`);
-}
-function scFisherCadre(S, r) {
-  const y0 = 320, HB = 220;
-  const barre = (x, nom, n, nA, t) => { const hA = HB * nA / n; return `<rect x="${x}" y="${y0 - HB}" width="130" height="${HB}" fill="#fff" stroke="${ENCRE}" stroke-width="2.5"/><rect x="${x}" y="${(y0 - hA).toFixed(1)}" width="130" height="${hA.toFixed(1)}" fill="${ROUGE}" opacity=".7"/>`
-    + ecrit(x + 65, y0 + 26, nom, 16) + ecrit(x + 65, y0 + 46, `n = ${n}, n_A = ${nA}`, 13, GRIS) + ecrit(x + 65, y0 - hA - 10, t, 15, ROUGE); };
-  let h = ecrit(450, 40, 'A = tumeur : proportion de A dans chaque groupe', 17) + barre(220, 'Contrôle (population 1)', 32, 19, '19/32 ≈ 0,59') + barre(550, 'Traitement (population 2)', 23, 21, '21/23 ≈ 0,91');
-  if (r.repondu) { const y = y0 - HB * 40 / 55; h += `<path d="M190 ${y.toFixed(1)}H710" stroke="${VERT}" stroke-width="3" stroke-dasharray="8 6"/>` + ecrit(450, y - 10, 'si H₀ : 40/55 ≈ 0,73', 15, VERT) + ecrit(450, y + 24, 'même proportion', 14, VERT); }
-  S.dessine(`<g>${h}</g>`);
-}
-function barresH(o) {
-  const R = APD.repere({ x: o.x, y: o.y, w: o.w, h: o.h, de: 16.4, a: 32.6, ymax: 0.25, grad: [17, 19, 21, 23, 25, 27, 29, 31], titre: o.titre ?? 'tumeurs dans le groupe Contrôle' });
-  return R.svg + R.barres(HYP, { largeur: o.w / 16.2 * 0.72, couleur: k => (o.queue && QUEUE(k) ? ROUGE : k === 19 ? ORANGE : '#86efac') })
-    + R.marque(19, { label: 'observé : 19', haut: o.h * 0.62, couleur: ORANGE }) + (o.queue ? R.texte(29.5, 0.2, 'rouge : tableaux au plus', `font-size="13" font-weight="800" fill="${ROUGE}"`) + R.texte(29.5, 0.175, 'aussi probables que 19', `font-size="13" font-weight="800" fill="${ROUGE}"`) : '');
-}
-function urne() {
-  let h = `<path d="M60 90h220v250a20 20 0 0 1 -20 20h-180a20 20 0 0 1 -20 -20z" fill="#f8fafc" stroke="${ENCRE}" stroke-width="3"/>`;
-  for (let k = 0; k < 55; k++) h += `<circle cx="${85 + (k % 8) * 24}" cy="${120 + Math.floor(k / 8) * 32}" r="9" fill="${k < 40 ? ROUGE : '#cbd5e1'}" stroke="#fff" stroke-width="1.5"/>`;
-  return h + ecrit(170, 70, '55 souris, dont 40 avec tumeur', 15) + ecrit(170, 386, 'on tire 32 souris (Contrôle) sans remise', 14, VERT);
-}
-function scHyper(S) {
-  S.dessine(`<g>${urne()}${D.fleche(300, 220, 360, 220, { couleur: VERT, ep: 4 })}${barresH({ x: 400, y: 60, w: 460, h: 250 })}${ecrit(630, 40, 'loi de n_A,1 sous H₀ : hypergéométrique', 15, VERT)}</g>`);
-}
-function scFisherR(S, r, saisie) {
-  S.dessine(`<g>${barresH({ x: 50, y: 70, w: 380, h: 230, queue: !saisie || r.repondu })}</g>`);
-  const lignes = saisie && !r.repondu ? ['> '] : ['> fisher.test(tab_souris)', ...S_FISHER];
-  return consoleR(S, { x: 460, y: 30, w: 430, taille: 12, lignes, surl: !saisie && r.repondu ? 4 : null }, saisie && r.anim);
-}
-function scBarnard(S, r) {
-  return consoleR(S, { x: 90, y: 30, w: 720, taille: 13, lignes: ['> # package Barnard absent ici : sortie recopiée du notebook', '> barnard.test(tab_souris[1,1], tab_souris[2,1],', '+              tab_souris[1,2], tab_souris[2,2])', ...S_BARNARD], surl: r.repondu ? 12 : null }, false);
-}
-function scQuatre(S, r) {
-  S.dessine(`<g>${echelleP([['khi-deux', 0.008726, '0,0087', BLEU], ['Yates', 0.02057, '0,0206', ORANGE], ['Fisher', 0.01304, '0,0130', VERT], ['Barnard', 0.00938447, '0,0094', VIOLET]], [[0.05, 'α = 5 %'], [0.01, 'α = 1 %']], { y0: 60, pas: 54 })}</g>`);
-  if (r.repondu) S.dessine(APD.tampon(450, 358, 'LE TEST SE CHOISIT AVANT', VERT));
-}
-async function scGamma(S, r) {
-  const T = tabY({ coin: 'mêmes marges' });
-  S.dessine(`<g>${T.cadre}${bords(T, TLY, TCY, 120)}${ecrit(455, 362, 'les marges ne disent rien du lien : ce sont les cases intérieures', 15, GRIS)}</g>`);
-  if (!r.repondu) { S.dessine(`<g>${OBSY.map((l, i) => l.map((_, j) => T.n(i, j, '?', { couleur: '#9aa6bd' })).join('')).join('')}</g>`); return; }
-  const libres = [], deduites = [];
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-    const libre = i < 3 && j < 3;
-    (libre ? libres : deduites).push(T.fond(i, j, libre ? '#bbf7d0' : '#e5e7eb') + T.n(i, j, libre ? 'libre' : 'déduite', { taille: 14, couleur: libre ? VERT : GRIS, dy: 5 }));
-  }
-  await montre(S, [...libres, deduites.join('')], r.anim, 200);
-}
-function scGammaSouris(S, r) {
-  const x0 = 34, pas = 52, yb = 230, E = 560;
-  let h = ecrit(450, 34, 'Exemple : Γ pour les souris, les 16 tableaux de marges 32, 23 / 40, 15', 16, VERT) + `<path d="M${x0 - 6} ${yb}H${x0 + 16 * pas}" stroke="#55607a" stroke-width="2"/>`;
-  HYP.forEach(([k, p], idx) => {
-    const x = x0 + idx * pas, hb = p > 0 ? Math.max(1.5, p * E) : 0, rouge = r.repondu && QUEUE(k);
-    h += `<rect x="${x + 6}" y="${(yb - hb).toFixed(1)}" width="38" height="${hb.toFixed(1)}" fill="${rouge ? ROUGE : k === 19 ? ORANGE : '#86efac'}"/>`;
-    const m = [[k, 32 - k], [40 - k, k - 17]];
-    h += `<rect x="${x + 1}" y="${yb + 10}" width="48" height="40" rx="4" fill="#fff" stroke="${k === 19 ? ORANGE : '#b9c4d8'}" stroke-width="${k === 19 ? 3 : 1.2}"/>`
-      + m.map((l, i) => l.map((v, j) => D.txt(x + 13 + j * 24, yb + 26 + i * 18, v, 'font-size="11" font-weight="700" fill="#1b2440"')).join('')).join('');
-  });
-  h += ecrit(x0 + 2 * pas + 25, yb - 70, 'observé', 13, ORANGE) + ecrit(450, 312, 'hauteur de la barre : P(γ), probabilité du tableau sous H₀', 15, GRIS);
-  if (r.repondu) h += ecrit(450, 348, 'rouge : les tableaux au plus aussi probables que l\'observé', 15, ROUGE) + ecrit(450, 374, 'somme des barres rouges = 0,01304, la p-valeur de fisher.test', 15, ROUGE);
-  S.dessine(`<g>${h}</g>`);
-}
-function scRemarques(S, r) {
-  const marches = '<path d="M0 0h20v-12h20v-10h20v-18h20v-24" fill="none" stroke="#2554c7" stroke-width="3"/><path d="M0 -50h90" stroke="#b42318" stroke-width="2" stroke-dasharray="5 4"/>';
-  S.dessine(`<g>${carte(40, 80, 260, 150, 'Exact', 'aucune approximation', VERT)}${carte(320, 80, 260, 150, 'Conservatif', 'niveau réel ≤ α (loi discrète)', BLEU, r.repondu)}${carte(600, 80, 260, 150, 'Grands effectifs', 'p-valeur par simulation', ORANGE)}
-    <g transform="translate(405 300)">${marches}</g>${ecrit(450, 332, 'les probabilités avancent par marches : on reste sous α', 14, GRIS)}${ecrit(510, 254, 'α', 14, ROUGE)}</g>`);
-}
-function scFFH(S, r, saisie) {
-  const lignes = saisie && !r.repondu ? ['> set.seed(123)', '> '] : ['> set.seed(123)', '> fisher.test(tab_yeux_cheveux,', '+             simulate.p.value = TRUE,', '+             B = 500000)', ...S_FFH];
-  const p = consoleR(S, { x: 40, y: 30, w: 820, taille: 13, lignes, surl: !saisie && r.repondu ? 0 : null }, saisie && r.anim);
-  S.dessine(`<g>${ecrit(450, 330, 'Γ contient environ 8,06 × 10²⁸³ tableaux : R en tire B = 500 000 au hasard', 16, VERT)}${!saisie || r.repondu ? ecrit(450, 362, '0,000168 < 0,05 : dépendance significative au risque 5 %', 16, ROUGE) : ''}</g>`);
-  return p;
-}
-function scCas4(S) {
-  const T = tab({ x: 70, y: 60, lw: 190, cw: 210, ch: 60, hh: 44, lignes: ['Cas 1 · pièces', 'Cas 2 · photos', 'Cas 3 · laminoir'], cols: ['khi-deux', 'Fisher-Freeman-Halton', 'décision à 5 %'], marges: false, coin: 'p-valeurs', taille: 19 });
-  const V = [['6,5 × 10⁻⁷', '2,4 × 10⁻⁷', 'association'], ['0,718', '0,733', 'H₀ conservée'], ['5,0 × 10⁻²⁹', '7,2 × 10⁻²⁴', 'association']];
-  let h = T.cadre;
-  V.forEach((l, i) => l.forEach((s, j) => { h += T.n(i, j, s, { couleur: j === 2 ? (i === 1 ? VERT : ROUGE) : ENCRE }); }));
-  h += mono(450, 330, 'fisher.test(exo1) · fisher.test(exo2) · fisher.test(exo3)', 14) + ecrit(450, 364, 'mêmes conclusions : les conditions du khi-deux étaient remplies', 15, VERT);
-  S.dessine(`<g>${h}</g>`);
-}
-function scArbre(S, anim) {
-  const b = (x, y, w, h, l1, l2, c) => `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="14" fill="#fff" stroke="${c}" stroke-width="3"/>` + ecrit(x, l2 ? y - 5 : y + 6, l1, 15, c) + (l2 ? mono(x, y + 17, l2, 12.5) : '');
-  return montre(S, [
-    b(450, 50, 440, 54, 'Effectifs théoriques ≥ 5 et n ≥ 50 ?', '', ENCRE),
-    D.fleche(360, 78, 220, 150, { couleur: VERT, label: 'oui' }) + b(190, 185, 330, 64, 'Khi-deux d\'indépendance', 'chisq.test(tab, correct = FALSE)', VERT),
-    D.fleche(540, 78, 640, 155, { couleur: ROUGE, label: 'non' }) + b(660, 185, 280, 54, 'Tous les c > 3 ?', '', ENCRE),
-    D.fleche(610, 213, 500, 285, { couleur: ORANGE, label: 'oui' }) + b(460, 318, 320, 64, 'Correction de Yates', 'chisq.test(tab, correct = TRUE)', ORANGE),
-    D.fleche(710, 213, 760, 285, { couleur: ROUGE, label: 'non' }) + b(760, 318, 240, 64, 'Test exact', 'fisher.test(tab)', ROUGE)
-      + D.txt(640, 378, '2 × 2 : aussi Barnard · grand tableau : simulate.p.value = TRUE', 'font-size="12.5" font-weight="700" fill="#55607a"')
-  ], anim, 350);
-}
+const V4 = { m1: 10.229566, m2: 12.065958, s2: 3.578787, t: -3.901535, p: 0.0002349834, q63: 1.998341, yt: -1.603932, ynu: 53.48147 };
+const PRELUDE4 = SRC_ALPHA;
+const deuxEch = (S, a, b, o) => Promise.all([
+  points(S, a, { de: o.de, a: o.a, grad: o.grad, y: 160, couleur: ROSE, titre: o.ta, moy: o.ma, anim: o.anim }),
+  points(S, b, { de: o.de, a: o.a, grad: o.grad, y: 335, couleur: BLEU, titre: o.tb, moy: o.mb, anim: o.anim })]);
+const EX61 = { de: 5, a: 17, grad: [6, 8, 10, 12, 14, 16], ta: 'x1 : 30 valeurs (set.seed(36))', tb: 'x2 : 35 valeurs', ma: [10.229566, 'm̂₁ = 10,23'], mb: [12.065958, 'm̂₂ = 12,07'] };
+const EX62 = { de: 2, a: 20, grad: [4, 8, 12, 16, 20], ta: 'x1 : 30 valeurs (set.seed(37), sd ≈ 2,2)', tb: 'x2 : 35 valeurs (sd ≈ 4,1)', ma: [9.733715, 'm̂₁ = 9,73'], mb: [11.003156, 'm̂₂ = 11,00'] };
+const stuLoi = (S, k, o) => loi(S, { f: stu(k), de: -6, a: 6, grad: [-6, -4, -2, 0, 2, 4, 6], titre: `valeurs de la statistique si H₀ est vraie : Student à ${APD.num(Math.round(k * 100) / 100)} ddl`, depuis: 0, ...o });
+const S6B_61 = 'set.seed(36)\nx1 <- rnorm(30, mean = 10, sd = 2)\nx2 <- rnorm(35, mean = 12, sd = 2)\n\n';
+const S6B_62 = 'set.seed(37)\nx1 <- rnorm(30, mean = 10, sd = 2)\nx2 <- rnorm(35, mean = 11, sd = 4)\n\n';
+const WELCH_NU = 'n1 <- length(x1)\nn2 <- length(x2)\ns1sq <- var(x1)\ns2sq <- var(x2)\n\n';
+const SORTIE_T = ['> t.test(x1, x2, alternative = "two.sided", var.equal = TRUE)', '', '    Two Sample t-test', '', 'data:  x1 and x2', 't = -3.9015, df = 63, p-value = 0.000235',
+  'alternative hypothesis: true difference in means is not equal to 0', '95 percent confidence interval:', ' -2.7769801 -0.8958041', 'sample estimates:', 'mean of x mean of y ', ' 10.22957  12.06596 '];
+const SORTIE_W = ['> t.test(x1, x2, alternative = "two.sided", var.equal = FALSE)', '', '    Welch Two Sample t-test', '', 'data:  x1 and x2', 't = -1.6039, df = 53.481, p-value = 0.1146',
+  'alternative hypothesis: true difference in means is not equal to 0'];
+
+const SCRIPT4 = [
+  [-1, 'alpha <- 0.05'],
+  [3, '# variances égales : set.seed(36) ; x1, x2 (sd = 2)'], [3, 't.test(x1, x2,'], [3, '       alternative = "two.sided",'], [3, '       var.equal = TRUE)'],
+  [4, '# ddl de Welch'], [4, 'nu <- (s1sq/n1 + s2sq/n2)^2 /'], [4, '      ((s1sq/n1)^2/(n1-1) + (s2sq/n2)^2/(n2-1))'],
+  [5, '# variances différentes : set.seed(37) ; x1 (sd = 2), x2 (sd = 4)'], [5, 't.test(x1, x2,'], [5, '       alternative = "two.sided",'], [5, '       var.equal = FALSE)']
+];
+const panneau4 = fabriquePanneau(SCRIPT4, [[1, 's2 (commune)', '3,58'], [2, 'ddl de Student', 'n₁ + n₂ − 2 = 63'], [3, 'Student', 't = −3,90 ; p = 0,000235'],
+  [4, 'ν (6.2)', '53,48'], [5, 'Welch', 'p = 0,1146']], 'Les tests', 'H₀ : m₁ = m₂ · α = 5 %');
 
 JEU.niveau('m6-n4', {
-  panneauTitre: 'Le dossier',
-  description: 'Un tableau aux effectifs théoriques trop petits, la loi hypergéométrique des souris, les tableaux de mêmes marges, puis l\'arbre de choix du test',
-  astuce: 'Lis « Le cours » avant de répondre. La règle du niveau : effectifs théoriques trop petits → test exact. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier4,
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRELUDE4 },
+  description: 'Deux échantillons sur deux axes avec leurs moyennes, puis la loi de Student avec la statistique et les zones de rejet',
+  astuce: 'Choisis le code dans les menus : il tourne pour de vrai dans R (▶ Exécuter, gratuit). Seul « Vérifier » compte. À droite, ton script se construit.',
+  panneau: panneau4,
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Nouveau tableau, celui du notebook : la couleur des <b>yeux</b> et la couleur des <b>cheveux</b> de 120 personnes. Y a-t-il une association ?
-        <p>Problème : avec 4 × 4 = 16 cases pour 120 personnes, beaucoup d'effectifs théoriques sont petits, et le khi-deux ne s'applique plus. Ta mission : découvrir les <b>tests exacts</b> (Fisher, Barnard, Fisher-Freeman-Halton), d'abord sur les souris, puis sur ce tableau.</p>`,
-      scene: (S, r) => scMissionY(S, r.anim) },
+      texte: `Deux populations normales indépendantes, de moyennes m₁ et m₂ et de <b>variances inconnues</b>. On veut savoir si leurs moyennes diffèrent :
+        ${APD.f('H<sub>0</sub> : m<sub>1</sub> = m<sub>2</sub> &nbsp; contre &nbsp; H<sub>1</sub> : m<sub>1</sub> ≠ m<sub>2</sub>, &nbsp; au risque α = 5 %')}
+        <p>Il faut distinguer deux situations selon les <b>variances</b> :</p>
+        <ul><li><b>égales</b> : test de <b>Student</b>. Exemple : <code>x1</code> (30 valeurs) et <code>x2</code> (35 valeurs) tirés dans R avec le même écart-type, 2 ;</li>
+        <li><b>différentes</b> : test de <b>Welch</b>. Exemple : un autre tirage, d'écarts-types 2 et 4.</li></ul>
+        <p>Ta mission : comprendre les deux tests, puis les faire avec <code>t.test</code>.</p>`,
+      scene: (S, r) => deuxEch(S, X1_36, X2_61, { ...EX61, anim: r.anim }) },
 
-    { titre: 'Quand le khi-deux ne s\'applique pas', source: 'S8 association · Fisher-Freeman-Halton (exemple)',
-      texte: 'On commence, comme toujours, par les effectifs théoriques.',
-      lecon: APD.r(['tab_yeux_cheveux <- matrix(c(14, 24, 5, 1,  3, 11, 3, 2,', '                             1, 6, 3, 3,  4, 17, 4, 19),', '  nrow = 4, byrow = TRUE, dimnames = list(',
-        '    Yeux = c("Marron", "Noisette", "Vert", "Bleu"),', '    Cheveux = c("Brun", "Châtain", "Roux", "Blond")))', 'chi_yeux_cheveux <- suppressWarnings(', '  chisq.test(tab_yeux_cheveux, correct = FALSE))', 'round(chi_yeux_cheveux$expected, 2)'], S_YEUX_EXP)
-        + '<p><b>Six</b> cases ont un effectif attendu inférieur ou égal à 5, dont <b>quatre</b> inférieur ou égal à 3 : les conditions du khi-deux ne sont pas remplies. Sans <code>suppressWarnings</code>, R préviendrait : <code>Chi-squared approximation may be incorrect</code>.</p>',
-      q: { p: 'Peut-on utiliser la correction de Yates sur ce tableau ?', colonne: true, o: [
-        ['Non : certains effectifs théoriques sont inférieurs à 3', true, 'Yates exige que tous les effectifs théoriques dépassent 3. Ici 2,38, 1,62, 2,71… : il faut une autre solution.'],
-        ['Oui : elle sert quand des effectifs théoriques sont sous 5', false, 'Seulement s\'ils restent tous au-dessus de 3. Ici, quatre cases sont à 3 ou moins.'],
-        ['Oui : R l\'applique par défaut', false, 'R ne l\'applique par défaut qu\'aux tableaux 2 × 2 ; et de toute façon, des effectifs sous 3 l\'excluent.']] },
-      scene: scExpY },
+    { titre: 'La variance commune',
+      cours: [
+        { texte: '<p>Si les deux variances sont égales (σ₁² = σ₂² = σ²), on estime cette variance commune avec <b>les deux échantillons à la fois</b> : une moyenne des deux variances estimées, pondérée par leurs degrés de liberté.</p>'
+            + APD.f(`σ̂² = ${APD.frac('(n<sub>1</sub> − 1) σ̂<sub>1</sub>² + (n<sub>2</sub> − 1) σ̂<sub>2</sub>²', 'n<sub>1</sub> + n<sub>2</sub> − 2')}`),
+          faire: 'Regarde les deux variances et leur moyenne pondérée.', action: { bascule: ['les deux variances', 'la variance commune'] },
+          apres: ['<p>Pour x1 et x2 : 30 et 35 valeurs, variances 4,01 et 3,21. Les poids sont n₁ − 1 = 29 et n₂ − 1 = 34.</p>',
+            '<p>σ̂² = (29 × 4,01 + 34 × 3,21) / 63 ≈ 3,58 : entre les deux, plus près de la variance de x2, qui a plus de valeurs.</p>'],
+          scene: (S, c) => { barres(S, [[4.007603, 'var(x1) · poids 29', ROSE, '4,01'], [3.213031, 'var(x2) · poids 34', BLEU, '3,21']], { echelle: 50, largeur: 200, x0: 120, x1: 780 });
+            if (c.choix === 1) S.dessine(`<path d="M120 ${330 - V4.s2 * 50}H780" stroke="${VERT}" stroke-width="3" stroke-dasharray="8 5"/>` + T(775, 330 - V4.s2 * 50 - 10, 'σ̂² = 3,58', 17, VERT, 'text-anchor="end"')); } }
+      ],
+      q: { p: 'Par quoi divise-t-on, dans la variance commune ?', colonne: true, o: [
+        ['Par n₁ + n₂ − 2 : la somme des poids (n₁ − 1) + (n₂ − 1).', true, 'Pour x1 et x2 : 29 + 34 = 63, et σ̂² ≈ 3,58.'],
+        ['Par n₁ + n₂ : le nombre total de valeurs.', false, 'Chaque variance pèse ses ddl, n − 1 : on divise par la somme des poids, n₁ + n₂ − 2.'],
+        ['Par 2 : c\'est la moyenne des deux variances.', false, 'Ce n\'est pas une moyenne simple : chaque variance est pondérée par ses ddl.']] },
+      scene: (S) => { barres(S, [[4.007603, 'var(x1)', ROSE, '4,01'], [3.213031, 'var(x2)', BLEU, '3,21']], { echelle: 50, largeur: 200, x0: 120, x1: 780 });
+        S.dessine(`<path d="M120 ${330 - V4.s2 * 50}H780" stroke="${VERT}" stroke-width="3" stroke-dasharray="8 5"/>` + T(775, 330 - V4.s2 * 50 - 10, 'σ̂² = 3,58', 17, VERT, 'text-anchor="end"')); } },
 
-    { titre: 'Les solutions', source: 'S8 association · remarque (difficultés) ; cellule 57',
-      texte: 'Le cours propose quatre issues quand les conditions manquent.',
-      lecon: '<ul><li>calculer la p-valeur <b>par simulation</b> : <code>simulate.p.value = TRUE</code> ;</li><li><b>fusionner</b> des modalités : mais cela change les variables testées et complique l\'interprétation ;</li>'
-        + '<li>la correction de <b>Yates</b>, si tous les effectifs théoriques dépassent 3 ;</li><li>un <b>test exact</b> : Fisher ou Barnard (2 × 2), Fisher-Freeman-Halton (plus de deux modalités).</li></ul>'
-        + APD.r(['chisq.test(tab_yeux_cheveux, simulate.p.value = TRUE)'], S_CHISIM)
-        + '<p>Une p-valeur simulée varie d\'une exécution à l\'autre (ici 2000 tirages). Remarque sur le notebook : son texte annonce 0,000500, sa cellule affiche 0,0009995 (valeur vérifiée en R). Même conclusion : dépendance significative à 5 %.</p>',
-      q: { p: 'Un tableau 2 × 2 a un effectif théorique de 1,8. Que faire ?', colonne: true, o: [
-        ['Un test exact : Fisher (ou Barnard)', true, 'Sous 3, Yates est exclu ; un test exact n\'a aucune condition sur les effectifs.'],
-        ['La correction de Yates', false, 'Yates demande que tous les effectifs théoriques dépassent 3 : 1,8 est trop petit.'],
-        ['Le khi-deux sans correction', false, 'Ses conditions (tous les c ≥ 5) ne sont pas remplies : l\'approximation ne vaut plus.'],
-        ['Fusionner les deux colonnes', false, 'Dans un 2 × 2, il ne resterait qu\'une colonne : plus rien à tester. Et fusionner change toujours les variables testées.']] },
-      scene: scSolutions },
+    { titre: 'Le test de Student',
+      cours: [
+        { texte: '<p>On compare l\'écart des moyennes estimées à ce qu\'il vaudrait par hasard. Pour un test bilatéral, la règle de décision est fondée sur :</p>'
+            + APD.f(`${APD.frac('|m̂<sub>1</sub> − m̂<sub>2</sub>|', `σ̂ ${APD.rac('1/n<sub>1</sub> + 1/n<sub>2</sub>')}`)}`)
+            + H.def('Théorème.', 'Si les deux populations sont normales, de même variance, et si H₀ : m₁ = m₂ est vraie, cette statistique (sans valeur absolue) suit la loi de <b>Student à n₁ + n₂ − 2</b> degrés de liberté.')
+            + '<p>σ̂ est la racine de la variance commune. On a estimé deux moyennes : on perd deux ddl.</p>',
+          faire: 'Regarde l\'écart des moyennes.', action: { bascule: ['les deux moyennes', 'la statistique'] },
+          apres: ['<p>10,23 et 12,07 : un écart de −1,84.</p>', '<p>Divisé par √3,58 × √(1/30 + 1/35) ≈ 0,47 : t ≈ −3,90, loin dans la queue de gauche de Student à 63 ddl.</p>'],
+          scene: (S, c) => c.choix === 1 ? stuLoi(S, 63, { stat: V4.t, statNom: 't = −3,90', rejet: [[-6, -V4.q63], [V4.q63, 6]] })
+            : deuxEch(S, X1_36, X2_61, EX61).then(() => S.dessine(D.fleche(70 + (V4.m1 - 5) / 12 * 760, 252, 70 + (V4.m2 - 5) / 12 * 760, 252, { couleur: VERT })
+              + T(70 + ((V4.m1 + V4.m2) / 2 - 5) / 12 * 760, 244, 'écart −1,84', 15, VERT))) }
+      ],
+      q: { p: 'Pour x1 (30 valeurs) et x2 (35 valeurs), variances supposées égales : combien de degrés de liberté pour la loi de Student ?', colonne: true, o: [
+        ['63 = n₁ + n₂ − 2', true, 'Deux moyennes estimées : on perd deux ddl.'],
+        ['65 = n₁ + n₂', false, 'Les deux moyennes sont estimées : on perd deux ddl, 63.'],
+        ['29 = n₁ − 1', false, 'Les deux échantillons comptent : n₁ + n₂ − 2 = 63.']] },
+      scene: (S) => stuLoi(S, 63, { stat: V4.t, statNom: 't = −3,90', rejet: [[-6, -V4.q63], [V4.q63, 6]], bornes: [[-V4.q63, '−2,00', ROUGE, 150, -30], [V4.q63, '2,00', ROUGE, 150, 30]] }) },
 
-    { titre: 'Le test exact de Fisher : le cadre', source: 'S8 association · test exact de Fisher',
-      texte: 'Retour aux souris, vues autrement : deux populations et une proportion.',
-      lecon: '<p><b>Cadre</b> : dans deux populations indépendantes, on observe un caractère qui peut prendre la modalité A. Les fréquences de A dans les deux populations sont les nombres inconnus π<sub>A,1</sub> et π<sub>A,2</sub>. On note n<sub>i</sub> la taille de l\'échantillon i et n<sub>A,i</sub> le nombre d\'individus de l\'échantillon i qui présentent A.</p>'
-        + APD.f('H<sub>0</sub> : π<sub>A,1</sub> = π<sub>A,2</sub> &nbsp; contre &nbsp; H<sub>1</sub> : π<sub>A,1</sub> ≠ π<sub>A,2</sub>')
-        + '<p><b>Conditions</b> : deux échantillons indépendants, formés de réalisations indépendantes ; n<sub>1</sub> et n<sub>2</sub> peuvent être différents. <b>Aucune condition sur les effectifs.</b></p>'
-        + '<p>Souris : A = tumeur ; population 1 = Contrôle (n<sub>1</sub> = 32, n<sub>A,1</sub> = 19) ; population 2 = Traitement (n<sub>2</sub> = 23, n<sub>A,2</sub> = 21). Le notebook écrit aussi H₀ : « X et Y indépendantes » : c\'est la même question.</p>',
-      q: { p: 'Pour les souris, que dit H₀ ?', colonne: true, o: [
-        ['La proportion de souris à tumeur est la même dans les deux groupes', true, 'π<sub>A,1</sub> = π<sub>A,2</sub> : la fumée ne changerait pas la fréquence des tumeurs. Les proportions observées (19/32 ≈ 0,59 et 21/23 ≈ 0,91) n\'en sont que des estimations.'],
-        ['19 = 21', false, '19 et 21 sont des effectifs observés. Une hypothèse porte sur les proportions inconnues des populations, π<sub>A,1</sub> et π<sub>A,2</sub>.'],
-        ['Les deux groupes ont la même taille', false, 'Les tailles n<sub>1</sub> = 32 et n<sub>2</sub> = 23 peuvent différer : le cours l\'autorise. H₀ porte sur les proportions de A.']] },
-      scene: scFisherCadre },
+    { titre: 'La fonction : t.test',
+      cours: [
+        { texte: '<p><code>t.test</code> compare aussi deux moyennes : on lui donne les deux échantillons. L\'argument <code>var.equal</code> dit ce qu\'on suppose des variances :</p>',
+          faire: 'Regarde les deux valeurs.', action: { bascule: ['var.equal = TRUE', 'var.equal = FALSE'] },
+          apres: ['<p>Variances supposées <b>égales</b> : variance commune et Student à n₁ + n₂ − 2 ddl.</p>', '<p>Variances <b>différentes</b> : le test de Welch (étape suivante).</p>'],
+          scene: (S, c) => S.dessine(carte(70, 60, 360, 270, 'var.equal = TRUE', ['variances égales', 'une variance commune', 'n₁ + n₂ − 2 ddl', ['Student', 17, ROSE]], { bord: ROSE, ep: c.choix === 0 ? 5 : 2, pas: 46 })
+            + carte(470, 60, 360, 270, 'var.equal = FALSE', ['variances différentes', 'chacun sa variance', 'ν ddl approchés', ['Welch', 17, BLEU]], { bord: BLEU, ep: c.choix === 1 ? 5 : 2, pas: 46 })) }
+      ],
+      q: { p: 'Test bilatéral de Student sur x1 et x2 (variances égales). Complète l\'appel.', r: {
+        depart: S6B_61 + '___(x1, x2,\n       alternative = ___,\n       var.equal = ___)',
+        choix: [
+          ['t.test', ['var.test', 'var.test compare les variances, pas les moyennes (et ignore var.equal). R trouverait p = 0,533.']],
+          ['"two.sided"', ['"less"', '"less" teste m₁ &lt; m₂ (p = 0,000117). Ici H₁ : m₁ ≠ m₂, bilatérale.'], ['"greater"', '"greater" teste m₁ &gt; m₂ (p = 0,99988). Ici H₁ est bilatérale.']],
+          ['TRUE', ['FALSE', 'FALSE fait Welch (df = 58,85, p = 0,000277). Les variances sont supposées égales : TRUE.']]
+        ],
+        indices: ['La fonction des moyennes ; H₁ bilatérale ; variances égales.', 't.test(x1, x2, alternative = "two.sided", var.equal = TRUE).'],
+        ex: 't = −3,90, df = 63, p = 0,000235 &lt; 0,05 : on rejette H₀, les moyennes diffèrent.' } },
+      scene: (S, r) => r.repondu ? console6(S, SORTIE_T, { taille: 13, ligne: 5, titre: 'Console R · t.test' }) : stuLoi(S, 63, { stat: V4.t, statNom: 't = −3,90' }) },
 
-    { titre: 'La loi hypergéométrique', source: 'S8 association · test exact de Fisher (statistique)',
-      texte: 'Sous H₀, on connaît exactement la loi du nombre de tumeurs du groupe Contrôle.',
-      lecon: '<p>Sous H₀, les 40 souris à tumeur sont réparties au hasard entre les deux groupes. Le nombre de tumeurs du groupe Contrôle, n<sub>A,1</sub>, est alors le nombre de « tumeurs » obtenues en tirant <b>32 souris sans remise</b> parmi 55, dont 40 ont une tumeur.</p>'
-        + H.def('Loi hypergéométrique :', 'la loi d\'un tirage sans remise (cours 2). Le notebook la note :')
-        + APD.f(`n<sub>A,1</sub> ∼ ℋ( n<sub>•</sub>, n<sub>1</sub>, ${APD.frac('n<sub>A,1</sub> + n<sub>A,2</sub>', 'n<sub>•</sub>')} ) = ℋ( 55, 32, ${APD.frac('40', '55')} )`)
-        + '<p>Cette loi est connue <b>exactement</b>, sans approximation par la loi du khi-deux : d\'où le mot « exact ».</p>',
-      q: { p: 'Pourquoi le test de Fisher n\'a-t-il pas de condition sur les effectifs ?', colonne: true, o: [
-        ['Il utilise la loi exacte du tableau sous H₀, pas une approximation', true, 'La loi du khi-deux n\'est qu\'une approximation, valable pour des effectifs assez grands. La loi hypergéométrique, elle, est exacte quelle que soit la taille.'],
-        ['Parce que les souris sont peu nombreuses', false, 'C\'est l\'inverse : peu d\'individus, c\'est justement le cas où le khi-deux devient douteux. Fisher n\'en souffre pas car sa loi est exacte.'],
-        ['Parce qu\'il corrige les écarts comme Yates', false, 'Fisher ne corrige rien : il calcule directement les probabilités des tableaux avec la loi hypergéométrique.']] },
-      scene: scHyper },
+    { titre: 'Variances différentes : Welch',
+      cours: [
+        { texte: '<p>Si les variances sont différentes, pas de variance commune : chaque échantillon garde la sienne. C\'est le test de <b>Welch</b> :</p>'
+            + APD.f(`T = ${APD.frac('m̂<sub>1</sub> − m̂<sub>2</sub>', APD.rac('σ̂<sub>1</sub>²/n<sub>1</sub> + σ̂<sub>2</sub>²/n<sub>2</sub>'))}`)
+            + '<p>Sous H₀, T suit à peu près une loi de Student, avec des ddl <b>approchés</b> ν (pas forcément entiers) :</p>'
+            + APD.f(`ν = ${APD.frac('(σ̂<sub>1</sub>²/n<sub>1</sub> + σ̂<sub>2</sub>²/n<sub>2</sub>)²', `${APD.frac('(σ̂<sub>1</sub>²/n<sub>1</sub>)²', 'n<sub>1</sub> − 1')} + ${APD.frac('(σ̂<sub>2</sub>²/n<sub>2</sub>)²', 'n<sub>2</sub> − 1')}`)}`)
+            + '<p>En R, sur x1 et x2 de l\'étape précédente :</p>',
+          faire: 'Exécute.', action: { r: S6B_61 + WELCH_NU + 'nu <- (s1sq/n1 + s2sq/n2)^2 /\n      ((s1sq/n1)^2/(n1-1) + (s2sq/n2)^2/(n2-1))\n\nnu', valeurs: ['nu'] },
+          apres: '<p>ν ≈ 58,85 : un peu moins que n₁ + n₂ − 2 = 63.</p>',
+          scene: (S, c) => { const v = vals(c.R, { nu: 58.84866 }); return c.fait ? stuLoi(S, v.nu, { anim: c.anim, nom: [3, 0.7, `ν = ${virg(v.nu, 2)}`] }) : deuxEch(S, X1_36, X2_61, EX61); } }
+      ],
+      q: { p: 'Autre tirage, d\'écarts-types très différents (2 et 4) : complète le calcul de ν.', r: {
+        depart: S6B_62 + WELCH_NU + 'nu <- (___)^2 /\n      ((s1sq/n1)^2/(___) + (s2sq/n2)^2/(n2-1))\n\nnu',
+        choix: [
+          ['s1sq/n1 + s2sq/n2', ['s1sq + s2sq', 'Chaque variance est divisée par la taille de son échantillon. Sans les n, R trouve ν ≈ 60 918, absurde.'],
+            ['sqrt(s1sq/n1 + s2sq/n2)', 'Pas de racine dans ν : on élève la somme au carré. R trouverait 85,4, plus que n₁ + n₂ − 2.']],
+          ['n1-1', ['n1', 'Chaque terme est divisé par les ddl de son échantillon, n₁ − 1. R trouverait 53,69.'], ['n2-1', 'Le terme de x1 va avec n₁ − 1, pas n₂ − 1. R trouverait 54,40.']]
+        ],
+        indices: ['En haut : la somme des variances divisées par leurs tailles, au carré. En bas : chaque terme sur ses ddl.', '(s1sq/n1 + s2sq/n2)^2 ; (n1-1).'],
+        valeurs: ['nu'],
+        ex: 'ν ≈ 53,48, bien moins que 63 : les variances sont très différentes.' } },
+      scene: (S, r) => { const nu = r.R.nu ?? (r.repondu ? V4.ynu : null);
+        return fini(nu) && nu < 500 ? stuLoi(S, nu, { nom: [3, 0.7, `ν = ${virg(nu, 2)}`] }) : deuxEch(S, Y1_37, Y2_37, EX62); } },
 
-    { titre: 'fisher.test dans R', source: 'S8 association · cellule 21',
-      texte: 'R calcule la p-valeur exacte.',
-      lecon: APD.r(['fisher.test(tab_souris)'], S_FISHER)
-        + '<p>On lit la <b>p-valeur</b> : 0,01304. C\'est la probabilité, sous H₀, des tableaux aussi anormaux ou plus anormaux que celui observé (barres rouges dans la scène). Les autres lignes (odds ratio, intervalle de confiance) ne sont pas commentées dans le cours.</p>',
-      q: { p: 'Quelle décision au risque α = 5 % ?', colonne: true, o: [
-        ['On rejette H₀ : 0,01304 &lt; 0,05, comme avec le khi-deux', true, 'Les proportions de tumeurs diffèrent significativement entre les deux groupes. Risque de première espèce : 5 %.'],
-        ['On conserve H₀ : 0.1438935 &gt; 0,05', false, '0.1438935 est l\'estimation de l\'« odds ratio », pas la p-valeur. La p-valeur est sur la ligne p-value.'],
-        ['On conserve H₀ : l\'intervalle 0.014 – 0.763 contient 0,05', false, 'On ne décide pas avec cet intervalle dans ce cours : on compare la p-valeur, 0,01304, à α.']] },
-      scene: (S, r) => scFisherR(S, r, false) },
+    { titre: 'La fonction : Welch',
+      cours: [
+        { texte: '<p>Avec <code>t.test</code>, c\'est <code>var.equal = FALSE</code> qui fait Welch. C\'est d\'ailleurs la <b>valeur par défaut</b> : sans var.equal, t.test fait Welch.</p>',
+          faire: 'Regarde les deux tirages.', action: { bascule: ['écarts-types 2 et 2', 'écarts-types 2 et 4'] },
+          apres: ['<p>Variances proches : Student (var.equal = TRUE) convient.</p>', '<p>Variances très différentes : Welch (var.equal = FALSE).</p>'],
+          scene: (S, c) => c.choix === 1 ? deuxEch(S, Y1_37, Y2_37, EX62) : deuxEch(S, X1_36, X2_61, EX61) }
+      ],
+      q: { p: 'Sur ce tirage (écarts-types 2 et 4), fais le test bilatéral de Welch.', r: {
+        depart: S6B_62 + '___(x1, x2,\n       alternative = "two.sided",\n       var.equal = ___)',
+        choix: [
+          ['t.test', ['var.test', 'var.test compare les variances (p = 0,00092), pas les moyennes.']],
+          ['FALSE', ['TRUE', 'TRUE fait Student, avec une variance commune (df = 63, p = 0,1296). Les variances diffèrent : FALSE.']]
+        ],
+        indices: ['La fonction des moyennes, avec des variances différentes.', 't.test(…, var.equal = FALSE).'],
+        ex: 't = −1,60, df = 53,481 (ton ν), p = 0,1146 &gt; 0,05 : on conserve H₀.' } },
+      scene: (S, r) => r.repondu ? console6(S, SORTIE_W, { taille: 13, y: 60, ligne: 5, titre: 'Console R · t.test' }) : deuxEch(S, Y1_37, Y2_37, EX62) },
 
-    { titre: 'À toi : le test de Fisher', source: 'S8 association · cellule 21',
-      texte: 'Tape l\'appel toi-même.',
-      lecon: '<p>La fonction s\'appelle <code>fisher.test</code> ; elle prend le tableau de contingence, ici <code>tab_souris</code>.</p>',
-      q: { p: 'Écris l\'appel qui lance le test exact de Fisher sur <code>tab_souris</code>.', saisie: {
-        verifier: APD.codeR(['fisher.test(tab_souris)', 'fisher.test(x = tab_souris)'], 'La forme : fisher.test(tableau).'),
-        aide: 'fisher.test(…)', essai: 'fisher.test(tab_souris)',
-        ex: 'R affiche p-value = 0.01304 : on rejette H₀ au risque 5 %.' } },
-      anim: true, scene: (S, r) => scFisherR(S, r, true) },
-
-    { titre: 'Le test exact de Barnard', source: 'S8 association · test exact de Barnard',
-      texte: 'Un autre test exact pour les 2 × 2.',
-      lecon: '<p>Mêmes hypothèses et mêmes conditions que le test de Fisher. Sa statistique est trop complexe pour être décrite dans le cours : un logiciel donne la p-valeur, et l\'on décide H₁ si p-valeur ≤ α, H₀ sinon. Pour les 2 × 2 : <code>BarnardTest()</code> (package DescTools), <code>barnard.test()</code> (package Barnard), <code>exact.test()</code> (package Exact).</p>'
-        + APD.r(['# package Barnard absent ici : sortie recopiée du notebook', 'barnard.test(tab_souris[1,1], tab_souris[2,1], tab_souris[1,2], tab_souris[2,2])'], S_BARNARD)
-        + '<p>Rappel du monde 3 : un test <b>unilatéral</b> (<i>one sided</i>) a une alternative orientée ; un test <b>bilatéral</b> (<i>two sided</i>), une alternative « ≠ ».</p>',
-      q: { p: 'Quelle p-valeur utiliser pour H₁ : π<sub>A,1</sub> ≠ π<sub>A,2</sub> ?', o: [
-        ['0.00938447 (Two sided)', true, 'H₁ dit « différentes », sans sens : test bilatéral. 0,0094 &lt; 0,05 : on rejette H₀, comme avec Fisher.'],
-        ['0.0052676 (One sided)', false, 'C\'est la p-valeur unilatérale, pour une alternative orientée. Ici H₁ est « ≠ » : bilatéral.'],
-        ['2.62262', false, '2.62262 est la statistique (Score statistic), pas une p-valeur.']] },
-      scene: scBarnard },
-
-    { titre: 'Quatre tests, quatre p-valeurs', source: 'S8 association · cellules 11, 21, 22, 38',
-      texte: 'Sur les mêmes souris, le notebook a obtenu quatre p-valeurs.',
-      lecon: H.table(['Test', 'p-valeur'], [['khi-deux sans correction', '0,0087'], ['khi-deux avec Yates', '0,0206'], ['Fisher exact', '0,0130'], ['Barnard (bilatéral)', '0,0094']])
-        + '<p>Elles diffèrent, et c\'est normal : ce sont quatre statistiques différentes. Le test se choisit <b>avant</b> de regarder les résultats, d\'après les conditions d\'application, pas d\'après la p-valeur qui arrange.</p>',
-      q: { p: 'Un étudiant lance les quatre tests et garde celui qui l\'arrange. Qu\'en penser ?', colonne: true, o: [
-        ['C\'est une faute : le test se choisit avant, d\'après les conditions', true, 'Choisir après coup revient à choisir sa conclusion : le risque α annoncé ne voudrait plus rien dire (comme au monde 3, où α est fixé avant).'],
-        ['C\'est permis, puisque les quatre tests sont valables', false, 'Ils ne sont pas valables partout (conditions), et en choisir un d\'après son résultat fausse le risque d\'erreur.'],
-        ['Il faut prendre la moyenne des quatre p-valeurs', false, 'Une moyenne de p-valeurs n\'est pas une p-valeur. On choisit un test, avant, et on lit sa p-valeur.']] },
-      scene: scQuatre },
-
-    { titre: 'Fisher-Freeman-Halton : les tableaux de mêmes marges', source: 'S8 association · Fisher-Freeman-Halton (contexte)',
-      texte: 'Et quand les variables ont plus de deux modalités, comme les yeux et les cheveux ?',
-      lecon: '<p>L\'extension du test exact de Fisher à des variables qui ont <b>plus de deux modalités</b> est due à G. H. Freeman et J. H. Halton (1951) : c\'est le test de <b>Fisher-Freeman-Halton</b>. X et Y sont qualitatives (ou quantitatives discrètes), avec h et k modalités.</p>'
-        + '<p>Les <b>marges</b> ne disent rien de la dépendance : elles décrivent X seule et Y seule. Ce sont les cases intérieures qui portent le lien.</p>'
-        + H.def('Γ (gamma) :', 'l\'ensemble des tableaux d\'entiers qui ont <b>les mêmes marges</b> que le tableau observé.')
-        + APD.f('hk − h − k + 1 = (h − 1)(k − 1)')
-        + '<p>Les marges étant fixées, la connaissance de (h − 1)(k − 1) cases détermine toutes les autres. Hypothèses : H₀ « X et Y indépendantes » contre H₁ « X et Y liées ». Le test sert aussi à comparer k pourcentages sur l populations.</p>',
-      q: { p: 'Pour le tableau yeux × cheveux (4 × 4), combien de cases suffisent à déterminer toutes les autres ?', saisie: {
-        verifier: APD.nombre(9, 0, 'Applique (h − 1)(k − 1) avec h = 4 et k = 4.'), aide: 'un nombre entier', essai: '9',
-        ex: '(4 − 1)(4 − 1) = 9. C\'est aussi le nombre de degrés de liberté du khi-deux pour ce tableau (df = 9 dans la sortie de chisq.test).' } },
-      anim: true, scene: scGamma },
-
-    { titre: 'La probabilité d\'un tableau', source: 'S8 association · Fisher-Freeman-Halton (statistique, décision)',
-      texte: 'Chaque tableau de Γ a une probabilité sous H₀. La p-valeur en découle.',
-      lecon: '<p>Sous H₀, la probabilité d\'obtenir un tableau γ de Γ suit une loi <b>hypergéométrique généralisée</b> (n! est la factorielle : 4! = 4 × 3 × 2 × 1) :</p>'
-        + APD.f(`P(γ) = ${APD.frac('∏<sub>i</sub> n<sub>i,•</sub>! × ∏<sub>j</sub> n<sub>•,j</sub>!', '( ∏<sub>i</sub> ∏<sub>j</sub> n<sub>i,j</sub>! ) × n!')}`)
-        + '<p>Le test additionne les probabilités des tableaux <b>aussi anormaux ou plus anormaux</b> que l\'observé :</p>'
-        + APD.f('p<sub>2</sub> = Σ<sub>D(γ) ≥ D(γ obs)</sub> P(γ)')
-        + `<p>avec D(γ) = −2 ln( K × P(γ) ), où K ne dépend que des marges et des dimensions : K = ${APD.frac('(2π)<sup>(h−1)(k−1)/2</sup>', 'N<sup>(hk−1)/2</sup>')} ∏<sub>i=1..h</sub> n<sub>i,•</sub><sup>(h−1)/2</sup> ∏<sub>j=1..k</sub> n<sub>•,j</sub><sup>(k−1)/2</sup>.</p>`
-        + '<p>À cause du −2 ln, un tableau est d\'autant plus « anormal » qu\'il est <b>peu probable</b> sous H₀. Région critique : les tableaux au moins aussi anormaux que l\'observé ; on rejette H₀ si p<sub>2</sub> ≤ α. Dans un 2 × 2, une seule case détermine tout et les tableaux se rangent naturellement par cette case ; au-delà, il n\'y a plus d\'ordre naturel, d\'où la fonction D. (Coquille du notebook : il écrit ∏<sub>j=1..h</sub> dans K ; il faut lire j = 1..k.)</p>',
-      q: { p: 'Pour ce test, un tableau est d\'autant plus « anormal » qu\'il est…', o: [
-        ['peu probable sous H₀', true, 'D(γ) = −2 ln(K × P(γ)) grandit quand P(γ) diminue. p₂ est donc la probabilité totale des tableaux au plus aussi probables que l\'observé.'],
-        ['très probable sous H₀', false, 'C\'est l\'inverse : un tableau très probable sous H₀ est un tableau « normal » quand X et Y sont indépendantes.'],
-        ['grand, avec beaucoup d\'individus', false, 'Tous les tableaux de Γ ont le même total n (mêmes marges). L\'anormalité ne dépend que de P(γ).']] },
-      scene: scGammaSouris },
-
-    { titre: 'Exact, mais conservatif', source: 'S8 association · Fisher-Freeman-Halton (remarques)',
-      texte: 'Trois remarques du cours sur ce test.',
-      lecon: '<ul><li><b>Exact</b> : aucune approximation n\'est utilisée pour calculer la p-valeur.</li><li>La loi est <b>discrète</b> : α est un niveau de signification <b>maximal</b>. Le niveau réel est d\'au plus α, parfois bien plus faible : le test est <b>conservatif</b>.</li>'
-        + '<li>Quand les effectifs sont grands, le calcul exact devient difficile : les logiciels calculent alors la p-valeur <b>par simulation</b>.</li></ul>',
-      q: { p: 'Que veut dire « test conservatif » ici ?', colonne: true, o: [
-        ['Son niveau réel peut être plus faible que α : il rejette H₀ à tort moins souvent qu\'annoncé', true, 'Avec une loi discrète, les probabilités avancent par marches : on ne peut pas toujours atteindre exactement α, on reste en dessous.'],
-        ['Il conserve toujours H₀', false, 'Il rejette H₀ quand p₂ ≤ α, comme tout test. Il est seulement prudent : son risque réel est au plus α.'],
-        ['Il n\'utilise aucune approximation', false, 'Ça, c\'est le sens du mot « exact ». « Conservatif » parle du niveau réel, au plus α.']] },
-      scene: scRemarques },
-
-    { titre: 'Les yeux et les cheveux', source: 'S8 association · cellules 55-56',
-      texte: 'Le notebook applique Fisher-Freeman-Halton au tableau 4 × 4.',
-      lecon: APD.r(['set.seed(123)', 'fisher.test(tab_yeux_cheveux,', '            simulate.p.value = TRUE,', '            B = 500000)'], S_FFH)
-        + '<p>Γ contient environ <b>8,06 × 10<sup>283</sup></b> tableaux : impossible de tous les examiner. R en tire <b>B = 500 000</b> au hasard et estime p<sub>2</sub> ; la p-valeur varie donc légèrement d\'une exécution à l\'autre. <code>set.seed(123)</code> fixe le hasard (cours 1).</p>'
-        + '<p>0,000168 &lt; 0,05 : dépendance significative au seuil de 5 % entre la couleur des yeux et celle des cheveux ; le risque associé est un risque de première espèce de 5 %. Remarque sur le notebook : son texte cite 0,000194, sa cellule affiche 0,000168 (valeur retrouvée en R avec set.seed(123)).</p>',
-      q: { p: 'Pourquoi écrire set.seed(123) avant fisher.test ?', colonne: true, o: [
-        ['Pour que la p-valeur simulée soit la même à chaque exécution', true, 'La simulation tire des tableaux au hasard : sans set.seed, chaque exécution donne une p-valeur un peu différente.'],
-        ['Pour fixer α', false, 'α n\'apparaît pas dans l\'appel : on compare ensuite la p-valeur à α soi-même.'],
-        ['Pour tirer 123 tableaux', false, 'Le nombre de tableaux tirés est B = 500000. 123 est seulement la « graine » du hasard.']] },
-      scene: (S, r) => scFFH(S, r, false) },
-
-    { titre: 'À toi : Fisher-Freeman-Halton', source: 'S8 association · cellule 55',
-      texte: 'Tape l\'appel qui simule la p-valeur.',
-      lecon: '<p>Les options : <code>simulate.p.value = TRUE</code> pour simuler, <code>B</code> pour le nombre de tableaux tirés. Le tableau s\'appelle <code>tab_yeux_cheveux</code>.</p>',
-      q: { p: 'Écris l\'appel <code>fisher.test</code> qui simule la p-valeur sur 500000 tableaux pour <code>tab_yeux_cheveux</code>.', saisie: {
-        verifier: APD.codeR(['fisher.test(tab_yeux_cheveux, simulate.p.value = TRUE, B = 500000)', 'fisher.test(tab_yeux_cheveux, simulate.p.value = TRUE, B = 5e5)',
-          'fisher.test(tab_yeux_cheveux, simulate.p.value = TRUE, B = 5e+05)', 'fisher.test(x = tab_yeux_cheveux, simulate.p.value = TRUE, B = 500000)'],
-        'La forme : fisher.test(tableau, simulate.p.value = TRUE, B = …).'),
-        aide: 'fisher.test(…)', essai: 'fisher.test(tab_yeux_cheveux, simulate.p.value = TRUE, B = 500000)',
-        ex: 'Après set.seed(123), R affiche p-value = 0.000168.' } },
-      anim: true, scene: (S, r) => scFFH(S, r, true) },
-
-    { titre: 'Cas 4 : refaire les exercices', source: 'S8 association · cas 4',
-      texte: 'Le notebook demande de reprendre les trois cas avec un test exact.',
-      lecon: APD.r(['fisher.test(exo1)$p.value', 'fisher.test(exo2)$p.value', 'fisher.test(exo3)$p.value'], ['[1] 2.399846e-07', '[1] 0.7333357', '[1] 7.209711e-24'])
-        + '<p>(Corrigé calculé en R : la cellule du notebook est vide.) Les décisions sont les mêmes qu\'avec le khi-deux : les conditions du khi-deux étaient remplies dans les trois cas.</p>',
-      q: { p: 'exo1 est un tableau 3 × 2. Quel test fait <code>fisher.test(exo1)</code> ?', o: [
-        ['Fisher-Freeman-Halton', true, 'Une variable a trois modalités (Court, Moyen, Long) : c\'est l\'extension de Freeman et Halton. fisher.test fait le test de Fisher sur un 2 × 2, Fisher-Freeman-Halton au-delà.'],
-        ['Le test exact de Fisher pour 2 × 2', false, 'Le tableau a 3 lignes : il dépasse le cadre 2 × 2 (deux populations, une modalité A).'],
-        ['Le test de Barnard', false, 'Barnard est une autre fonction (barnard.test), réservée aux 2 × 2.']] },
-      scene: scCas4 },
+    { titre: 'Student ou Welch ?',
+      cours: [
+        { texte: '<p>Les deux tests comparent deux moyennes. Ils diffèrent par ce qu\'ils supposent des variances.</p>',
+          faire: 'Compare.', action: { bascule: ['Student', 'Welch'] },
+          apres: ['<p>Variances <b>égales</b> : une variance commune, Student à n₁ + n₂ − 2 ddl. <code>var.equal = TRUE</code>.</p>',
+            '<p>Variances <b>différentes</b> : chacun sa variance, Student à ν ddl approchés. <code>var.equal = FALSE</code>, la valeur par défaut.</p>'],
+          scene: (S, c) => S.dessine(carte(70, 60, 360, 270, 'Student', ['variances égales', 'une variance commune', 'n₁ + n₂ − 2 ddl', ['var.equal = TRUE', 17, ROSE]], { bord: ROSE, ep: c.choix === 0 ? 5 : 2, pas: 46 })
+            + carte(470, 60, 360, 270, 'Welch', ['variances différentes', 'chacun sa variance', 'ν ddl approchés', ['var.equal = FALSE (défaut)', 17, BLEU]], { bord: BLEU, ep: c.choix === 1 ? 5 : 2, pas: 46 })) }
+      ],
+      q: { p: 'Que change <code>var.equal = TRUE</code> dans un appel de <code>t.test</code> à deux échantillons ?', colonne: true, o: [
+        ['R suppose les variances égales : une variance commune, estimée avec les deux échantillons, et n₁ + n₂ − 2 ddl.', true, 'C\'est le test de Student. Il suppose l\'égalité, il ne la vérifie pas.'],
+        ['R teste d\'abord si les variances sont égales, puis choisit le bon test.', false, 't.test ne teste rien sur les variances : il suppose ce qu\'on lui dit. Le test des variances, c\'est var.test (niveau suivant : dans quel ordre).'],
+        ['R suppose les variances connues.', false, 'Elles restent inconnues et estimées : c\'est pour cela que la loi est celle de Student.'],
+        ['Rien : TRUE est la valeur par défaut.', false, 'Par défaut, var.equal = FALSE : t.test fait Welch.']] },
+      scene: (S) => S.dessine(carte(70, 60, 360, 270, 'Student', ['variances égales', 'une variance commune', 'n₁ + n₂ − 2 ddl', ['var.equal = TRUE', 17, ROSE]], { bord: ROSE, ep: 2, pas: 46 })
+        + carte(470, 60, 360, 270, 'Welch', ['variances différentes', 'chacun sa variance', 'ν ddl approchés', ['var.equal = FALSE (défaut)', 17, BLEU]], { bord: BLEU, ep: 2, pas: 46 })) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu sais quoi faire quand le khi-deux ne s\'applique plus. L\'arbre résume le choix du test.'
-        + H.cle('effectifs théoriques trop petits → <b>test exact</b>, sans condition sur les effectifs. <b>Fisher</b> (2 × 2) : H₀ π<sub>A,1</sub> = π<sub>A,2</sub>, loi hypergéométrique, <code>fisher.test(tab)</code>. '
-          + '<b>Barnard</b> (2 × 2) : p-valeur donnée par un logiciel (<code>barnard.test</code>), bilatérale pour « ≠ ». <b>Fisher-Freeman-Halton</b> (plus de deux modalités) : tableaux de mêmes marges, p₂ = probabilité des tableaux au plus aussi probables que l\'observé ; '
-          + 'grand tableau : <code>set.seed(123)</code> puis <code>fisher.test(tab, simulate.p.value = TRUE, B = 500000)</code>. Le test se choisit avant, d\'après les conditions.'),
-      scene: (S, r) => scArbre(S, r.anim) }
+      texte: 'Tu sais comparer deux moyennes, à variances égales (Student) ou différentes (Welch).'
+        + H.cle('Variances égales : variance commune ((n₁ − 1) σ̂₁² + (n₂ − 1) σ̂₂²) / (n₁ + n₂ − 2), Student à <b>n₁ + n₂ − 2</b> ddl ; <code>t.test(x1, x2, alternative = "two.sided", var.equal = TRUE)</code>. '
+          + 'Variances différentes (Welch) : chacun sa variance, ddl approchés <code>nu &lt;- (s1sq/n1 + s2sq/n2)^2 / ((s1sq/n1)^2/(n1-1) + (s2sq/n2)^2/(n2-1))</code> ; '
+          + '<code>t.test(x1, x2, alternative = "two.sided", var.equal = FALSE)</code>, la <b>valeur par défaut</b>. Le niveau suivant dit comment décider si les variances sont égales.'),
+      scene: (S) => stuLoi(S, 63, { stat: V4.t, statNom: 't = −3,90', rejet: [[-6, -V4.q63], [V4.q63, 6]], bornes: [[-V4.q63, '−2,00', ROUGE, 150, -30], [V4.q63, '2,00', ROUGE, 150, 30]] }) }
+  ]
+});
+
+/* =====================================================================
+   m6-n5 · Quel test, dans quel ordre ?
+   Tout le code juste est celui des supports, tel quel.
+   Source : S7, exercice 5 (x_exo5, y_exo5, cellule 64 ; shapiro.test(x_exo5) et shapiro.test(y_exo5), cellules 65-66 ;
+   variance_test_exo5 <- var.test(…), cellule 69 ; mean_test_exo5 <- t.test(…, var.equal = FALSE, …), cellule 71, « conformément
+   à la démarche » car p = 0,01712) ; S7, exercices 1, 2, 4 (shapiro.test(exo1) : W = 0.95314, p = 0.1414 ; shapiro.test(data_exo2) :
+   W = 0.98654, p = 0.9562, « la normalité des données est donc acceptée au seuil de 5 % » ; shapiro.test(ech1), (ech2) ;
+   variance_test_exo5 <- var.test(ech1, ech2, …), cellule 53 ; mean_test_exo5 <- t.test(ech1, ech2, …), cellule 59) et la
+   remarque méthodologique (Welch directement ; tests multiples) ; S6b, partie 7 (synthèse).
+   Écarts : S7 ex. 5 annonce « deux échantillons de taille 10 » : x_exo5 et y_exo5 ont 40 valeurs. S7 ex. 4 applique Student
+   (var.equal = TRUE) alors que var.test donne p = 0,03662 &lt; 0,05 : ici la démarche est suivie, var.equal = FALSE (Welch), avec
+   les lignes du même exercice (var.equal = FALSE, comme à l'exercice 5).
+   Vérifié avec Rscript 4.6.1 : shapiro x_exo5 W = 0,95726, p = 0,1349 ; y_exo5 p = 0,5572 ; var.test(x_exo5, y_exo5) p = 0,01712
+   (F = 0,45939) ; Welch : t = 2,5664, df = 68,588, p = 0,01246 ; Student : p = 0,01218914 ; t.test(x_exo5) : p = 1,5e-50.
+   ech1 / ech2 : shapiro W = 0,98554, p = 0,9349 et p = 0,2555 ; var.test p = 0,03662 ; Welch t = 5,2809, df = 54,165,
+   p = 2,336e-06 ; Student p = 8,819095e-07 ; t.test(ech1) p = 3,3e-15.
+   ===================================================================== */
+const PRELUDE5 = [SRC_ALPHA, SRC_EXO1, SRC_ECH, SRC_XY5].join('\n');
+const EX5 = { de: 11.4, a: 16.8, grad: [12, 13, 14, 15, 16], ta: 'x_exo5 : 40 valeurs', tb: 'y_exo5 : 40 valeurs', ma: [14.7848, 'm̂₁ = 14,78'], mb: [14.18127, 'm̂₂ = 14,18'] };
+const VT5 = (a, b) => `variance_test_exo5 <- ___(\n  ${a},\n  ${b},\n  alternative = "two.sided",\n  ratio = 1,\n  conf.level = 0.95\n)\n\nvariance_test_exo5`;
+const MT5 = (a, b) => `mean_test_exo5 <- t.test(\n  ${a},\n  ${b},\n  alternative = "two.sided",\n  var.equal = ___,\n  conf.level = 0.95\n)\n\nmean_test_exo5`;
+
+/* la démarche : normalité → variances → moyennes (o.actif : 0, 1, 2 ; o.notes : un texte par case ; o.branche : 'student' | 'welch') */
+function chaine(S, o = {}) {
+  const cases = [['1. normalité', 'shapiro.test(x)'], ['2. variances', 'var.test(x, y)'], ['3. moyennes', 't.test(x, y, …)']];
+  let s = '';
+  cases.forEach(([t, code], i) => {
+    const x = 30 + i * 295, actif = o.actif === i;
+    s += `<rect x="${x}" y="30" width="250" height="125" rx="16" fill="${actif ? '#fdf2f8' : '#fff'}" stroke="${actif ? ROSE : '#d6deee'}" stroke-width="${actif ? 4 : 2}"/>`
+      + T(x + 125, 60, t, 16, actif ? ROSE : GRIS) + T(x + 125, 98, code, 15, ENCRE, D.MONO)
+      + (o.notes?.[i] ? T(x + 125, 136, o.notes[i], 14, VERT) : '');
+    if (i < 2) s += D.fleche(x + 254, 92, x + 291, 92, { couleur: GRIS });
+  });
+  const b = o.branche;
+  s += D.fleche(450, 158, 300, 222, { couleur: b === 'student' ? ROSE : '#b8c2d6' }) + D.fleche(460, 158, 610, 222, { couleur: b === 'welch' ? BLEU : '#b8c2d6' })
+    + carte(130, 228, 330, 140, 'p_var ≥ α : variances égales', ['var.equal = TRUE', ['test de Student', 16, ROSE]], { bord: b === 'student' ? ROSE : '#d6deee', ep: b === 'student' ? 4 : 2, pas: 40 })
+    + carte(480, 228, 330, 140, 'p_var &lt; α : variances différentes', ['var.equal = FALSE', ['test de Welch', 16, BLEU]], { bord: b === 'welch' ? BLEU : '#d6deee', ep: b === 'welch' ? 4 : 2, pas: 40 });
+  const g = S.dessine(`<g>${s}</g>`);
+  return o.anim ? S.apparait(g, 600) : g;
+}
+/* un axe des p-valeurs de 0 à 1, la zone p ≤ α en rouge */
+function axeP(S, o) {
+  const x = 80, w = 740, y = 230, X = p => x + p * w;
+  let s = `<rect x="${x}" y="${y - 30}" width="${0.05 * w}" height="30" fill="${ROUGE}" opacity=".35"/><path d="M${x} ${y}H${x + w}" stroke="${GRIS}" stroke-width="2.5"/>`
+    + [0, 0.05, 0.25, 0.5, 0.75, 1].map(v => `<path d="M${X(v)} ${y}v8" stroke="${GRIS}" stroke-width="2"/>` + T(X(v), y + 28, APD.num(v), 13, '#33415f')).join('')
+    + T(X(0.025), y - 42, 'α = 0,05', 14, ROUGE) + T(x + w / 2, y + 62, o.titre || 'p-valeur du test de Shapiro-Wilk', 15, GRIS);
+  if (fini(o.p)) s += `<path d="M${X(o.p)} ${y - 4}V${y - 110}" stroke="${o.couleur || VERT}" stroke-width="3.5"/>` + T(X(o.p) + 8, y - 116, o.label || `p = ${virg(o.p, 3)}`, 16, o.couleur || VERT, 'text-anchor="start"');
+  if (o.zone) s += `<rect x="${x}" y="${y - 90}" width="${0.05 * w}" height="86" fill="${ROUGE}" opacity=".25"/>` + T(x + 50, y - 100, o.zone, 16, ROUGE, 'text-anchor="start"');
+  if (o.verdict) s += T(x + w / 2, 70, o.verdict, 18, o.couleurVerdict || VERT);
+  return S.dessine(`<g>${s}</g>`);
+}
+
+const SCRIPT5 = [
+  [-1, 'alpha <- 0.05'], [-1, 'x_exo5 <- c(…) ; y_exo5 <- c(…)'],
+  [1, '# 1. Normalité de chaque échantillon'], [1, 'shapiro.test(x_exo5)'], [1, 'shapiro.test(y_exo5)'],
+  [3, '# 2. Égalité des variances'], [3, 'variance_test_exo5 <- var.test(x_exo5, y_exo5, alternative = "two.sided",'], [3, '  ratio = 1, conf.level = 0.95)'],
+  [3, '# 3. Les moyennes : p = 0,0171 < alpha → Welch'], [3, 'mean_test_exo5 <- t.test(x_exo5, y_exo5, alternative = "two.sided",'], [3, '  var.equal = FALSE, conf.level = 0.95)'],
+  [4, '# Résistances : shapiro.test(ech1), (ech2) → var.test → p = 0,0366 → Welch']
+];
+const panneau5 = fabriquePanneau(SCRIPT5, [[1, 'normalité', '0,135 et 0,557 : OK'], [3, 'variances', 'p = 0,0171 : différentes'], [3, 'moyennes (Welch)', 'p = 0,0125 : rejet'],
+  [4, 'ech1 / ech2', 'Welch : p = 2,3 × 10⁻⁶']], 'La démarche', 'normalité → variances → moyennes');
+
+JEU.niveau('m6-n5', {
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRELUDE5 },
+  description: 'La démarche en trois cases : normalité, variances, moyennes, avec la branche Student ou Welch',
+  astuce: 'Choisis le code dans les menus : il tourne pour de vrai dans R (▶ Exécuter, gratuit). Seul « Vérifier » compte. À droite, ton script se construit.',
+  panneau: panneau5,
+  etapes: [
+    { titre: 'La mission', anim: true,
+      texte: `Deux échantillons indépendants de <b>40 valeurs</b> chacun : <code>x_exo5</code> et <code>y_exo5</code>. On veut tester, au risque α = 5 % :
+        ${APD.f('H<sub>0</sub> : m<sub>1</sub> = m<sub>2</sub> &nbsp; contre &nbsp; H<sub>1</sub> : m<sub>1</sub> ≠ m<sub>2</sub>')}
+        <p>Mais quel test ? Les tests de ce monde supposent des <b>populations normales</b>, et le test des moyennes dépend des <b>variances</b>. D'où une démarche en trois temps :</p>
+        <ol><li>la normalité de chaque échantillon : <code>shapiro.test</code> ;</li><li>l'égalité des variances : <code>var.test</code> ;</li><li>les moyennes : <code>t.test</code>, Student ou Welch selon le 2.</li></ol>
+        <p>Ta mission : dérouler cette démarche dans R, dans le bon ordre.</p>`,
+      scene: (S, r) => chaine(S, { anim: r.anim }) },
+
+    { titre: 'La normalité : shapiro.test',
+      cours: [
+        { texte: '<p>Le <b>test de Shapiro-Wilk</b> teste la normalité d\'un échantillon :</p>'
+            + APD.f('H<sub>0</sub> : les données suivent une loi normale &nbsp; contre &nbsp; H<sub>1</sub> : elles n\'en suivent pas une')
+            + '<p>Dans R : <code>shapiro.test(x)</code>, <b>un seul</b> échantillon à la fois. Sa sortie donne une statistique W et une p-valeur. Exemple sur <code>exo1</code> :</p>',
+          faire: 'Exécute.', action: { r: 'shapiro.test(exo1)' },
+          apres: '<p>W = 0,953 et p = 0,141. On décide avec la p-valeur, comme pour les autres tests.</p>',
+          scene: (S, c) => c.fait ? console6(S, ['> shapiro.test(exo1)', '', '    Shapiro-Wilk normality test', '', 'data:  exo1', 'W = 0.95314, p-value = 0.1414'], { taille: 14, y: 70, ligne: 5, titre: 'Console R · shapiro.test' })
+            : chaine(S, { actif: 0 }) }
+      ],
+      q: { p: 'Étape 1 de la démarche : la normalité de x_exo5 et de y_exo5. Complète.', r: {
+        depart: '___(x_exo5)\nshapiro.test(y_exo5)',
+        choix: [
+          ['shapiro.test', ['var.test', 'var.test compare deux variances : avec un seul échantillon, R plante (« argument "y" is missing »).'],
+            ['t.test', 'Rappel : t.test(x) teste la moyenne μ = 0, pas la normalité. R trouve p ≈ 10⁻⁵⁰ : la réponse à une autre question.']]
+        ],
+        indices: ['Le test de normalité, un échantillon à la fois.', 'shapiro.test(x_exo5).'],
+        ex: 'p = 0,135 et 0,557, toutes deux &gt; 0,05 : on ne rejette la normalité pour aucun des deux. Les tests gaussiens sont permis.' } },
+      scene: (S, r) => chaine(S, { actif: 0, notes: [r.repondu ? 'p = 0,135 et 0,557' : ''] }) },
+
+    { titre: 'Lire Shapiro-Wilk',
+      cours: [
+        { texte: '<p>Attention au sens : ici, H₀ est ce qu\'on <b>espère</b> (la normalité). Une grande p-valeur est une bonne nouvelle.</p>',
+          faire: 'Regarde les deux cas.', action: { bascule: ['p &gt; α', 'p ≤ α'] },
+          apres: ['<p><b>p &gt; α</b> : on ne rejette pas H₀. La normalité est acceptée au seuil α : on peut appliquer les tests gaussiens (khi-deux, Fisher, Student, Welch). Exemple : x_exo5, p = 0,135.</p>',
+            '<p><b>p ≤ α</b> : on rejette H₀, les données ne sont pas normales. Les tests de ce monde ne s\'appliquent pas tels quels.</p>'],
+          scene: (S, c) => c.choix === 1 ? axeP(S, { zone: 'p ≤ 0,05 : normalité rejetée', verdict: 'on rejette la normalité : pas de test gaussien', couleurVerdict: ROUGE })
+            : axeP(S, { p: 0.1349278, label: 'x_exo5 : p = 0,135', verdict: 'normalité non rejetée : tests gaussiens permis' }) }
+      ],
+      q: { p: '<code>shapiro.test(data_exo2)</code> affiche <code>W = 0.98654, p-value = 0.9562</code>. Que conclure à 5 % ?', colonne: true, o: [
+        ['p = 0,9562 &gt; 0,05 : on ne rejette pas la normalité (acceptée au seuil de 5 %). Les tests gaussiens sont permis.', true, 'Grande p-valeur : rien ne s\'oppose à la normalité.'],
+        ['p est grand, donc on rejette la normalité.', false, 'On rejette H₀ (la normalité) quand p est petit, ≤ α. Ici p est grand.'],
+        ['W = 0,98654 est plus petit que 1 : les données ne sont pas normales.', false, 'On décide avec la p-valeur, pas avec W.']] },
+      scene: (S) => axeP(S, { p: 0.9562, label: 'p = 0,9562', couleur: VIOLET }) },
+
+    { titre: 'Variances, puis moyennes',
+      cours: [
+        { texte: '<p>Normalité acceptée ? On compare les variances avec <code>var.test</code>, et sa p-valeur choisit le test des moyennes.</p>',
+          faire: 'Regarde les deux branches.', action: { bascule: ['p ≥ α', 'p &lt; α'] },
+          apres: ['<p>On ne rejette pas l\'égalité des variances : variance commune, test de <b>Student</b>, <code>var.equal = TRUE</code>.</p>',
+            '<p>On rejette l\'égalité des variances : test de <b>Welch</b>, <code>var.equal = FALSE</code>.</p>'],
+          scene: (S, c) => chaine(S, { actif: c.choix == null ? 1 : 2, branche: c.choix === 1 ? 'welch' : 'student' }) }
+      ],
+      q: { p: 'Étapes 2 et 3 pour x_exo5 et y_exo5. Complète (var.test donnera p = 0,0171).', r: {
+        depart: VT5('x_exo5', 'y_exo5') + '\n' + MT5('x_exo5', 'y_exo5'),
+        choix: [
+          ['var.test', ['t.test', 'Au 2e temps, on compare les variances : t.test compare les moyennes (et ignore ratio).'],
+            ['shapiro.test', 'shapiro.test ne prend qu\'un échantillon, et teste la normalité (1er temps) : R plante (« unused argument »).']],
+          ['FALSE', ['TRUE', 'p = 0,0171 &lt; 0,05 : les variances diffèrent, il faut Welch. TRUE ferait Student (df = 78, p = 0,0122).']]
+        ],
+        indices: ['Le test de Fisher, puis : variances égales ou non ?', 'var.test(…) ; p &lt; α → var.equal = FALSE.'],
+        ex: 'p = 0,0171 &lt; 0,05 : variances différentes, donc Welch. t = 2,57, df = 68,59, p = 0,0125 &lt; 0,05 : on rejette H₀, les moyennes diffèrent (14,78 contre 14,18).' } },
+      scene: (S, r) => chaine(S, { actif: 2, branche: r.repondu ? 'welch' : null, notes: ['p = 0,135 et 0,557', r.repondu ? 'p = 0,0171' : '', r.repondu ? 'Welch : p = 0,0125' : ''] }) },
+
+    { titre: 'Toute la démarche',
+      cours: [
+        { texte: '<p>Cette démarche en trois temps est la démarche classique, celle qu\'on applique ici. Une remarque de méthode, pourtant : en pratique, on préfère souvent faire <b>Welch directement</b> (<code>var.equal = FALSE</code>, la valeur par défaut), plutôt que de choisir Student ou Welch après un pré-test des variances. La raison : enchaîner plusieurs tests pose le problème des <b>tests multiples</b>, qu\'on verra plus loin.</p>',
+          faire: 'Compare les deux façons.', action: { bascule: ['la démarche en 3 temps', 'Welch directement'] },
+          apres: ['<p>shapiro.test, puis var.test, puis t.test avec le bon var.equal. C\'est ce qu\'on demande ici.</p>',
+            '<p>shapiro.test, puis t.test avec <code>var.equal = FALSE</code> : Welch, sans pré-test des variances.</p>'],
+          scene: (S, c) => c.choix === 1
+            ? S.dessine(carte(60, 120, 330, 150, '1. normalité', ['shapiro.test(x)'], { mono: true }) + D.fleche(395, 195, 505, 195, { couleur: GRIS })
+              + carte(510, 120, 330, 150, '2. moyennes', ['t.test(x, y)', ['Welch, par défaut', 16, BLEU]], { mono: true, bord: BLEU, ep: 4 }))
+            : chaine(S, {}) }
+      ],
+      q: { p: 'Résistances <code>ech1</code> et <code>ech2</code>. Déroule toute la démarche (var.test donnera p = 0,0366).', r: {
+        depart: '___(ech1)\nshapiro.test(ech2)\n' + `variance_test_exo5 <- ___(\n  ech1, ech2,\n  alternative = "two.sided",\n  ratio = 1,\n  conf.level = 0.95\n)\n\nvariance_test_exo5\n` + MT5('ech1', 'ech2'),
+        choix: [
+          ['shapiro.test', ['var.test', 'var.test demande deux échantillons : R plante (« argument "y" is missing »).'],
+            ['t.test', 't.test(ech1) teste la moyenne μ = 0 : R trouve p ≈ 3 × 10⁻¹⁵, rien à voir avec la normalité.']],
+          ['var.test', ['t.test', 't.test compare les moyennes : sa p-valeur ne dit rien des variances.']],
+          ['FALSE', ['TRUE', 'p = 0,0366 &lt; 0,05 : on rejette l\'égalité des variances, la démarche donne Welch. TRUE ferait Student (p = 8,8 × 10⁻⁷).']]
+        ],
+        indices: ['Dans l\'ordre : normalité (un échantillon), variances (deux), moyennes (var.equal selon la p-valeur de var.test).', 'shapiro.test, var.test, puis var.equal = FALSE si p &lt; α.'],
+        ex: 'Normalité : p = 0,935 et 0,256, acceptée. Variances : p = 0,0366, différentes. Welch : t = 5,28, df = 54,17, p = 2,3 × 10⁻⁶ &lt; 0,05 : on rejette H₀, les moyennes diffèrent.' } },
+      scene: (S, r) => chaine(S, { actif: r.repondu ? 2 : 0, branche: r.repondu ? 'welch' : null,
+        notes: r.repondu ? ['p = 0,935 et 0,256', 'p = 0,0366', 'Welch : p = 2,3 × 10⁻⁶'] : [] }) },
+
+    { titre: 'Quel test ?',
+      cours: [
+        { texte: '<p>Tous les tests gaussiens, sur une ou deux populations normales :</p>',
+          faire: 'Choisis le nombre de populations.', action: { bascule: ['une population', 'deux populations'] },
+          apres: [H.table(['problème', 'loi', 'dans R'], [['moyenne, σ connu', 'normale', 'à la main (pnorm)'], ['moyenne, σ inconnu', 'Student', '<code>t.test(x, mu = …)</code>'],
+            ['variance, m connue', 'χ² à n ddl', 'ta fonction'], ['variance, m inconnue', 'χ² à n − 1 ddl', '<code>TeachingDemos::sigma.test(x, sigmasq = …)</code>']]),
+            H.table(['problème', 'loi', 'dans R'], [['deux variances', 'Fisher', '<code>var.test(x, y)</code>'], ['deux moyennes, variances égales', 'Student', '<code>t.test(x, y, var.equal = TRUE)</code>'],
+              ['deux moyennes, variances différentes', 'Welch', '<code>t.test(x, y, var.equal = FALSE)</code>']])],
+          scene: (S, c) => c.choix === 1
+            ? S.dessine(carte(40, 70, 260, 230, 'deux variances', ['Fisher', ['var.test(x, y)', 15, ROSE]], { pas: 50 }) + carte(320, 70, 260, 230, 'deux moyennes, σ² égales', ['Student', ['var.equal = TRUE', 15, ROSE]], { pas: 50 })
+              + carte(600, 70, 260, 230, 'deux moyennes, σ² ≠', ['Welch', ['var.equal = FALSE', 15, BLEU]], { pas: 50 }))
+            : S.dessine(carte(30, 70, 200, 230, 'moyenne, σ connu', ['normale'], { pas: 50 }) + carte(245, 70, 200, 230, 'moyenne, σ inconnu', ['Student', ['t.test', 15, ROSE]], { pas: 50 })
+              + carte(460, 70, 200, 230, 'variance, m connue', ['χ² à n ddl', ['ta fonction', 15, ROSE]], { pas: 50 }) + carte(675, 70, 200, 230, 'variance, m inconnue', ['χ² à n − 1', ['sigma.test', 15, ROSE]], { pas: 50 })) }
+      ],
+      q: { p: '<code>data_exo2</code> : 31 valeurs d\'une loi normale, de moyenne inconnue. L\'écart-type vaut-il 2 ? Quel appel ?', colonne: true, o: [
+        ['<code>TeachingDemos::sigma.test(data_exo2, sigmasq = 4)</code>', true, 'Une variance, m inconnue : sigma.test, avec σ₀² = 2² = 4.'],
+        ['<code>TeachingDemos::sigma.test(data_exo2, sigmasq = 2)</code>', false, 'sigmasq est une variance : un écart-type de 2 donne σ₀² = 4.'],
+        ['<code>t.test(data_exo2, mu = 2)</code>', false, 't.test teste une moyenne, pas un écart-type.'],
+        ['<code>test_variance_mu_connue(x = data_exo2, mu = mean(data_exo2), sigma0_carre = 4)</code>', false, 'La moyenne est inconnue : mean(data_exo2) est une estimation, et ta fonction garderait n ddl au lieu de n − 1.']] },
+      scene: (S) => S.dessine(carte(150, 90, 600, 200, 'data_exo2 : moyenne inconnue', ['l\'écart-type vaut-il 2 ?', ['une variance, m inconnue → ?', 17, ROSE]], { pas: 50 })) },
+
+    { titre: 'Mission accomplie', fin: true,
+      texte: 'Tu sais choisir le test et l\'ordre : normalité, variances, moyennes.'
+        + H.cle('1. Normalité de chaque échantillon : <code>shapiro.test(x_exo5)</code> (H₀ : loi normale ; p &gt; α : normalité acceptée). '
+          + '2. Variances : <code>variance_test_exo5 &lt;- var.test(x_exo5, y_exo5, alternative = "two.sided", ratio = 1, conf.level = 0.95)</code>. '
+          + '3. Moyennes : <code>t.test(…, var.equal = TRUE)</code> (Student) si p ≥ α, sinon <code>var.equal = FALSE</code> (Welch, le défaut). '
+          + 'Remarque : on fait souvent Welch directement, pour éviter d\'enchaîner les tests.'),
+      scene: (S) => chaine(S, { actif: 2, branche: 'welch', notes: ['p = 0,135 et 0,557', 'p = 0,0171', 'Welch : p = 0,0125'] }) }
   ]
 });
 })();

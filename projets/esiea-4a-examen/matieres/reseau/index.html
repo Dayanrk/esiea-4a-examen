@@ -3,24 +3,1678 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mission Réseau</title>
-<link rel="stylesheet" href="/plateforme/jeu/jeu.css">
+<title>Réseaux Informatiques 2 · tout le cours</title>
+<style>
+:root{
+  --encre:#1c2333; --gris:#5b6478; --trait:#d9dde6; --fond:#fbfaf7; --carte:#fff;
+  --bleu:#2554c7; --bleu-f:#e8eefc; --vert:#127a4a; --vert-f:#e5f5ec; --orange:#b45309; --orange-f:#fdf1e3;
+  --rouge:#b42318; --rouge-f:#fdecea; --violet:#6d28d9; --violet-f:#f1ebfd; --jaune-f:#fff8db;
+  --c1:#b45309; --c2:#0f766e; --c3:#6d28d9; --c4:#be185d;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:14px}
+body{margin:0;background:var(--fond);color:var(--encre);font:17px/1.62 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.page{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1260px;margin:0 auto}
+nav.toc{position:sticky;top:0;height:100vh;overflow:auto;padding:22px 14px 40px 20px;border-right:1px solid var(--trait);font-size:14px;line-height:1.45}
+nav.toc a{color:var(--encre);text-decoration:none;display:block;padding:2px 6px;border-radius:6px}
+nav.toc a:hover{background:var(--bleu-f)}
+nav.toc .ch{font-weight:750;margin-top:12px}
+nav.toc .ch.c1{color:var(--c1)} nav.toc .ch.c2{color:var(--c2)} nav.toc .ch.c3{color:var(--c3)} nav.toc .ch.c4{color:var(--c4)}
+nav.toc .s{padding-left:16px;color:var(--gris)}
+nav.toc .retour{font-weight:700;color:var(--bleu);margin-bottom:8px}
+main{padding:28px 44px 120px;max-width:960px}
+header.titre h1{font-size:34px;line-height:1.2;margin:0 0 6px}
+header.titre p{margin:4px 0;color:var(--gris)}
+h2.chap{font-size:28px;margin:70px 0 6px;padding:14px 18px;border-radius:12px;color:#fff}
+h2.chap small{display:block;font-size:15px;font-weight:500;opacity:.9}
+#ch1 h2.chap{background:var(--c1)} #ch2 h2.chap{background:var(--c2)} #ch3 h2.chap{background:var(--c3)} #ch4 h2.chap{background:var(--c4)}
+h3{font-size:22px;margin:44px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--trait)}
+#ch1 h3{border-color:#f3d9bd} #ch2 h3{border-color:#bfe3dd} #ch3 h3{border-color:#ddd0f7} #ch4 h3{border-color:#f5cde0}
+h4{font-size:18px;margin:26px 0 6px}
+p{margin:10px 0}
+ul,ol{margin:8px 0;padding-left:24px} li{margin:3px 0}
+code,.m{font-family:var(--mono);font-size:.9em;background:#eef0f4;border-radius:4px;padding:1px 5px}
+pre{font-family:var(--mono);font-size:14px;line-height:1.5;background:#1e2433;color:#e8ecf4;border-radius:10px;padding:14px 16px;overflow:auto;margin:12px 0}
+pre .c{color:#8fd19e} pre .k{color:#ffcf70} pre .h{color:#7cc4ff}
+table{border-collapse:collapse;margin:12px 0;width:100%;font-size:15px;background:var(--carte)}
+th,td{border:1px solid var(--trait);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:#f1f3f7;font-weight:700}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.box{border-radius:10px;padding:12px 16px;margin:16px 0;border-left:5px solid}
+.box>:first-child{margin-top:0} .box>:last-child{margin-bottom:0}
+.box .t{font-weight:800;display:block;margin-bottom:4px}
+.def{background:var(--bleu-f);border-color:var(--bleu)}
+.intu{background:var(--jaune-f);border-color:#d4a106}
+.ex{background:var(--vert-f);border-color:var(--vert)}
+.piege{background:var(--rouge-f);border-color:var(--rouge)}
+.ret{background:var(--violet-f);border-color:var(--violet)}
+.fig{margin:16px 0;text-align:center}
+.fig svg{max-width:100%;height:auto;background:#fff;border:1px solid var(--trait);border-radius:10px}
+.fig figcaption,.leg{font-size:14px;color:var(--gris);margin-top:4px}
+svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+/* en-têtes de protocole dessinés bit à bit : 32 colonnes */
+.hdr{display:grid;grid-template-columns:repeat(32,1fr);border:2px solid var(--encre);border-radius:6px;overflow:hidden;margin:12px 0 4px;font-size:13px;background:#fff}
+.hdr div{border:1px solid #9aa3b5;padding:6px 3px;text-align:center;line-height:1.25;display:flex;flex-direction:column;justify-content:center}
+.hdr div b{font-size:13.5px}
+.hdr div small{color:var(--gris);font-size:11.5px}
+.hdr .k{background:#ece6fb} .hdr .r{background:#dff3ee} .hdr .x{background:#e7e9ee;color:#666}
+.bits{display:grid;grid-template-columns:repeat(32,1fr);font-size:10px;color:var(--gris);text-align:center}
+.strip{display:flex;border:2px solid var(--encre);border-radius:6px;overflow:hidden;margin:12px 0;font-size:13px;background:#fff}
+.strip div{border-right:1px solid #9aa3b5;padding:7px 4px;text-align:center;line-height:1.25}
+.strip div:last-child{border-right:0}
+.strip small{display:block;color:var(--gris);font-size:11.5px}
+.pile{display:grid;gap:6px;margin:14px 0;font-size:14px}
+.pile .l{display:flex;gap:0;align-items:stretch}
+.pile .l>span{padding:6px 10px;border:1px solid #9aa3b5;text-align:center}
+.pile .nom{width:170px;border:0!important;text-align:right!important;font-weight:700;color:var(--gris)}
+.e-t{background:#e5d9fb}.e-ip{background:#ffe6c4}.e-tcp{background:#d3ecff}.e-d{background:#e7f6e7;flex:1}.e-fcs{background:#ffd9d5}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.duo>div{min-width:0}
+.k-ok{color:var(--vert);font-weight:700} .k-no{color:var(--rouge);font-weight:700}
+.hl{background:#fff2a8;border-radius:3px;padding:0 2px}
+.petit{font-size:14px;color:var(--gris)}
+hr.fin{border:0;border-top:2px dashed var(--trait);margin:60px 0 20px}
+@media (max-width:900px){
+  .page{display:block} nav.toc{position:static;height:auto;border-right:0;border-bottom:1px solid var(--trait)}
+  main{padding:20px 16px 80px} .duo{grid-template-columns:1fr} .pile .nom{width:90px}
+  .hdr{font-size:11px} .hdr div b{font-size:11px}
+}
+@media print{nav.toc{display:none}.page{display:block}h2.chap{break-before:page}}
+</style>
 </head>
 <body>
-<!-- La page est construite par le moteur commun (/plateforme/jeu/moteur.js). -->
-<script src="/plateforme/jeu/moteur.js"></script>
-<script src="/plateforme/jeu/examen.js"></script>
-<script src="matiere.js"></script>
-<script src="mondes/monde1.js"></script>
-<script src="mondes/monde1-transport.js"></script>
-<script src="mondes/monde2.js"></script>
-<script src="mondes/monde3.js"></script>
-<script src="mondes/monde4.js"></script>
-<!-- Examen final : une banque de questions par monde (format en tête de /plateforme/jeu/examen.js) -->
-<script src="examen/m1.js"></script>
-<script src="examen/m2.js"></script>
-<script src="examen/m3.js"></script>
-<script src="examen/m4.js"></script>
-<script>JEU.demarrer();</script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1c2333"/></marker>
+    <marker id="flb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2554c7"/></marker>
+    <marker id="flv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#127a4a"/></marker>
+    <marker id="flr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b42318"/></marker>
+  </defs>
+</svg>
+<div class="page">
+<nav class="toc" aria-label="Sommaire">
+  <a class="retour" href="../">← Matières</a>
+  <a class="ch c1" href="#ch1">1 · Rappels et couche transport</a>
+  <a class="s" href="#c1-modeles">Encapsulation, OSI, TCP/IP</a>
+  <a class="s" href="#c1-l2">Couche 2 : MAC, trame, switch</a>
+  <a class="s" href="#c1-l3">Couche 3 : IP, masque, calculs</a>
+  <a class="s" href="#c1-routage">Passerelle et routeur</a>
+  <a class="s" href="#c1-arp">Trame + paquet, ARP</a>
+  <a class="s" href="#c1-transport">Rôle de la couche transport</a>
+  <a class="s" href="#c1-tcp">TCP : connexion, en-tête</a>
+  <a class="s" href="#c1-fiab">TCP : fiabilité, fenêtre, MSS</a>
+  <a class="s" href="#c1-udp">UDP, ports, netstat</a>
+  <a class="ch c2" href="#ch2">2 · Couche application</a>
+  <a class="s" href="#c2-567">Couches 5, 6, 7</a>
+  <a class="s" href="#c2-archi">Architectures, protocoles, ports</a>
+  <a class="s" href="#c2-http">HTTP, HTTPS, messages</a>
+  <a class="s" href="#c2-cookies">Cookies, RGPD</a>
+  <a class="s" href="#c2-cache">Latence, proxy, GET conditionnel</a>
+  <a class="s" href="#c2-dns">DNS : hiérarchie</a>
+  <a class="s" href="#c2-dnsres">DNS : récursif ou itératif</a>
+  <a class="s" href="#c2-rr">DNS : enregistrements, message</a>
+  <a class="s" href="#c2-socket">Sockets UDP et TCP</a>
+  <a class="ch c3" href="#ch3">3 · Routage dynamique</a>
+  <a class="s" href="#c3-intro">Statique, dynamique, SDN</a>
+  <a class="s" href="#c3-proto">Familles de protocoles</a>
+  <a class="s" href="#c3-ls">État de liens en 5 étapes</a>
+  <a class="s" href="#c3-dij">Dijkstra pas à pas</a>
+  <a class="s" href="#c3-exo">Exercice R1…R5 corrigé</a>
+  <a class="s" href="#c3-metrique">Métrique, équilibrage</a>
+  <a class="s" href="#c3-ad">Distance administrative</a>
+  <a class="ch c4" href="#ch4">4 · NAT et IPv6</a>
+  <a class="s" href="#c4-nat">Pourquoi le NAT</a>
+  <a class="s" href="#c4-termes">Vocabulaire NAT</a>
+  <a class="s" href="#c4-pat">PAT dynamique</a>
+  <a class="s" href="#c4-types">NAT dynamique, statique, PAT statique</a>
+  <a class="s" href="#c4-v6">IPv6 : écrire une adresse</a>
+  <a class="s" href="#c4-types6">Types d'adresses IPv6</a>
+  <a class="s" href="#c4-config">Configuration, SLAAC, EUI-64</a>
+  <a class="s" href="#c4-entete">En-tête IPv6, multicast</a>
+  <a class="s" href="#c4-sousres">Sous-réseaux IPv6</a>
+  <a class="s" href="#c4-nd">Découverte de voisins (ND)</a>
+  <a class="ch" href="#fiche">Fiche finale : nombres et pièges</a>
+</nav>
+<main>
+<header class="titre">
+  <h1>Réseaux Informatiques 2 — tout le cours</h1>
+  <p>INF4032 · ESIEA 4A · les 4 chapitres en entier, sur une page, avec les exemples et les chiffres du cours.</p>
+  <p class="petit">Comment lire : les encadrés bleus sont les définitions, les jaunes l'intuition (pourquoi ça marche), les verts les exemples calculés, les rouges les pièges d'examen, les violets ce qu'il faut retenir.</p>
+</header>
+
+<!-- ===================================================== CHAPITRE 1 ===================================================== -->
+<section id="ch1">
+<h2 class="chap">Chapitre 1 — Rappels sur les réseaux et couche transport<small>Partie 1 : comment un message traverse un réseau · Partie 2 : TCP et UDP</small></h2>
+
+<h3 id="c1-modeles">1.1 Le réseau, l'encapsulation, les modèles OSI et TCP/IP</h3>
+
+<div class="box def"><span class="t">Réseau informatique</span>
+Un ensemble d'équipements communicants (appelés <b>hôtes</b>) capables d'échanger des données à l'aide de <b>protocoles</b> de communication et de matériel réseau.</div>
+
+<table>
+<tr><th colspan="2">Composants d'un réseau</th><th>Exemples</th></tr>
+<tr><td rowspan="3"><b>Matériel</b> (éléments physiques)</td><td>Dispositifs terminaux (ils émettent ou reçoivent)</td><td>PC, serveur, imprimante</td></tr>
+<tr><td>Dispositifs intermédiaires (ils relaient)</td><td>routeur, switch (commutateur), hub (concentrateur)</td></tr>
+<tr><td>Média (canal, support de communication)</td><td><b>guidé</b> : câble coaxial, paires torsadées, fibre optique · <b>non guidé</b> : sans fil</td></tr>
+<tr><td><b>Logiciel</b> (éléments abstraits)</td><td colspan="2">services et applications réseau</td></tr>
+</table>
+
+<h4>L'encapsulation : des enveloppes dans des enveloppes</h4>
+<p>Chaque couche ajoute <b>son en-tête</b> devant les données qu'elle reçoit de la couche du dessus (et la couche 2 ajoute aussi une <b>queue</b>, le FCS). À l'arrivée, chaque couche enlève son en-tête : c'est la <b>désencapsulation</b>.</p>
+<div class="pile">
+  <div class="l"><span class="nom">1. Données</span><span class="e-d">Données applicatives</span></div>
+  <div class="l"><span class="nom">2. Segment (couche 4)</span><span class="e-tcp">En-tête TCP/UDP</span><span class="e-d">Données applicatives</span></div>
+  <div class="l"><span class="nom">3. Paquet (couche 3)</span><span class="e-ip">En-tête IP</span><span class="e-tcp">En-tête TCP/UDP</span><span class="e-d">Données applicatives</span></div>
+  <div class="l"><span class="nom">4. Trame (couche 2)</span><span class="e-t">En-tête de trame</span><span class="e-ip">En-tête IP</span><span class="e-tcp">En-tête TCP/UDP</span><span class="e-d">Données applicatives</span><span class="e-fcs">FCS</span></div>
+  <div class="l"><span class="nom">5. Bits (couche 1)</span><span class="e-d" style="font-family:var(--mono);background:#f1f3f7">1010101011001110101010…</span></div>
+</div>
+<p>Le nom de l'unité de données (PDU) change avec la couche : <b>données → segment → paquet → trame → bits</b>. La trame fournit l'adresse physique (MAC) de la source et de la destination ; un message mal formaté n'est pas livré.</p>
+
+<h4>Les deux modèles</h4>
+<table>
+<tr><th>N°</th><th>Couche OSI</th><th>Rôle (à savoir par cœur)</th><th>TCP/IP</th><th>PDU</th></tr>
+<tr><td>7</td><td><b>Application</b></td><td>Interface humain–réseau ; point d'accès aux services et applications réseau</td><td rowspan="3">Application</td><td rowspan="3">données</td></tr>
+<tr><td>6</td><td><b>Présentation</b></td><td>Conversion, <b>chiffrement</b>, <b>compression</b> des données</td></tr>
+<tr><td>5</td><td><b>Session</b></td><td>Communication de bout en bout ; gestion des sessions (dialogues)</td></tr>
+<tr><td>4</td><td><b>Transport</b></td><td>Connexion de bout en bout ; <b>contrôle de flux</b> ; segmentation et réassemblage</td><td>Transport</td><td>segment</td></tr>
+<tr><td>3</td><td><b>Réseau</b></td><td>Adresses IP ; <b>routage</b> (choisir le chemin le plus efficace)</td><td>Internet</td><td>paquet</td></tr>
+<tr><td>2</td><td><b>Liaison de données</b></td><td>Transmission des trames avec les adresses MAC ; détection et correction d'erreurs</td><td rowspan="2">Accès réseau</td><td>trame</td></tr>
+<tr><td>1</td><td><b>Physique</b></td><td>Encodage du signal, câblage, transmission binaire</td><td>bits</td></tr>
+</table>
+<div class="box piege"><span class="t">Piège</span>Le modèle TCP/IP « classique » a <b>4 couches</b> (Application, Transport, Internet, Accès réseau) ; certaines sources le présentent en <b>5 couches</b> (l'accès réseau coupé en Liaison + Physique). Les couches 5, 6, 7 de l'OSI sont regroupées dans la seule couche Application de TCP/IP. Les couches 1 à 4 transportent (« data flow layers »), les couches 5 à 7 sont les « couches application ».</div>
+
+<h4>Couche 1 : transporter des bits</h4>
+<p>Son rôle est simple : <b>transporter les 0 et les 1 d'un point à un autre</b>. Elle ne lit pas le message et ne le comprend pas. Tout ce qui déplace physiquement des bits est de couche 1 : câble Ethernet (cuivre), fibre optique, câble coaxial, Wi-Fi (ondes radio), et les équipements <b>répéteur</b> (amplifie le signal), <b>hub</b> (répéteur multiport), <b>convertisseur de média</b>.</p>
+<div class="box def"><span class="t">Hub (concentrateur)</span>
+Un des plus anciens équipements réseau : relie plusieurs périphériques Ethernet, en général <b>4 à 16 ports</b>, bande passante <b>10 à 100 Mbit/s</b>. Il <b>recopie chaque trame reçue vers tous les ports</b>, sans distinction : il ne peut ni cibler ni exclure. Conséquence : tous les appareils reçoivent des trames qui ne leur sont pas destinées et doivent les traiter pour rien.</div>
+
+<h3 id="c1-l2">1.2 Couche 2 : adresses MAC, trame Ethernet, switch</h3>
+
+<div class="box intu"><span class="t">Intuition : saut par saut (hop to hop)</span>
+La couche 2 ne connaît pas la destination finale. Son seul travail : amener la trame <b>jusqu'au prochain équipement</b> directement connecté. Comme un facteur qui ne fait qu'une rue : au bout de la rue, un autre facteur reprend le colis. D'où la question : comment trouver le chemin vers une destination située à plusieurs réseaux de distance ? Réponse : c'est le rôle de la couche 3.</div>
+
+<h4>L'adresse MAC</h4>
+<ul>
+<li><b>48 bits</b>, écrits en <b>12 chiffres hexadécimaux</b>, séparés par <code>-</code>, <code>:</code> ou <code>.</code> : <code>00-60-2F-3A-07-BC</code>, <code>00:60:2f:3a:07:bc</code>, <code>0060.2f3a.07bc</code>.</li>
+<li>C'est l'adresse <b>de la carte réseau</b> (NIC) elle-même ; une par interface, unique.</li>
+<li><b>OUI</b> (Organizationally Unique Identifier) : les <b>3 premiers octets</b> (24 bits), attribués au fabricant par l'<b>IEEE</b>. Les <b>3 derniers octets</b> : un numéro unique choisi par le fabricant parmi ses cartes. Deux règles IEEE : toutes les MAC d'un fabricant commencent par son OUI ; deux MAC avec le même OUI diffèrent dans les 3 derniers octets.</li>
+<li>Pourquoi des MAC ? Sur un support partagé, tout le monde reçoit chaque trame ; l'adresse MAC permet à chaque carte de savoir si la trame est pour elle sans la traiter entièrement.</li>
+</ul>
+
+<h4>La trame Ethernet 802.3</h4>
+<div class="strip">
+  <div style="flex:7;background:#f1f3f7">Préambule<small>7 octets</small></div>
+  <div style="flex:2;background:#f1f3f7">SFD<small>1</small></div>
+  <div style="flex:6" class="">MAC destination<small>6 octets</small></div>
+  <div style="flex:6">MAC source<small>6 octets</small></div>
+  <div style="flex:3">Type / longueur<small>2</small></div>
+  <div style="flex:14;background:#e7f6e7">Données (le paquet)<small>46 à 1500 octets</small></div>
+  <div style="flex:4;background:#ffd9d5">FCS<small>4 octets</small></div>
+</div>
+<ul>
+<li><b>Préambule</b> : 7 octets de 0 et 1 alternés, pour réveiller et synchroniser le récepteur.</li>
+<li><b>SFD</b> (Start Frame Delimiter) : 1 octet <code>10101011</code>, marque le début de la trame (dernière chance de synchronisation ; les 2 derniers bits sont <code>11</code>).</li>
+<li><b>MAC destination</b> puis <b>MAC source</b> (la destination d'abord : la carte peut décider tout de suite si la trame est pour elle).</li>
+<li><b>Longueur / type</b> : petite valeur → longueur du champ de données ; valeur ≥ 1536 (0x0600) → <b>type</b> du PDU encapsulé (0x0800 = IPv4, 0x0806 = ARP, 0x86DD = IPv6). <span class="petit">Le cours écrit « inférieur à 1518 → longueur » ; la norme dit ≤ 1500.</span></li>
+<li><b>FCS</b> (Frame Check Sequence) : un <b>CRC de 4 octets</b> qui détecte une trame corrompue côté récepteur.</li>
+<li>Taille d'une trame : <b>minimum 64 octets, maximum 1518 octets</b>, <b>préambule non compté</b>. Moins de 64 : <b>fragment de collision</b> (trame « avorton », runt). Plus de 1518 : trame <b>jumbo</b> ou <b>baby giant</b>. Hors limites → le récepteur <b>abandonne</b> la trame.</li>
+</ul>
+<div class="box ex"><span class="t">Calcul : d'où viennent 64 et 1518 ?</span>
+En-tête 6 + 6 + 2 = 14 octets, FCS 4 octets, donc 18 octets d'emballage.<br>
+Maximum : 18 + 1500 octets de données = <b>1518</b>. Minimum : 64 − 18 = <b>46</b> octets de données au moins (on complète si le paquet est plus petit).</div>
+
+<h4>Destination d'une trame et réaction d'un terminal</h4>
+<table>
+<tr><th>Mode</th><th>MAC de destination</th></tr>
+<tr><td><b>Broadcast</b> (diffusion)</td><td><code>FF-FF-FF-FF-FF-FF</code> : tout le réseau local</td></tr>
+<tr><td><b>Unicast</b>, destination sur le réseau local</td><td>la MAC du dispositif final</td></tr>
+<tr><td><b>Unicast</b>, destination sur un réseau distant</td><td>la MAC de la <b>passerelle par défaut</b> (le routeur)</td></tr>
+</table>
+<p>Quand un terminal reçoit une trame : broadcast → il <b>accepte</b>, désencapsule, récupère le paquet. Unicast avec MAC destination = la sienne → il accepte ; MAC destination ≠ la sienne → il <b>rejette</b> la trame.</p>
+
+<h4>Le switch (commutateur) et sa table MAC</h4>
+<div class="box def"><span class="t">Switch</span>
+Dispositif intermédiaire de <b>couche 2</b> : il décide où envoyer chaque trame <b>uniquement à partir des adresses MAC</b>, grâce à sa <b>table d'adresses MAC</b> (aussi appelée table <b>CAM</b>, Content Addressable Memory) qui associe « MAC → numéro de port ».</div>
+<p>Pour chaque trame, deux étapes, toujours dans cet ordre :</p>
+<table>
+<tr><th>Étape 1 — Apprentissage : on lit la MAC <u>source</u></th><th>Étape 2 — Transfert : on lit la MAC <u>destination</u></th></tr>
+<tr><td>
+<ul><li>Déjà dans la table → le switch <b>remet à zéro la minuterie</b> de l'entrée (rafraîchissement).</li>
+<li>Absente → le switch <b>ajoute</b> « MAC source → port d'arrivée ».</li></ul></td>
+<td><ul><li><b>Broadcast</b> → envoie la trame sur <b>tous les ports sauf le port d'arrivée</b>.</li>
+<li><b>Unicast connue</b> dans la table → envoie sur <b>le seul port indiqué</b>.</li>
+<li><b>Unicast inconnue</b> → envoie sur <b>tous les ports sauf le port d'arrivée</b> (inondation).</li></ul></td></tr>
+</table>
+<div class="box ex"><span class="t">Exemple : un switch qui démarre à vide</span>
+A (<code>aaaa.aaaa.aaaa</code>, 10.10.10.10) sur le port 1, B (<code>bbbb.bbbb.bbbb</code>, 10.10.10.20) sur le port 2, C (<code>cccc.cccc.cccc</code>, 10.10.10.30) sur le port 3.
+<table>
+<tr><th>Trame</th><th>Apprentissage</th><th>Table après</th><th>Transfert</th></tr>
+<tr><td>A → B</td><td>aaaa absent : ajout aaaa→1</td><td>aaaa:1</td><td>bbbb inconnue → ports 2 et 3</td></tr>
+<tr><td>B → A</td><td>bbbb absent : ajout bbbb→2</td><td>aaaa:1, bbbb:2</td><td>aaaa connue → port 1 seulement</td></tr>
+<tr><td>C → broadcast</td><td>ajout cccc→3</td><td>aaaa:1, bbbb:2, cccc:3</td><td>broadcast → ports 1 et 2</td></tr>
+<tr><td>A → C</td><td>aaaa présent : minuterie remise à zéro</td><td>inchangée</td><td>cccc connue → port 3</td></tr>
+</table>
+C reçoit la première trame A → B mais la rejette (MAC destination ≠ la sienne). Plus le switch apprend, moins il inonde : c'est toute la différence avec un hub.</div>
+
+<h3 id="c1-l3">1.3 Couche 3 : de bout en bout, le paquet IPv4, l'adresse IP</h3>
+
+<div class="box intu"><span class="t">Intuition : pourquoi deux adresses (IP et MAC) ?</span>
+L'adresse <b>IP</b> dit <b>où aller</b> (la destination finale, adresse logique) ; elle reste <b>la même de bout en bout</b>. L'adresse <b>MAC</b> dit <b>comment aller maintenant</b> (le prochain saut, adresse physique) ; elle <b>change à chaque saut</b>. Comme une lettre : l'adresse du destinataire sur l'enveloppe ne change pas, mais chaque camion de la Poste a un trajet différent.</div>
+<table>
+<tr><th></th><th>Adresse IP (couche 3)</th><th>Adresse MAC (couche 2)</th></tr>
+<tr><td>Le long du trajet</td><td>reste la même de bout en bout</td><td>change à chaque saut</td></tr>
+<tr><td>Identifie</td><td>la source et la destination finales</td><td>l'émetteur et le récepteur du lien local</td></tr>
+<tr><td>Utilisée par</td><td>les routeurs, pour le routage</td><td>la livraison sur le lien physique</td></tr>
+<tr><td>Permet</td><td>la communication entre réseaux</td><td>la communication sur le même lien</td></tr>
+</table>
+<div class="box ex"><span class="t">Exemple : PC-A (192.168.1.10) envoie à PC-B (172.16.1.20) à travers 3 routeurs</span>
+Dans les 4 trames successives (LAN 1, réseau 2, réseau 3, LAN 4), l'en-tête IP est <b>identique</b> : source 192.168.1.10, destination 172.16.1.20. À chaque routeur : il retire l'en-tête de couche 2, lit l'IP, puis met un <b>nouvel en-tête de couche 2</b> avec <b>sa</b> MAC de sortie en source et la MAC du prochain saut en destination. PC-B retire l'en-tête de couche 2, l'en-tête de couche 3, et remet les données à l'application.</div>
+
+<h4>L'en-tête IPv4 (20 octets sans options)</h4>
+<div class="bits"><span style="grid-column:span 8">0 … 7</span><span style="grid-column:span 8">8 … 15</span><span style="grid-column:span 8">16 … 23</span><span style="grid-column:span 8">24 … 31</span></div>
+<div class="hdr">
+ <div style="grid-column:span 4"><b>Version</b><small>4 bits</small></div><div style="grid-column:span 4" class="x"><b>IHL</b><small>long. en-tête</small></div><div style="grid-column:span 8"><b>DS</b> (ex-ToS)<small>8 bits</small></div><div style="grid-column:span 16"><b>Longueur totale</b><small>16 bits</small></div>
+ <div style="grid-column:span 16" class="x"><b>Identification</b></div><div style="grid-column:span 3" class="x"><b>Indic.</b><small>flags</small></div><div style="grid-column:span 13" class="x"><b>Décalage de fragment</b></div>
+ <div style="grid-column:span 8"><b>TTL</b><small>8 bits</small></div><div style="grid-column:span 8"><b>Protocole</b><small>8 bits</small></div><div style="grid-column:span 16" class="x"><b>Somme de contrôle de l'en-tête</b></div>
+ <div style="grid-column:span 32" class="k"><b>Adresse IP source</b><small>32 bits</small></div>
+ <div style="grid-column:span 32" class="k"><b>Adresse IP de destination</b><small>32 bits</small></div>
+ <div style="grid-column:span 24" class="x"><b>Options</b></div><div style="grid-column:span 8" class="x"><b>Remplissage</b></div>
+</div>
+<ul>
+<li><b>Version</b> : 4 bits valant <code>0100</code> (= 4).</li>
+<li><b>Services différenciés (DS)</b>, anciennement <b>Type of Service (ToS)</b> : 8 bits, la <b>priorité</b> du paquet.</li>
+<li><b>TTL</b> (Time To Live) : 8 bits qui limitent la durée de vie. L'émetteur fixe la valeur initiale ; <b>chaque routeur la diminue de 1</b> ; à <b>0</b>, le routeur <b>rejette</b> le paquet (ce qui empêche un paquet de tourner en boucle à l'infini).</li>
+<li><b>Protocole</b> : ce que transporte le paquet, pour le remettre au bon protocole du dessus : <b>ICMP = 1, TCP = 6, UDP = 17</b>.</li>
+<li><b>Adresses source et destination</b> : 32 bits chacune.</li>
+<li>Longueur de l'en-tête, longueur totale, somme de contrôle : identifier et valider le paquet. Identification, indicateurs, décalage de fragment : suivre un paquet <b>fragmenté</b>. Options, remplissage : rarement utilisés.</li>
+</ul>
+<p>Envoi d'un paquet : l'adresse <b>source</b> est <b>toujours l'adresse unicast</b> de l'hôte qui envoie ; la destination peut être unicast ou broadcast. Réception par un terminal : broadcast → accepté ; IP destination = la sienne → accepté ; sinon → rejeté.</p>
+
+<h4>L'adresse IPv4, le masque, l'adresse réseau</h4>
+<ul>
+<li>Une adresse IPv4 = <b>32 bits</b>, écrits en <b>4 octets</b> décimaux séparés par des points (notation décimale à points).</li>
+<li>Elle a une <b>partie réseau</b> (identique pour tous les hôtes du même réseau) et une <b>partie hôte</b> (unique dans le réseau). C'est le <b>masque de sous-réseau</b> qui dit où est la frontière.</li>
+<li>Le <b>masque</b> = une suite de 1 (partie réseau) puis une suite de 0 (partie hôte). <b>Longueur de préfixe</b> = nombre de 1, écrite après une barre oblique : <code>/24</code> = 255.255.255.0.</li>
+<li><b>Adresse réseau</b> = ET logique (AND) bit à bit entre l'adresse et le masque (partie hôte tout à 0).</li>
+<li><b>Première adresse hôte</b> : partie hôte = 0…01 ; <b>dernière</b> : 1…10 ; <b>diffusion</b> (broadcast) : partie hôte tout à 1.</li>
+<li>Nombre d'adresses = 2<sup>h</sup> (h = bits d'hôte) ; nombre d'<b>hôtes utilisables</b> = 2<sup>h</sup> − 2 (on enlève l'adresse réseau et la diffusion).</li>
+</ul>
+<div class="box ex"><span class="t">Exemple complet : 192.168.10.10/23</span>
+/23 → 23 bits réseau, 32 − 23 = 9 bits hôte. La frontière tombe <b>dans le 3<sup>e</sup> octet</b>.
+<table style="font-family:var(--mono);font-size:13.5px">
+<tr><th>Ligne</th><th>Binaire (réseau | hôte)</th><th>Décimal</th></tr>
+<tr><td>Adresse</td><td>11000000.10101000.0000101<span class="hl">0.00001010</span></td><td>192.168.10.10</td></tr>
+<tr><td>Masque</td><td>11111111.11111111.1111111<span class="hl">0.00000000</span></td><td>255.255.254.0</td></tr>
+<tr><td>Réseau (AND)</td><td>11000000.10101000.0000101<span class="hl">0.00000000</span></td><td>192.168.10.0</td></tr>
+<tr><td>Première</td><td>11000000.10101000.0000101<span class="hl">0.00000001</span></td><td>192.168.10.1</td></tr>
+<tr><td>Dernière</td><td>11000000.10101000.0000101<span class="hl">1.11111110</span></td><td>192.168.11.254</td></tr>
+<tr><td>Diffusion</td><td>11000000.10101000.0000101<span class="hl">1.11111111</span></td><td>192.168.11.255</td></tr>
+</table>
+Plage attribuable : <b>192.168.10.1 → 192.168.11.254</b> (elle passe par 192.168.10.255 et 192.168.11.0, qui sont des adresses d'hôte normales ici !).<br>
+Nombre total d'adresses : 2<sup>9</sup> = <b>512</b>. Hôtes utilisables : 2<sup>9</sup> − 2 = <b>510</b>.</div>
+<div class="box intu"><span class="t">Méthode rapide sans tout écrire en binaire : le « bloc »</span>
+Repère l'octet où tombe la frontière, et sa valeur de masque m. La taille du bloc est 256 − m. Les réseaux commencent aux multiples du bloc.<br>
+/23 : 3<sup>e</sup> octet du masque = 254, bloc = 2 → réseaux 192.168.0, .2, .4, …, <b>.10</b>, .12 … 10 est dans le bloc 10–11 → réseau 192.168.10.0, diffusion 192.168.11.255.</div>
+<div class="box ex"><span class="t">Entraînement (corrigé)</span>
+<b>172.16.35.200/20</b> : masque 255.255.240.0, bloc 256 − 240 = 16 sur le 3<sup>e</sup> octet ; 35 est dans 32–47. Réseau <b>172.16.32.0</b>, première 172.16.32.1, dernière 172.16.47.254, diffusion <b>172.16.47.255</b>, 2<sup>12</sup> − 2 = <b>4094</b> hôtes.<br>
+<b>10.1.130.77/18</b> : masque 255.255.192.0, bloc 64 ; 130 est dans 128–191. Réseau <b>10.1.128.0</b>, diffusion <b>10.1.191.255</b>, 2<sup>14</sup> − 2 = <b>16 382</b> hôtes.</div>
+
+<h4>Adresses publiques et privées</h4>
+<p>2<sup>32</sup> = <b>4 294 967 296</b> adresses IPv4, pour environ <b>50 milliards</b> d'appareils connectés : il n'y en a pas assez. Au milieu des années 1990, on a introduit les <b>adresses privées</b>.</p>
+<div class="duo">
+<div class="box def"><span class="t">Publique</span>Acheminée au niveau mondial entre les routeurs des <b>FAI</b> (fournisseurs d'accès à Internet). Unique au monde.</div>
+<div class="box def"><span class="t">Privée</span>Utilisée par une organisation pour son réseau interne. <b>Pas unique</b> (réutilisée partout), <b>non routable sur Internet</b> : elle doit être traduite en adresse publique (<b>NAT</b>, sur le routeur qui relie le réseau interne au FAI).</div>
+</div>
+<table><tr><th>Bloc privé (RFC 1918)</th><th>Plage</th></tr>
+<tr><td><code>10.0.0.0/8</code></td><td>10.0.0.0 → 10.255.255.255</td></tr>
+<tr><td><code>172.16.0.0/12</code></td><td>172.16.0.0 → 172.31.255.255</td></tr>
+<tr><td><code>192.168.0.0/16</code></td><td>192.168.0.0 → 192.168.255.255</td></tr></table>
+<div class="box piege"><span class="t">Piège</span>172.32.0.1 n'est <b>pas</b> privée (le bloc s'arrête à 172.31.255.255). 192.169.1.1 non plus. 172.20.5.5 l'est.</div>
+
+<h3 id="c1-routage">1.4 Où envoyer le paquet ? Passerelle par défaut, table de routage, routeur</h3>
+<p>Le <b>routage</b> est le processus qui identifie le <b>meilleur chemin</b> vers une destination. Un hôte peut envoyer un paquet :</p>
+<table>
+<tr><th>À qui ?</th><th>Comment le reconnaître</th><th>Routeur ?</th></tr>
+<tr><td><b>À lui-même</b></td><td><code>ping 127.0.0.1</code> (loopback) : teste la pile TCP/IP</td><td>non</td></tr>
+<tr><td><b>À un hôte local</b></td><td>même adresse réseau (même réseau local)</td><td>non</td></tr>
+<tr><td><b>À un hôte distant</b></td><td>adresse réseau différente</td><td><b>oui</b></td></tr>
+</table>
+<div class="box def"><span class="t">Passerelle par défaut (DGW, default gateway)</span>
+L'<b>interface du routeur</b> connectée au réseau local : la <b>porte de la pièce</b>. Un PC qui ne connaît pas sa passerelle est une personne dans une pièce sans connaître la porte : elle peut parler aux gens de la pièce (réseau local) mais ne peut pas sortir. Elle s'obtient <b>dynamiquement par DHCP</b> ou <b>statiquement</b>.<br>
+Caractéristiques : elle a une adresse IP <b>dans la même plage que le réseau local</b> ; elle accepte les données du réseau local et peut les transférer hors de celui-ci ; elle route vers d'autres réseaux.</div>
+<p>Configurer une passerelle crée une <b>route par défaut</b> dans la table de routage de l'hôte : la <b>route de dernier recours</b>, prise quand aucune autre ne convient. Sur Windows : <code>route print</code> ou <code>netstat -r</code>. Exemple maison : PC 192.168.1.20 → imprimante 192.168.1.50 : même réseau, la passerelle 192.168.1.1 n'intervient pas. PC → site 142.250.74.14 : autre réseau, le paquet part vers 192.168.1.1.</p>
+
+<h4>La table de routage d'un routeur</h4>
+<p>Elle contient trois sortes de routes : <b>directement connectées</b> (interfaces actives et configurées avec une IP), <b>distantes</b> (réseaux derrière d'autres routeurs, apprises <b>manuellement</b> = statiques, ou <b>dynamiquement</b> = protocole de routage), et la <b>route par défaut</b> (dernier recours).</p>
+<pre>R1# <span class="k">show ip route</span>
+Gateway of last resort is not set
+     10.0.0.0/8 is variably subnetted, 2 subnets, 2 masks
+<span class="h">D</span>       10.1.1.0/24 [90/2170112] via 209.165.200.226, 00:00:05, Serial0/0/0
+<span class="h">D</span>       10.1.2.0/24 [90/2170112] via 209.165.200.226, 00:00:05, Serial0/0/0
+     192.168.10.0/24 is variably subnetted, 2 subnets, 3 masks
+<span class="h">C</span>       192.168.10.0/24 is directly connected, GigabitEthernet0/0
+<span class="h">L</span>       192.168.10.1/32 is directly connected, GigabitEthernet0/0
+<span class="h">C</span>       192.168.11.0/24 is directly connected, GigabitEthernet0/1
+<span class="h">L</span>       192.168.11.1/32 is directly connected, GigabitEthernet0/1
+<span class="h">C</span>       209.165.200.224/30 is directly connected, Serial0/0/0
+<span class="h">L</span>       209.165.200.225/32 is directly connected, Serial0/0/0</pre>
+<ul>
+<li><b>C</b> (connected) : un réseau branché sur une interface du routeur. <b>L</b> (local) : l'adresse IP de l'interface elle-même, en /32.</li>
+<li><b>D</b> : route apprise par EIGRP (O = OSPF, R = RIP, S = statique). <code>[90/2170112]</code> = <code>[distance administrative / métrique]</code> (voir chapitre 3). <code>via 209.165.200.226</code> = prochain saut (R2). <code>Serial0/0/0</code> = interface de sortie.</li>
+<li>« Gateway of last resort is not set » : pas de route par défaut sur R1.</li>
+</ul>
+
+<h4>Ce que fait un routeur quand une trame arrive</h4>
+<ol>
+<li>Il lit la <b>MAC de destination</b> : ni la sienne ni broadcast → il <b>rejette</b> la trame. Sinon → il <b>désencapsule</b> et récupère le paquet.</li>
+<li>Il lit l'<b>IP de destination</b>, en déduit l'adresse réseau, consulte sa <b>table de routage</b>.</li>
+<li>Correspondance trouvée → il <b>encapsule le paquet dans une nouvelle trame</b> (nouvelles MAC) et l'envoie par l'interface indiquée.</li>
+<li>Pas de correspondance : une passerelle de dernier recours est configurée → nouvelle trame vers elle ; sinon → le paquet est <b>abandonné</b>.</li>
+</ol>
+<table>
+<tr><th>Routage statique</th><th>Routage dynamique</th></tr>
+<tr><td>Configuré <b>manuellement</b> ; à réajuster à la main si la topologie change ; idéal pour les <b>petits réseaux non redondants</b>.</td>
+<td>Automatique : découvre les réseaux distants, tient les informations à jour, choisit le meilleur chemin, trouve un nouveau chemin si la topologie change ; peut aussi partager des routes statiques par défaut.</td></tr>
+</table>
+
+<h3 id="c1-arp">1.5 Construire le paquet et la trame, puis trouver la MAC avec ARP</h3>
+<div class="box ret"><span class="t">La règle de construction</span>
+<b>Paquet</b> (toujours pareil, que la destination soit locale ou distante) : IP source = l'envoyeur, IP destination = le <b>destinataire final</b>.<br>
+<b>Trame</b> : MAC source = l'envoyeur de la trame. MAC destination = la MAC du destinataire <b>s'il est local</b> ; la MAC de la <b>passerelle par défaut</b> (l'interface du routeur connectée au dispositif) <b>s'il est distant</b>.</div>
+
+<div class="fig"><svg viewBox="0 0 760 250" width="760">
+ <rect x="20" y="40" width="120" height="60" rx="8" fill="#e8eefc" stroke="#2554c7"/><text x="80" y="64" text-anchor="middle" font-size="14" font-weight="700">PC1</text><text x="80" y="82" text-anchor="middle" font-size="11">10.10.10.10</text><text x="80" y="96" text-anchor="middle" font-size="10">0001.C930.09B2</text>
+ <circle cx="380" cy="70" r="34" fill="#fdf1e3" stroke="#b45309"/><text x="380" y="75" text-anchor="middle" font-size="14" font-weight="700">R</text>
+ <text x="335" y="120" text-anchor="end" font-size="10">G0/0 : 00E0.B084.EC01</text><text x="425" y="120" font-size="10">G0/1 : 00E0.B084.EC02</text>
+ <rect x="620" y="40" width="120" height="60" rx="8" fill="#e8eefc" stroke="#2554c7"/><text x="680" y="64" text-anchor="middle" font-size="14" font-weight="700">PC2</text><text x="680" y="82" text-anchor="middle" font-size="11">20.20.20.20</text><text x="680" y="96" text-anchor="middle" font-size="10">0060.3EC9.0D9D</text>
+ <line x1="140" y1="70" x2="346" y2="70" stroke="#1c2333" stroke-width="2"/><line x1="414" y1="70" x2="620" y2="70" stroke="#1c2333" stroke-width="2"/>
+ <text x="243" y="60" text-anchor="middle" font-size="12" fill="#5b6478">réseau 10.10.10.0</text><text x="517" y="60" text-anchor="middle" font-size="12" fill="#5b6478">réseau 20.20.20.0</text>
+ <rect x="30" y="150" width="330" height="80" rx="8" fill="#fff" stroke="#9aa3b5"/>
+ <text x="45" y="172" font-size="13" font-weight="700">Trame 1 (PC1 → R)</text>
+ <text x="45" y="192" font-size="12">MAC dest 00E0.B084.EC01 · MAC src 0001.C930.09B2</text>
+ <text x="45" y="214" font-size="12" fill="#2554c7">IP src 10.10.10.10 · IP dest 20.20.20.20</text>
+ <rect x="400" y="150" width="340" height="80" rx="8" fill="#fff" stroke="#9aa3b5"/>
+ <text x="415" y="172" font-size="13" font-weight="700">Trame 2 (R → PC2)</text>
+ <text x="415" y="192" font-size="12">MAC dest 0060.3EC9.0D9D · MAC src 00E0.B084.EC02</text>
+ <text x="415" y="214" font-size="12" fill="#2554c7">IP src 10.10.10.10 · IP dest 20.20.20.20</text>
+</svg><figcaption>Réseau distant : les MAC changent au routeur, les IP (en bleu) ne changent pas. En local (10.10.10.10 → 10.10.10.20), la trame part directement avec MAC dest 0060.3ED9.772B (le PC voisin) et MAC src 0001.C930.09B2.</figcaption></div>
+
+<p>Deux problèmes restent : comment connaître l'<b>IP</b> de la destination ? → <b>DNS</b> (on donne un nom, il rend l'IP). Comment connaître sa <b>MAC</b> ? → <b>ARP</b>.</p>
+
+<h4>DNS en une minute (détails au chapitre 2)</h4>
+<p>Pour appeler Jean, on demande son numéro (06 66 66 66 66) : les noms sont plus faciles à retenir que les numéros. Le DNS fait pareil : <b>nom de domaine → adresse IP</b> de la machine qui héberge le site. Créé en <b>1983</b> par <b>Paul Mockapetris et Jon Postel</b> (RFC 1034 et 1035). Exemple : PC1 (172.128.1.33) demande « où est harvard.edu ? », le serveur DNS répond « 192.0.66.20 ».</p>
+
+<h4>ARP (Address Resolution Protocol) : « qui a cette IP ? »</h4>
+<p>Chaque appareil garde une <b>table ARP</b> (cache ARP) : des lignes <b>IPv4 → MAC</b>, gardées un temps limité (dans le cours, 20 min). Avant d'encapsuler un paquet, il y cherche la MAC qui correspond :</p>
+<ul><li>destination <b>locale</b> → il cherche l'IP <b>de la destination</b> ;</li>
+<li>destination <b>distante</b> → il cherche l'IP <b>de la passerelle par défaut</b>.</li></ul>
+<p>Trouvée → elle sert de MAC destination. Absente → il met le paquet en <b>mémoire tampon</b> et envoie une <b>requête ARP</b>.</p>
+<table>
+<tr><th>Champ</th><th>Requête ARP</th><th>Réponse ARP</th></tr>
+<tr><td>IPv4 source</td><td>IP de celui qui demande</td><td>IP de celui qui répond (celui qu'on cherchait)</td></tr>
+<tr><td>MAC source</td><td>MAC de celui qui demande</td><td>MAC de celui qui répond : <b>la réponse cherchée</b></td></tr>
+<tr><td>IPv4 cible</td><td>l'IP dont on veut la MAC</td><td>IP du demandeur</td></tr>
+<tr><td>MAC cible</td><td><b>inconnue : 0000.0000.0000</b></td><td>MAC du demandeur</td></tr>
+<tr><td><b>Trame qui la porte</b></td><td>MAC dest <b>FFFF.FFFF.FFFF</b> (broadcast), MAC src = demandeur</td><td>MAC dest = demandeur (<b>unicast</b>), MAC src = répondeur</td></tr>
+</table>
+<div class="box ex"><span class="t">Déroulé : A veut envoyer un paquet à C (même réseau ; B et le routeur R sont aussi branchés)</span>
+<ol>
+<li>Table ARP de A vide → paquet (IP(A) → IP(C)) en tampon ; requête ARP : IP(A), MAC(A), IP(C), 0000.0000.0000, dans une trame FFFF.FFFF.FFFF / MAC(A).</li>
+<li>Le switch voit un broadcast → il diffuse sur tous les ports sauf celui d'arrivée.</li>
+<li><b>B</b> : broadcast, donc il traite ; IP cible IP(C) ≠ IP(B) → il <b>rejette</b>. <b>R</b> : pareil, rejette (et un routeur <b>ne transmet jamais un broadcast</b> sur ses autres interfaces).</li>
+<li><b>C</b> : IP cible = la sienne → il <b>met à jour sa table ARP avec IP(A) → MAC(A)</b>, puis prépare la réponse : IP(C), MAC(C), IP(A), MAC(A), envoyée en unicast (MAC dest MAC(A), MAC src MAC(C)).</li>
+<li>A reçoit, ajoute IP(C) → MAC(C) dans sa table, et envoie enfin le paquet prévu : trame MAC(C) / MAC(A), paquet IP(A) / IP(C).</li>
+</ol></div>
+
+<h3 id="c1-transport">1.6 La couche transport : de service à service</h3>
+<div class="box intu"><span class="t">Intuition : trois livraisons emboîtées</span>
+Couche 2 : d'une carte à la suivante (saut par saut). Couche 3 : d'une machine à une autre (bout en bout). Couche 4 : d'une <b>application</b> à une autre (service à service). L'IP amène le colis à l'immeuble, le <b>numéro de port</b> l'amène au bon appartement.</div>
+<div class="box ex"><span class="t">Exemple : deux onglets Moodle</span>
+PC de l'étudiant (10.0.0.10, MAC AA:AA:AA:AA:AA:AA) et serveur Moodle (20.0.0.20, MAC BB:BB:BB:BB:BB:BB). Deux flux ouverts en même temps (cours de réseaux, cours de Python) :
+<table><tr><th>Flux</th><th>MAC dest / src</th><th>IP dest / src</th><th>Port dest / src</th></tr>
+<tr><td>1</td><td>BB… / AA…</td><td>20.0.0.20 / 10.0.0.10</td><td>443 / <b>50000</b></td></tr>
+<tr><td>2</td><td>BB… / AA…</td><td>20.0.0.20 / 10.0.0.10</td><td>443 / <b>60000</b></td></tr></table>
+Tout est identique sauf le <b>port source</b> : c'est lui qui sépare les deux conversations. Autre exemple : le client 192.168.1.10 parle à site.com (93.184.216.34, HTTP, port 80) depuis le port 9999, à bank.com (203.0.113.10, HTTPS, port 443) depuis 48888, à irc.example.net (198.51.100.20, messagerie IRC, UDP port 6667) depuis 47777. Chaque réponse revient avec les ports inversés (source 80 → destination 9999).</div>
+<h4>Les 5 rôles de la couche transport</h4>
+<ol>
+<li><b>Suivre les conversations individuelles</b> : un hôte a plusieurs applications qui communiquent en même temps (web, visio, e-mail) ; chaque ensemble de données entre une application source et une application destination est une <b>conversation</b>.</li>
+<li><b>Segmenter les données et reconstituer les segments</b> : les réseaux limitent la taille d'un paquet ; on découpe en <b>segments</b>, reconstitués à l'arrivée.</li>
+<li><b>Ajouter un en-tête</b> (port source, port destination, numéros de séquence et d'accusé…) pour pouvoir réassembler dans le bon ordre.</li>
+<li><b>Identifier les applications</b> avec les <b>numéros de port</b> (80 HTTP, 443 HTTPS, 25 SMTP, 110 POP3, 3478 visio/VoIP…) : un processus = un port unique.</li>
+<li><b>Multiplexer les conversations</b> : les segments de plusieurs conversations sont entrelacés sur le même réseau ; toutes partagent la bande passante, aucune ne la monopolise.</li>
+</ol>
+<p>Deux protocoles : <b>TCP</b> (Transmission Control Protocol) et <b>UDP</b> (User Datagram Protocol). TCP est une <b>lettre recommandée</b> : réception garantie, mais plus lent. UDP est une <b>lettre standard</b> : plus rapide, sans garantie.</p>
+
+<h3 id="c1-tcp">1.7 TCP : ouvrir, fermer, l'en-tête</h3>
+<p>TCP (RFC 793) est un transport <b>fiable et complet</b> : toutes les données arrivent, <b>dans le bon ordre</b> et <b>sans perte</b>. Il fait 5 choses : <b>numéroter</b> et suivre les segments ; <b>accuser réception</b> (ACK) ; <b>retransmettre</b> ce qui n'est pas acquitté à temps ; <b>remettre dans l'ordre</b> les segments arrivés en désordre ; régler le débit sur la capacité du destinataire (<b>contrôle de flux</b>). Usage : web, e-mail, FTP… tout ce qui exige l'intégrité.</p>
+
+<h4>Ouverture : la poignée de main en 3 temps (three-way handshake)</h4>
+<ol><li><b>SYN</b> : le client demande l'ouverture d'une session.</li>
+<li><b>SYN + ACK</b> : le serveur accuse réception (ACK) <b>et</b> demande à son tour une session vers le client (SYN).</li>
+<li><b>ACK</b> : le client accuse réception.</li></ol>
+<h4>Fermeture : 4 échanges</h4>
+<p>Une connexion = deux sessions (client → serveur et serveur → client), chacune se ferme séparément. Client ou serveur peut commencer.</p>
+<ol><li><b>FIN</b> : le client n'a plus rien à envoyer.</li><li><b>ACK</b> : le serveur confirme ; la session client → serveur est fermée.</li>
+<li><b>FIN</b> : le serveur ferme la session serveur → client.</li><li><b>ACK</b> : le client confirme ; tout est fermé.</li></ol>
+
+<div class="fig"><svg viewBox="0 0 700 600" width="700">
+ <text x="200" y="22" text-anchor="middle" font-size="14" font-weight="700">Client</text><text x="500" y="22" text-anchor="middle" font-size="14" font-weight="700">Serveur</text>
+ <line x1="200" y1="32" x2="200" y2="585" stroke="#1c2333" stroke-width="2"/><line x1="500" y1="32" x2="500" y2="585" stroke="#1c2333" stroke-width="2"/>
+ <g font-size="12" font-weight="700">
+  <text x="190" y="50" text-anchor="end" fill="#5b6478">CLOSED</text><text x="510" y="50" fill="#5b6478">CLOSED → LISTEN</text>
+  <text x="190" y="72" text-anchor="end" fill="#2554c7">SYN_SENT</text><text x="510" y="102" fill="#2554c7">SYN_RECEIVED</text>
+  <text x="190" y="152" text-anchor="end" fill="#127a4a">ESTABLISHED</text><text x="510" y="202" fill="#127a4a">ESTABLISHED</text>
+  <text x="190" y="342" text-anchor="end" fill="#b45309">FIN_WAIT_1</text><text x="510" y="372" fill="#b45309">CLOSE_WAIT</text>
+  <text x="190" y="422" text-anchor="end" fill="#b45309">FIN_WAIT_2</text><text x="510" y="452" fill="#b45309">LAST_ACK</text>
+  <text x="190" y="502" text-anchor="end" fill="#b45309">TIME_WAIT</text><text x="510" y="532" fill="#5b6478">CLOSED</text>
+  <text x="190" y="575" text-anchor="end" fill="#5b6478">CLOSED</text>
+ </g>
+ <g stroke="#2554c7" stroke-width="2" marker-end="url(#flb)">
+  <line x1="200" y1="68" x2="498" y2="98"/><line x1="500" y1="118" x2="202" y2="148"/><line x1="200" y1="168" x2="498" y2="198"/>
+ </g>
+ <g font-size="12"><text x="350" y="76" text-anchor="middle">1. SYN, seq = 100</text><text x="350" y="126" text-anchor="middle">2. SYN + ACK, seq = 300, ack = 101</text><text x="350" y="176" text-anchor="middle">3. ACK, seq = 101, ack = 301</text></g>
+ <g stroke="#127a4a" stroke-width="2" marker-end="url(#flv)">
+  <line x1="200" y1="230" x2="498" y2="250"/><line x1="500" y1="262" x2="202" y2="282"/>
+ </g>
+ <text x="350" y="236" text-anchor="middle" font-size="12">requête (données)</text><text x="350" y="268" text-anchor="middle" font-size="12">réponse + ACK</text>
+ <g stroke="#b45309" stroke-width="2" marker-end="url(#flr)">
+  <line x1="200" y1="338" x2="498" y2="368"/><line x1="500" y1="388" x2="202" y2="418"/><line x1="500" y1="448" x2="202" y2="478"/><line x1="200" y1="498" x2="498" y2="528"/>
+ </g>
+ <g font-size="12"><text x="350" y="346" text-anchor="middle">8. FIN</text><text x="350" y="396" text-anchor="middle">9. ACK</text><text x="350" y="456" text-anchor="middle">10. FIN</text><text x="350" y="506" text-anchor="middle">11. ACK</text></g>
+ <path d="M120 510 v50" stroke="#5b6478" stroke-dasharray="4 3"/><text x="112" y="545" text-anchor="end" font-size="11" fill="#5b6478">attente</text>
+</svg><figcaption>Les états TCP de chaque côté. Les numéros de séquence sont un exemple : un SYN « consomme » un numéro, d'où ack = 101 puis 301. Le serveur passe de CLOSED à LISTEN quand l'application appelle <code>accept()</code>.</figcaption></div>
+<div class="box intu"><span class="t">Pourquoi 3 temps et pas 2 ?</span>
+Chacun doit annoncer son numéro de séquence de départ (SYN) <b>et</b> recevoir la preuve que l'autre l'a reçu (ACK). Le serveur combine son ACK et son SYN dans le même segment : 2 SYN + 2 ACK = 4 messages, dont 2 fusionnés = 3. À la fermeture, on ne fusionne pas forcément : le serveur peut avoir encore des données à envoyer entre son ACK et son FIN (état CLOSE_WAIT), d'où 4 échanges.</div>
+
+<h4>L'en-tête TCP : 20 octets (160 bits)</h4>
+<div class="bits"><span style="grid-column:span 8">0 … 7</span><span style="grid-column:span 8">8 … 15</span><span style="grid-column:span 8">16 … 23</span><span style="grid-column:span 8">24 … 31</span></div>
+<div class="hdr">
+ <div style="grid-column:span 16" class="k"><b>Port source</b><small>16 bits</small></div><div style="grid-column:span 16" class="k"><b>Port de destination</b><small>16 bits</small></div>
+ <div style="grid-column:span 32" class="r"><b>Numéro d'ordre (séquence)</b><small>32 bits</small></div>
+ <div style="grid-column:span 32" class="r"><b>Numéro d'accusé de réception</b><small>32 bits</small></div>
+ <div style="grid-column:span 4"><b>Long. en-tête</b><small>4</small></div><div style="grid-column:span 6" class="x"><b>Réservé</b><small>6</small></div>
+ <div style="grid-column:span 1"><b>U</b></div><div style="grid-column:span 1"><b>A</b></div><div style="grid-column:span 1"><b>P</b></div><div style="grid-column:span 1"><b>R</b></div><div style="grid-column:span 1"><b>S</b></div><div style="grid-column:span 1"><b>F</b></div>
+ <div style="grid-column:span 16"><b>Taille de fenêtre</b><small>16 bits</small></div>
+ <div style="grid-column:span 16"><b>Somme de contrôle</b><small>16 bits</small></div><div style="grid-column:span 16"><b>Urgent</b><small>16 bits</small></div>
+</div>
+<table>
+<tr><th>Champ</th><th>Taille</th><th>Rôle</th></tr>
+<tr><td>Port source / destination</td><td>16 + 16</td><td>identifier l'application source / destination</td></tr>
+<tr><td>Numéro d'ordre (Sequence Number)</td><td>32</td><td>numéro du premier octet du segment ; sert au <b>réassemblage</b></td></tr>
+<tr><td>Numéro d'accusé (Acknowledgement Number)</td><td>32</td><td>« j'ai tout reçu jusque-là, <b>j'attends l'octet n°…</b> »</td></tr>
+<tr><td>Longueur d'en-tête (Header Length, « offset de données »)</td><td>4</td><td>taille de l'en-tête TCP</td></tr>
+<tr><td>Réservé</td><td>6</td><td>pour un usage futur</td></tr>
+<tr><td>Bits de contrôle (indicateurs)</td><td>6</td><td><b>URG</b> pointeur urgent significatif · <b>ACK</b> accusé de réception · <b>PSH</b> (push) envoyer tout de suite sans attendre d'autres données · <b>RST</b> réinitialiser la connexion (erreur, délai dépassé) · <b>SYN</b> synchroniser les numéros de séquence (ouverture) · <b>FIN</b> plus de données (fermeture)</td></tr>
+<tr><td>Taille de fenêtre (Window)</td><td>16</td><td>nombre d'octets que le récepteur peut accepter à un moment donné</td></tr>
+<tr><td>Somme de contrôle (Checksum)</td><td>16</td><td>vérifier les erreurs de l'en-tête <b>et des données</b></td></tr>
+<tr><td>Urgent</td><td>16</td><td>« lisez d'abord cette partie, c'est urgent »</td></tr>
+</table>
+<p><b>Côté serveur</b> : chaque application serveur a un <b>numéro de port unique</b> (attribué automatiquement ou par l'administrateur). <b>Deux services ne peuvent pas partager le même port sur le même serveur.</b> Un serveur peut avoir plusieurs ports ouverts à la fois (un par service) ; la couche transport remet à chaque application les requêtes adressées à son port.</p>
+
+<h3 id="c1-fiab">1.8 TCP : livraison ordonnée, pertes, fenêtre, MSS, congestion</h3>
+<h4>Livraison garantie et ordonnée</h4>
+<p>Les données sont découpées en segments 1 à 6. Ils peuvent prendre <b>des routes différentes</b> et arriver dans le désordre (1, 2, 6, 5, 4, 3). Grâce aux numéros de séquence, TCP les <b>remet dans l'ordre d'origine</b> avant de les donner à l'application.</p>
+<h4>Perte et retransmission</h4>
+<p>A envoie les segments 1 à 10 ; les segments 3 et 4 sont perdus.</p>
+<div class="duo">
+<div class="box ex"><span class="t">Sans SACK</span>B ne peut acquitter que la partie continue : il renvoie <b>ACK 3</b> (« j'attends le 3 »). A renvoie tout à partir du 3 : 3, 4, 5, …, 10. Les segments 5 à 10 arrivent <b>en double</b> (déjà reçus). Puis B envoie <b>ACK 11</b>.</div>
+<div class="box ex"><span class="t">Avec SACK (accusé sélectif)</span>B envoie <b>ACK 3, SACK 5-10</b> : « j'attends le 3, mais j'ai déjà 5 à 10 ». A renvoie <b>seulement 3 et 4</b>, puis continue avec 11, 12. B répond <b>ACK 13</b>.</div>
+</div>
+<h4>Contrôle de flux : la fenêtre et les accusés</h4>
+<div class="box def"><span class="t">Fenêtre et MSS</span>
+La <b>taille de fenêtre</b> = combien d'octets l'émetteur peut envoyer <b>sans attendre d'accusé</b> (c'est le récepteur qui l'annonce, selon la place dans sa mémoire). Le <b>MSS</b> (Maximum Segment Size) = la quantité maximale de <b>données</b> dans un segment. Les deux sont annoncés pendant la poignée de main.</div>
+<div class="fig"><svg viewBox="0 0 700 330" width="700">
+ <text x="250" y="22" text-anchor="middle" font-weight="700" font-size="14">A</text><text x="450" y="22" text-anchor="middle" font-weight="700" font-size="14">B</text>
+ <line x1="250" y1="30" x2="250" y2="320" stroke="#1c2333" stroke-width="2"/><line x1="450" y1="30" x2="450" y2="320" stroke="#1c2333" stroke-width="2"/>
+ <g stroke-width="2"><line x1="450" y1="45" x2="252" y2="65" stroke="#127a4a" marker-end="url(#flv)"/>
+ <line x1="250" y1="95" x2="448" y2="110" stroke="#b45309" marker-end="url(#flr)"/><line x1="250" y1="140" x2="448" y2="155" stroke="#b45309" marker-end="url(#flr)"/>
+ <line x1="450" y1="180" x2="252" y2="200" stroke="#127a4a" marker-end="url(#flv)"/>
+ <line x1="250" y1="230" x2="448" y2="245" stroke="#b45309" marker-end="url(#flr)"/><line x1="450" y1="270" x2="252" y2="290" stroke="#127a4a" marker-end="url(#flv)"/></g>
+ <g font-size="12"><text x="350" y="45" text-anchor="middle">poignée de main : fenêtre 10 000, MSS 1 460</text>
+ <text x="350" y="94" text-anchor="middle">1 460 octets</text><text x="350" y="139" text-anchor="middle">1 460 octets</text>
+ <text x="350" y="182" text-anchor="middle">ACK 2 921, fenêtre 10 000</text><text x="350" y="229" text-anchor="middle">1 460 octets</text><text x="350" y="272" text-anchor="middle">ACK 4 381, fenêtre 10 000</text></g>
+ <g font-size="12" text-anchor="end"><text x="240" y="68">fenêtre d'envoi : jusqu'à 10 000</text><text x="240" y="99">séquence 1</text><text x="240" y="144">séquence 1 461</text>
+ <text x="240" y="204">accusé reçu → envoi jusqu'à 12 920</text><text x="240" y="234">séquence 2 921</text><text x="240" y="294">accusé reçu → envoi jusqu'à 14 380</text></g>
+ <g font-size="12"><text x="460" y="114">reçoit 1 – 1 460</text><text x="460" y="159">reçoit 1 461 – 2 920</text><text x="460" y="249">reçoit 2 921 – 4 380</text></g>
+</svg></div>
+<div class="box intu"><span class="t">Comment lire ces nombres</span>
+Un segment qui commence à l'octet n et porte 1 460 octets couvre n … n + 1 459 ; le suivant commence à n + 1 460 (1 → 1 461 → 2 921).<br>
+L'<b>ACK vaut le prochain octet attendu</b> : après avoir reçu 1 à 2 920, B envoie ACK 2 921.<br>
+La fenêtre « glisse » : A peut envoyer jusqu'à l'octet ACK + fenêtre − 1 = 2 921 + 10 000 − 1 = <b>12 920</b> ; après ACK 4 381 : 4 381 + 10 000 − 1 = <b>14 380</b>. C'est la <b>fenêtre glissante</b>.</div>
+<h4>D'où vient le MSS de 1 460 ?</h4>
+<div class="strip"><div style="flex:3;background:#e5d9fb">Ethernet<small>en-tête</small></div><div style="flex:3;background:#ffe6c4">IPv4<small>20 octets</small></div><div style="flex:3;background:#d3ecff">TCP<small>20 octets</small></div><div style="flex:9;background:#e7f6e7">Données (payload)<small>1 460 octets = MSS</small></div><div style="flex:2;background:#ffd9d5">FCS</div></div>
+<p>Le <b>MTU</b> Ethernet (ce que peut porter une trame) = <b>1 500 octets</b> = 20 (IP) + 20 (TCP) + <b>1 460</b> (données). Donc MSS = MTU − 40.</p>
+<h4>Prévention de la congestion (congestion avoidance)</h4>
+<p>A envoie les segments 1 à 4 ; 2 et 3 se perdent ; B renvoie « accusé : j'attends le segment 2 ». A se dit : « je ne reçois pas les accusés attendus, le réseau est encombré, <b>je réduis le nombre d'octets envoyés avant d'attendre un accusé</b> », puis renvoie 2 et 3. Le débit s'adapte à l'état du réseau, pas seulement au récepteur.</p>
+<div class="box piege"><span class="t">Ne pas confondre</span><b>Contrôle de flux</b> = ne pas noyer le <b>récepteur</b> (la fenêtre qu'il annonce). <b>Contrôle de congestion</b> = ne pas noyer le <b>réseau</b> (l'émetteur ralentit quand des accusés manquent).</div>
+
+<h3 id="c1-udp">1.9 UDP, numéros de port, netstat</h3>
+<p>UDP (RFC 768) : <b>pas de connexion</b>, <b>pas d'accusé</b>, <b>pas de remise en ordre</b>, <b>pas de retransmission</b>. En échange : peu de surcharge, rapide. Idéal quand la vitesse compte plus que la perfection (DNS, DHCP, voix, vidéo en direct, jeux).</p>
+<div class="bits"><span style="grid-column:span 16">0 … 15</span><span style="grid-column:span 16">16 … 31</span></div>
+<div class="hdr">
+ <div style="grid-column:span 16" class="k"><b>Port source</b><small>16 bits</small></div><div style="grid-column:span 16" class="k"><b>Port de destination</b><small>16 bits</small></div>
+ <div style="grid-column:span 16"><b>Longueur</b><small>16 bits</small></div><div style="grid-column:span 16"><b>Somme de contrôle</b><small>16 bits</small></div>
+</div>
+<p>En-tête UDP : <b>8 octets</b> (4 champs de 16 bits), contre 20 pour TCP. La <b>somme de contrôle</b> couvre l'en-tête et les données. <span class="petit">Le cours décrit « Longueur » comme la longueur de l'en-tête ; en réalité (RFC 768) c'est la longueur du <b>datagramme entier</b> (en-tête + données).</span></p>
+<table>
+<tr><th></th><th>TCP</th><th>UDP</th></tr>
+<tr><td>Connexion</td><td>oui (3 temps pour ouvrir, 4 pour fermer)</td><td>non</td></tr>
+<tr><td>Fiabilité</td><td>accusés, retransmission, ordre</td><td>aucune garantie</td></tr>
+<tr><td>Contrôle de flux / congestion</td><td>oui (fenêtre)</td><td>non</td></tr>
+<tr><td>En-tête</td><td>20 octets</td><td>8 octets</td></tr>
+<tr><td>Image</td><td>lettre recommandée</td><td>lettre standard</td></tr>
+<tr><td>Exemples</td><td>HTTP 80, HTTPS 443, SSH 22, Telnet 23, FTP 20/21, SMTP 25</td><td>DHCP 67/68, TFTP 69, DNS 53 (aussi TCP)</td></tr>
+</table>
+<h4>Les numéros de port</h4>
+<p>16 bits → de <b>0 à 65 535</b>. L'<b>IANA</b> (Internet Assigned Numbers Authority) les a répartis en 3 groupes :</p>
+<table>
+<tr><th>Groupe</th><th>Plage</th><th>Pour qui</th></tr>
+<tr><td><b>Ports réservés</b> (bien connus)</td><td><b>0 – 1023</b></td><td>services courants (web, messagerie, accès à distance) : le client sait tout de suite quel port viser</td></tr>
+<tr><td><b>Ports inscrits</b> (enregistrés)</td><td><b>1024 – 49151</b></td><td>attribués par l'IANA à une entité qui en fait la demande, pour une application particulière installée par l'utilisateur</td></tr>
+<tr><td><b>Ports privés / dynamiques</b> (éphémères)</td><td><b>49152 – 65535</b></td><td>choisis par le système d'exploitation du <b>client</b> quand il ouvre une connexion ; identifient l'application cliente pendant l'échange</td></tr>
+</table>
+<table>
+<tr><th>Port</th><th>Protocole</th><th>Application</th><th>Port</th><th>Protocole</th><th>Application</th></tr>
+<tr><td>20, 21</td><td>TCP</td><td>FTP</td><td>67</td><td>UDP</td><td>DHCP serveur</td></tr>
+<tr><td>22</td><td>TCP</td><td>SSH</td><td>68</td><td>UDP</td><td>DHCP client</td></tr>
+<tr><td>23</td><td>TCP</td><td>Telnet</td><td>69</td><td>UDP</td><td>TFTP</td></tr>
+<tr><td>25</td><td>TCP</td><td>SMTP</td><td>80</td><td>TCP</td><td>HTTP</td></tr>
+<tr><td>53</td><td>UDP, TCP</td><td>DNS</td><td>110 / 143</td><td>TCP</td><td>POP3 / IMAP</td></tr>
+<tr><td colspan="3"></td><td>443</td><td>TCP</td><td>HTTPS</td></tr>
+</table>
+<div class="box def"><span class="t">Interface de connexion (socket)</span>
+La combinaison <b>adresse IP + numéro de port</b>, écrite <code>IP:port</code>. Une connexion est identifiée par une <b>paire de sockets</b>. Exemple : le client 192.168.1.5 ouvre en même temps une page web et un FTP vers le serveur 192.168.1.7 :<br>
+<code>{192.168.1.5:1099 ↔ 192.168.1.7:80}</code> (HTTP) et <code>{192.168.1.5:1100 ↔ 192.168.1.7:21}</code> (FTP).<br>
+Le système du client attribue un port source différent à chaque conversation.</div>
+<div class="box piege"><span class="t">Piège</span>Dans l'exemple ci-dessus, 1099 et 1100 sont des ports source choisis par le client, mais ils sont dans la plage des ports <b>inscrits</b>, pas dans la plage dynamique (49152–65535). Si on te demande la plage des ports dynamiques : 49152–65535.</div>
+<h4>La commande netstat</h4>
+<p>Des connexions TCP inexpliquées peuvent être un <b>risque de sécurité majeur</b> (quelqu'un ou quelque chose connecté à la machine). <code>netstat</code> liste les connexions actives :</p>
+<pre>C:\> <span class="k">netstat</span>
+Connexions actives
+  Proto  Adresse locale        Adresse distante       État
+  TCP    127.0.0.1:49702       I1203:49703            ESTABLISHED
+  TCP    127.0.0.1:63520       I1203:63521            ESTABLISHED
+  TCP    192.168.1.11:49682    3.125.53.81:https      CLOSE_WAIT
+  TCP    192.168.1.11:49685    3.125.53.81:https      CLOSE_WAIT</pre>
+<p>Lecture : la machine 192.168.1.11 a ouvert, depuis des ports dynamiques (49682, 49685), des connexions vers un serveur HTTPS (port 443, affiché « https »). <b>CLOSE_WAIT</b> : le serveur a envoyé son FIN, la machine locale n'a pas encore fermé de son côté (voir le diagramme d'états).</p>
+</section>
+
+<!-- ===================================================== CHAPITRE 2 ===================================================== -->
+<section id="ch2">
+<h2 class="chap">Chapitre 2 — La couche application<small>Rôle des couches 5-6-7 · HTTP · DNS · programmation par socket</small></h2>
+
+<h3 id="c2-567">2.1 Les couches 5, 6 et 7 : session, présentation, application</h3>
+<p>Les couches 1 à 4 transportent (« data flow layers »). Les couches 5 à 7 donnent du <b>sens</b> à ce qui est transporté : c'est la raison d'être du réseau. Dans TCP/IP, les trois sont fusionnées dans la seule couche Application.</p>
+
+<h4>Couche 5 — Session : reconnaître l'utilisateur</h4>
+<p>Elle <b>crée et gère les communications</b> entre l'application source et l'application destination : commencer et maintenir un dialogue, <b>redémarrer</b> une session interrompue ou restée inactive longtemps.</p>
+<div class="box ex"><span class="t">Exemple : le même téléphone, trois réseaux Wi-Fi, le même site https://www.site.com</span>
+<table>
+<tr><th>Couche</th><th>1) À la maison</th><th>2) Au café</th><th>3) Au restaurant</th></tr>
+<tr><td>1 Physique (BSSID de la borne)</td><td>AA:AA:AA:AA:AA:AA</td><td>BB:BB:BB:BB:BB:BB</td><td>CC:CC:CC:CC:CC:CC</td></tr>
+<tr><td>2 Liaison (MAC vue par le réseau)</td><td>11:11:11:11:11:11</td><td>22:22:22:22:22:22</td><td>33:33:33:33:33:33</td></tr>
+<tr><td>3 Réseau (IP)</td><td>192.168.1.25</td><td>10.0.0.87</td><td>172.16.5.99</td></tr>
+<tr><td>4 Transport (TCP)</td><td>port src 52341 → 443</td><td>port src 62011 → 443</td><td>port src 61055 → 443</td></tr>
+</table>
+<b>Tout change</b> d'un réseau à l'autre. Si le site ne regardait que les couches 1 à 4, il ne reconnaîtrait pas l'utilisateur et lui redemanderait de se connecter à chaque réseau.<br>
+Solution, au niveau session : le <b>cookie HTTP</b>. 1re connexion (maison) : requête sans cookie ; le serveur répond <code>Set-Cookie: ID=abc123; Path=/; HttpOnly; Secure</code> ; le navigateur le garde. Au café puis au restaurant : la requête porte <code>Cookie: ID=abc123</code>, le serveur lit le cookie et <b>reconnaît l'utilisateur</b> (connexion, panier, préférences). Le cookie <b>survit aux changements des couches 1 à 4</b> : c'est un mécanisme de la couche session.</div>
+<div class="box ex"><span class="t">Contre-exemple : FTP</span>
+FTP implémente la couche session comme il veut, ou <b>pas du tout</b>. Il n'a donc pas de moyen propre d'identifier une session utilisateur : il s'appuie sur les couches 3 et 4 (IP, port). Conséquence : si l'adresse IP de l'utilisateur change pendant une session FTP active, il doit <b>se reconnecter</b> au serveur FTP.</div>
+
+<h4>Couche 6 — Présentation : interpréter les 1 et les 0</h4>
+<p>Un paquet n'est qu'une suite de 0 et de 1. La couche présentation définit <b>comment</b> les interpréter. Trois fonctions :</p>
+<ol><li><b>Formater</b> les données de la source dans un format que la destination sait lire.</li>
+<li><b>Compresser</b> les données (la destination sait les décompresser).</li>
+<li><b>Chiffrer</b> les données pour la transmission (déchiffrées à l'arrivée).</li></ol>
+<div class="box ex"><span class="t">Exemple : la même suite de bits, quatre lectures</span>
+Bits reçus : <code>01000111 01000101 01010100 00100000 00101111 01110011 01101001 01101101 01110000 01101100 01100101 00101110 01101000 01110100 01101101 01101100</code> (16 octets)
+<table>
+<tr><th>Lecture</th><th>Règle</th><th>Résultat</th></tr>
+<tr><td>Base64</td><td>groupes de <b>6 bits</b> → un caractère Base64</td><td><code>R0VUIC9zaW1wbGUuaHRtbA==</code></td></tr>
+<tr><td>Hexadécimal</td><td>groupes de <b>4 bits</b> → un chiffre hexa</td><td><code>47 45 54 20 2F 73 69 6D 70 6C 65 2E 68 74 6D 6C</code></td></tr>
+<tr><td>Entiers 32 bits</td><td>groupes de 32 bits → un nombre</td><td>4 grands nombres sans signification</td></tr>
+<tr><td><b>ASCII</b> (celle qu'utilise HTTP)</td><td>groupes de <b>8 bits</b> → un caractère</td><td><code>GET /simple.html</code></td></tr>
+</table>
+Seule la bonne interprétation (ASCII étendu pour HTTP) donne un message utile. Arrivé au serveur web site.com, le paquet a passé les vérifications des couches 1 à 6 (MAC correcte, IP correcte, port 80, bonne session) ; la couche 7 peut alors exécuter la commande.</div>
+
+<h4>Couche 7 — Application : les commandes</h4>
+<p>Elle fournit l'<b>interface entre les applications</b> qui communiquent et le réseau. Elle détermine comment les caractères interprétés sont utilisés et définit les <b>commandes</b> : en HTTP, la commande <code>GET</code> demande une page web précise. HTTP touche trois couches : 7 (GET, POST, HEAD…), 6 (ASCII étendu), 5 (cookies HTTP).</p>
+<div class="box def"><span class="t">Protocole applicatif</span>
+Les règles de communication entre entités d'un réseau : le <b>format</b> et l'<b>ordre</b> des messages, leur <b>signification</b>, les <b>actions</b> à faire à l'envoi ou à la réception. Quatre éléments :
+<ol><li><b>Types de messages</b> : requête, réponse, notification, erreur, accusé…</li>
+<li><b>Syntaxe</b> : les champs et leur format (ex. <code>GET /index.html HTTP/1.1</code>, puis <code>Host:</code>, <code>User-Agent:</code>, puis le corps).</li>
+<li><b>Sémantique</b> : le sens de chaque champ (GET = demander, POST = envoyer des données, Host = nom du serveur, 404 = ressource introuvable, 200 = réussi).</li>
+<li><b>Actions</b> : ce que font les entités avant/après un message (le client construit et envoie, le serveur reçoit et traite, renvoie, le client affiche ou enregistre).</li></ol></div>
+
+<h3 id="c2-archi">2.2 Architectures et protocoles de la couche application</h3>
+<table>
+<tr><th>Client-serveur</th><th>Pair-à-pair (P2P)</th></tr>
+<tr><td><ul><li>Un serveur central fournit les services ; les clients <b>ne communiquent pas directement</b> entre eux.</li>
+<li>Le serveur est <b>toujours actif</b>, avec une <b>adresse IP permanente</b>.</li>
+<li>Les clients (PC, smartphone) se connectent par intermittence, souvent avec une IP dynamique.</li>
+<li>Toutes les requêtes passent par le serveur.</li></ul></td>
+<td><ul><li><b>Pas de serveur central</b> ; les pairs communiquent directement.</li>
+<li>Chaque pair peut demander un service <b>et</b> en fournir.</li>
+<li>Exemples : partage de fichiers, VoIP, streaming P2P.</li>
+<li>Les pairs rejoignent et quittent le réseau à tout moment : gestion plus complexe (IP qui changent, disponibilité variable).</li></ul></td></tr>
+</table>
+<table>
+<tr><th>Catégorie</th><th>Protocole</th><th>Transport / port</th><th>Rôle</th></tr>
+<tr><td>Nom du système</td><td><b>DNS</b> (Domain Name System)</td><td>TCP et UDP <b>53</b></td><td>traduit les noms de domaine en adresses IP</td></tr>
+<tr><td>Configuration de l'hôte</td><td><b>DHCP</b></td><td>UDP : client <b>68</b>, serveur <b>67</b></td><td>attribue dynamiquement des adresses IP, réutilisées quand elles ne servent plus</td></tr>
+<tr><td>Web</td><td><b>HTTP</b></td><td>TCP <b>80</b>, <b>8080</b></td><td>règles pour échanger texte, images, sons, vidéos sur le web</td></tr>
+<tr><td>Web</td><td><b>HTTPS</b></td><td>TCP et UDP <b>443</b></td><td>chiffrement pour sécuriser HTTP ; authentifie le site</td></tr>
+<tr><td>E-mail</td><td><b>SMTP</b></td><td>TCP <b>25</b></td><td><b>envoyer</b> un e-mail (client → serveur, serveur → serveur)</td></tr>
+<tr><td>E-mail</td><td><b>POP3</b></td><td>TCP <b>110</b></td><td><b>récupérer</b> les e-mails : les <b>télécharge</b> vers l'application locale</td></tr>
+<tr><td>E-mail</td><td><b>IMAP</b></td><td>TCP <b>143</b></td><td><b>accéder</b> aux e-mails, qui <b>restent sur le serveur</b></td></tr>
+<tr><td>Fichiers</td><td><b>FTP</b></td><td>TCP <b>20 et 21</b></td><td>transfert de fichiers fiable, orienté connexion, avec accusés</td></tr>
+<tr><td>Fichiers</td><td><b>TFTP</b> (Trivial FTP)</td><td>UDP <b>69</b></td><td>transfert simple, sans connexion, sans accusé ; moins de surcharge que FTP</td></tr>
+</table>
+<div class="box piege"><span class="t">Piège</span>SMTP <b>envoie</b>, POP3 et IMAP <b>reçoivent</b>. POP3 rapatrie et (en général) efface du serveur ; IMAP laisse les messages sur le serveur (lisibles depuis plusieurs appareils). L'architecture d'Internet, conçue dans les années 1960–1970, a su accueillir des applications (réseaux sociaux, streaming, visio…) qui n'existaient pas à sa conception : seules l'e-mail et l'accès distant existaient alors.</div>
+
+<h3 id="c2-http">2.3 HTTP et HTTPS</h3>
+<p>Une page web = un <b>fichier HTML de base</b> + des <b>objets référencés</b> (image JPEG, audio…), chacun adressable par une URL. Le <b>navigateur</b> (client web, « agent utilisateur ») affiche la page ; le <b>serveur web</b> héberge les objets. HTTP définit comment le client demande les pages et comment le serveur les envoie.</p>
+<table><tr><th>URI (Uniform Resource Identifier)</th><th>URL (Uniform Resource Locator)</th></tr>
+<tr><td><b>Identifie</b> une ressource. Ex. un livre : <code>urn:isbn:0451450523</code></td><td>Donne l'<b>adresse et le protocole d'accès</b>. Ex. <code>https://example.com/livres/0451450523</code></td></tr></table>
+<h4>Ce qui se passe quand on tape http://www.cisco.com/index.html</h4>
+<ol>
+<li>Le navigateur découpe l'URL : <b>http</b> (protocole, ou schéma), <b>www.cisco.com</b> (nom du serveur), <b>index.html</b> (fichier demandé).</li>
+<li>Il demande au <b>DNS</b> l'IP de www.cisco.com, puis ouvre une connexion TCP vers le serveur et envoie une requête <b>GET</b> pour index.html.</li>
+<li>Le serveur répond en envoyant le <b>code HTML</b> de la page.</li>
+<li>Le navigateur déchiffre le HTML et met en forme la page dans la fenêtre.</li>
+</ol>
+<p>Côté transport : <b>HTTP utilise TCP</b>. Le client ouvre la connexion TCP (crée un socket) vers le port <b>80</b> ; le serveur l'accepte ; les messages HTTP sont échangés ; la connexion est fermée.</p>
+<div class="box def"><span class="t">HTTP est « sans état » (stateless)</span>Le serveur ne garde <b>aucune information</b> sur les requêtes passées des clients. Chaque requête est traitée comme si c'était la première. (D'où le besoin des cookies pour se souvenir de quelqu'un.)</div>
+<div class="box def"><span class="t">HTTP et HTTPS</span>En HTTP, requêtes et réponses circulent <b>en clair</b> : elles peuvent être interceptées et lues. <b>HTTPS</b> (HTTP Secure) ajoute <b>authentification et chiffrement</b> : même processus requête/réponse, mais le flux est chiffré par <b>TLS</b> (Transport Layer Security) avant d'être transporté.</div>
+
+<h4>Les messages HTTP</h4>
+<p>Deux types : <b>requête</b> et <b>réponse</b>. Structure commune : une première ligne, des <b>en-têtes</b> (un par ligne), une <b>ligne vide obligatoire</b>, puis un <b>corps</b> optionnel.</p>
+<div class="duo">
+<pre><span class="k">GET /index.html HTTP/1.1</span>
+<span class="h">Host:</span> www-net.cs.umass.edu
+<span class="h">User-Agent:</span> Firefox/3.6.10
+<span class="h">Accept:</span> text/html,application/xhtml+xml
+<span class="h">Accept-Language:</span> en-us,en;q=0.5
+<span class="h">Accept-Encoding:</span> gzip,deflate
+<span class="h">Accept-Charset:</span> ISO-8859-1,utf-8;q=0.7
+<span class="h">Keep-Alive:</span> 115
+<span class="h">Connection:</span> keep-alive
+<span class="c">(ligne vide)</span></pre>
+<pre><span class="k">HTTP/1.1 200 OK</span>
+<span class="h">Date:</span> Sun, 26 Sep 2010 20:09:20 GMT
+<span class="h">Server:</span> Apache/2.0.52 (CentOS)
+<span class="h">Last-Modified:</span> Tue, 30 Oct 2007 17:00:02 GMT
+<span class="h">ETag:</span> "17dc6-a5c-bf716880"
+<span class="h">Accept-Ranges:</span> bytes
+<span class="h">Content-Length:</span> 2652
+<span class="h">Keep-Alive:</span> timeout=10, max=100
+<span class="h">Connection:</span> Keep-Alive
+<span class="h">Content-Type:</span> text/html; charset=ISO-8859-1
+<span class="c">(ligne vide)</span>
+<span class="c">… code HTML de la page …</span></pre>
+</div>
+<table>
+<tr><th>Ligne de la requête</th><th>Sens</th></tr>
+<tr><td><code>GET /index.html HTTP/1.1</code></td><td><b>Ligne de requête</b> = 3 éléments : <b>méthode</b> (GET), <b>ressource</b> (/index.html), <b>version</b> (HTTP/1.1)</td></tr>
+<tr><td><code>Host</code></td><td>nom du serveur qui héberge la ressource (le nom d'hôte de l'URL)</td></tr>
+<tr><td><code>User-Agent</code></td><td>le logiciel client (ici Firefox 3.6.10)</td></tr>
+<tr><td><code>Accept</code></td><td>types de contenu acceptés (HTML, XHTML)</td></tr>
+<tr><td><code>Accept-Language</code></td><td>langue préférée : en-us d'abord, puis en avec un poids q = 0,5</td></tr>
+<tr><td><code>Accept-Encoding</code></td><td>compressions acceptées (gzip, deflate)</td></tr>
+<tr><td><code>Accept-Charset</code></td><td>jeux de caractères : ISO-8859-1 préféré, utf-8 avec q = 0,7</td></tr>
+<tr><td><code>Keep-Alive: 115</code></td><td>durée pendant laquelle garder la connexion persistante ouverte (115)</td></tr>
+<tr><td><code>Connection: keep-alive</code></td><td>garder la connexion TCP ouverte après la réponse (pas besoin d'en recréer une)</td></tr>
+<tr><td>ligne vide</td><td>sépare en-têtes et corps ; obligatoire même sans corps (ici pas de corps)</td></tr>
+</table>
+<p>Autres en-têtes de requête : <code>Referer</code> (URL de la page d'où vient la requête), <code>Cookie</code> (paramètres que le serveur a attribués au client). Méthodes : <b>GET</b> demande et obtient des données ; <b>POST</b> envoie des données au serveur (formulaire).</p>
+<table>
+<tr><th>Ligne de la réponse</th><th>Sens</th></tr>
+<tr><td><code>HTTP/1.1 200 OK</code></td><td><b>Ligne de statut</b> = 3 éléments : <b>version</b>, <b>code de statut</b>, <b>phrase</b> (reason phrase)</td></tr>
+<tr><td><code>Date</code></td><td>date de génération de la réponse</td></tr>
+<tr><td><code>Server</code></td><td>logiciel serveur (Apache 2.0.52 sur CentOS)</td></tr>
+<tr><td><code>Last-Modified</code></td><td>date de dernière modification de la ressource</td></tr>
+<tr><td><code>ETag</code></td><td>identifiant unique de la <b>version</b> de la ressource : savoir si elle a changé sans la retélécharger</td></tr>
+<tr><td><code>Accept-Ranges: bytes</code></td><td>requêtes partielles acceptées (reprendre un téléchargement à partir d'un octet)</td></tr>
+<tr><td><code>Content-Length: 2652</code></td><td>taille du <b>corps</b> en octets</td></tr>
+<tr><td><code>Keep-Alive: timeout=10, max=100</code></td><td>connexion persistante : 10 secondes ou 100 requêtes au plus</td></tr>
+<tr><td><code>Content-Type</code></td><td>type MIME et encodage (HTML en ISO-8859-1)</td></tr>
+</table>
+<p>Autres en-têtes de réponse : <code>Set-Cookie</code> (envoie un cookie, renvoyé ensuite dans les requêtes), <code>Expires</code> (jusqu'à quand la copie en cache est valable), <code>Cache-Control</code> (directives de cache, ex. no-cache).</p>
+<h4>Les codes de statut</h4>
+<table>
+<tr><th>Classe</th><th>Sens</th><th>Exemple du cours</th></tr>
+<tr><td>1xx</td><td>Information sur le traitement</td><td></td></tr>
+<tr><td>2xx</td><td>Succès</td><td><b>200 OK</b> : index.html demandée, page renvoyée dans le corps</td></tr>
+<tr><td>3xx</td><td>Redirection : aller ailleurs</td><td><b>301 Moved Permanently</b> : le site passe de http://oldsite.com à http://newsite.com ; la nouvelle adresse est dans l'en-tête <code>Location</code></td></tr>
+<tr><td>4xx</td><td>Erreur <b>du client</b></td><td><b>404 Not Found</b> : http://example.com/missingpage.html n'existe pas (supprimée ou mauvaise URL)</td></tr>
+<tr><td>5xx</td><td>Erreur <b>du serveur</b></td><td><b>505 HTTP Version Not Supported</b> : requête en HTTP/1.0 alors que seul HTTP/1.1 est accepté</td></tr>
+</table>
+<div class="box piege"><span class="t">Piège</span>304 Not Modified (voir GET conditionnel) est un 3xx mais <b>pas une redirection vers ailleurs</b> : il dit « ta copie est encore bonne ». 404 est la faute du client (mauvaise URL), 505 celle du serveur.</div>
+
+<h3 id="c2-cookies">2.4 Les cookies HTTP et le suivi</h3>
+<p>Un cookie = un petit fichier que le site utilise pour <b>suivre et mémoriser</b> les actions ou préférences d'un utilisateur (panier, langue, pages vues). Avantages : navigation et achats simplifiés, contenu personnalisé. Inconvénient : il permet de suivre la navigation, parfois sans que l'utilisateur le sache (atteinte à la vie privée).</p>
+<p>Quatre éléments : l'en-tête <code>Set-Cookie</code> dans la réponse ; l'en-tête <code>Cookie</code> dans les requêtes suivantes ; le <b>fichier de cookies</b> géré par le navigateur ; la <b>base de données</b> du site (backend).</p>
+<div class="box ex"><span class="t">Exemple : l'utilisateur a déjà un cookie eBay (8734) et visite Amazon</span>
+<ol><li>Requête HTTP normale vers Amazon (le navigateur a déjà « ebay 8734 »).</li>
+<li>Le serveur Amazon crée l'ID <b>1678</b>, ajoute une entrée dans sa base, répond avec <code>Set-Cookie: 1678</code>. Fichier du navigateur : ebay 8734, amazon 1678.</li>
+<li>Requêtes suivantes : <code>Cookie: 1678</code> → le serveur consulte sa base et fait une action propre à cet utilisateur.</li>
+<li><b>Une semaine plus tard</b> : toujours <code>Cookie: 1678</code>, le serveur le reconnaît.</li></ol></div>
+<h4>Cookies internes et tiers : comment une régie publicitaire te suit</h4>
+<p>Une page web contient des éléments venant de <b>plusieurs serveurs</b> : la page du New York Times vient de nytimes.com, la publicité intégrée vient d'un serveur tiers, AdX.com. Le navigateur récupère le HTML de nytimes.com, voit la référence à la pub, la télécharge depuis AdX.com, puis affiche la page complète.</p>
+<div class="box def"><span class="t">Deux sortes de cookies</span><b>Cookie interne</b> (first party) : posé par le site que tu as <b>choisi de visiter</b> (celui du HTML principal). <b>Cookie tiers</b> (third party) : posé par un site que tu n'as <b>pas</b> choisi de visiter (la régie de la pub).</div>
+<table>
+<tr><th>Moment</th><th>Tu visites</th><th>nytimes.com note</th><th>AdX.com reçoit (Referer, cookie)</th><th>AdX.com note</th></tr>
+<tr><td>2/15/22</td><td>NY Times, rubrique sports</td><td>1634 : sports</td><td>Referer : NY Times Sports ; pas de cookie → <code>Set-Cookie: 7493</code></td><td>7493 : NY Times sports</td></tr>
+<tr><td>2/16/22</td><td>socks.com (aussi avec des pubs AdX)</td><td>—</td><td>Referer : socks.com, cookie 7493</td><td>7493 : socks.com</td></tr>
+<tr><td>2/17/22</td><td>NY Times, rubrique arts</td><td>1634 : arts</td><td>Referer : nytimes.com, cookie 7493</td><td>7493 : NY Times arts</td></tr>
+</table>
+<p>Résultat : AdX <b>suit ta navigation sur tous les sites qui affichent ses pubs</b>, et sur le NY Times il t'affiche… une publicité pour des chaussettes. Le cookie 7493 est le même partout car il appartient à AdX, pas aux sites visités. <span class="petit">Dans le cours, la dernière entrée est datée 2/15/22 par erreur ; c'est la visite du 2/17/22.</span></p>
+<div class="box def"><span class="t">RGPD (Règlement général sur la protection des données, mai 2018)</span>Considérant 30 : les personnes peuvent être associées à des <b>identifiants en ligne</b> (adresses IP, identifiants de cookies…) qui, combinés à d'autres informations, permettent de créer des <b>profils</b> et de les <b>identifier</b>. Donc : un cookie qui permet d'identifier une personne est une <b>donnée personnelle</b>, soumise au RGPD. Les cookies <b>non strictement nécessaires</b> au fonctionnement du site ne peuvent être activés qu'<b>après consentement explicite</b> (le bandeau qui demande d'accepter ou refuser).</div>
+
+<h3 id="c2-cache">2.5 Latence, cache web (proxy), GET conditionnel</h3>
+<p>Le temps de réponse perçu par l'utilisateur est la somme de quatre délais :</p>
+<table>
+<tr><th>Délai</th><th>Ce que c'est</th></tr>
+<tr><td><b>Traitement</b></td><td>temps pour traiter la requête (routeurs, serveur)</td></tr>
+<tr><td><b>Propagation</b></td><td>temps de trajet des données, dépend de la <b>distance</b></td></tr>
+<tr><td><b>Mise en file d'attente</b></td><td>attente quand le réseau est <b>chargé</b></td></tr>
+<tr><td><b>Transmission</b></td><td>temps pour <b>envoyer tous les bits</b> sur le lien (dépend du débit)</td></tr>
+</table>
+<div class="box def"><span class="t">Cache web = serveur proxy</span>Une entité réseau qui répond aux requêtes HTTP <b>à la place du serveur d'origine</b>. Il a son propre disque et garde des copies des objets récemment demandés.<br>
+<b>1re requête</b> (objet pas en cache) : client 1 → cache → serveur d'origine → cache (qui <b>stocke une copie</b> selon les règles du serveur) → client 1.<br>
+<b>2e requête</b> (objet en cache) : client 2 → cache → client 2. Le serveur d'origine n'est <b>pas contacté</b>.</div>
+<p>Avantages : réponse plus rapide (le cache est plus proche) ; moins de trafic sur le lien d'accès à Internet ; moins de charge sur le serveur d'origine. Double rôle : le cache est <b>serveur</b> pour les clients et <b>client</b> pour le serveur d'origine.</p>
+<p>Le serveur d'origine fixe les règles avec <code>Cache-Control</code> : <code>Cache-Control: max-age=&lt;secondes&gt;</code> (durée maximale de conservation) ou <code>Cache-Control: no-cache</code> (ne pas mettre en cache).</p>
+<h4>GET conditionnel : ma copie est-elle périmée ?</h4>
+<p>Problème : l'objet a pu changer sur le serveur depuis sa mise en cache. Solution : le cache envoie la requête avec <code>If-modified-since: &lt;date&gt;</code> (la date de sa copie).</p>
+<div class="duo">
+<div class="box ex"><span class="t">Objet non modifié depuis cette date</span>Réponse <code>HTTP/1.0 304 Not Modified</code>, <b>sans l'objet</b> : la copie est bonne, rien n'est retransféré.</div>
+<div class="box ex"><span class="t">Objet modifié depuis</span>Réponse <code>HTTP/1.0 200 OK</code> avec la <b>nouvelle version</b> de l'objet dans le corps.</div>
+</div>
+
+<h3 id="c2-dns">2.6 DNS : l'architecture</h3>
+<p>DNS (Domain Name System), créé en <b>1983</b> par <b>Paul Mockapetris et Jon Postel</b> (RFC 1034 et 1035) : traduire un <b>nom de domaine</b> en <b>adresse IP</b> de la machine qui héberge le site. Protocole de couche application, transparent pour l'utilisateur : on accède à n'importe quel site public par son nom, sans savoir sur quelle machine il tourne.</p>
+<ul>
+<li>C'est un <b>ensemble de serveurs qui coopèrent</b>, répartis dans le monde avec assez de <b>redondance</b>, surveillés et gérés par l'autorité centrale, l'<b>IANA</b>.</li>
+<li>Trois niveaux : <b>racine</b> (root, « . ») et <b>TLD</b> (Top-Level Domain : .com, .edu, .net…), gérés par l'autorité centrale ; <b>serveurs faisant autorité</b>, gérés par les organisations elles-mêmes (sous-domaines du parent).</li>
+<li>Relation <b>parent-enfant</b> : un serveur ne sait atteindre directement que les serveurs <b>juste en dessous</b> de lui. Il y a <b>13 serveurs racine</b>.</li>
+</ul>
+<div class="fig"><svg viewBox="0 0 760 330" width="760">
+ <g font-size="13">
+ <rect x="320" y="10" width="120" height="40" rx="8" fill="#fdf1e3" stroke="#b45309"/><text x="380" y="35" text-anchor="middle" font-weight="700">Racine « . »</text>
+ <rect x="150" y="90" width="90" height="36" rx="8" fill="#e8eefc" stroke="#2554c7"/><text x="195" y="113" text-anchor="middle" font-weight="700">com</text>
+ <rect x="335" y="90" width="90" height="36" rx="8" fill="#e8eefc" stroke="#2554c7"/><text x="380" y="113" text-anchor="middle">edu</text>
+ <rect x="520" y="90" width="90" height="36" rx="8" fill="#e8eefc" stroke="#2554c7"/><text x="565" y="113" text-anchor="middle">net</text>
+ <rect x="30" y="170" width="150" height="44" rx="8" fill="#e7f6e7" stroke="#127a4a"/><text x="105" y="190" text-anchor="middle">google</text><text x="105" y="207" text-anchor="middle" font-size="11">8.8.8.8</text>
+ <rect x="210" y="170" width="150" height="44" rx="8" fill="#e7f6e7" stroke="#127a4a"/><text x="285" y="190" text-anchor="middle" font-weight="700">microsoft</text><text x="285" y="207" text-anchor="middle" font-size="11">121.1.1.1</text>
+ <rect x="210" y="245" width="150" height="44" rx="8" fill="#e7f6e7" stroke="#127a4a"/><text x="285" y="265" text-anchor="middle" font-weight="700">support</text><text x="285" y="282" text-anchor="middle" font-size="11">211.132.1.2</text>
+ <rect x="430" y="245" width="200" height="44" rx="8" fill="#fff" stroke="#9aa3b5" stroke-dasharray="5 3"/><text x="530" y="265" text-anchor="middle">customer : le serveur web</text><text x="530" y="282" text-anchor="middle" font-size="11">212.182.1.2 (pas un serveur DNS)</text>
+ </g>
+ <g stroke="#1c2333" stroke-width="1.5"><line x1="380" y1="50" x2="195" y2="90"/><line x1="380" y1="50" x2="380" y2="90"/><line x1="380" y1="50" x2="565" y2="90"/>
+ <line x1="195" y1="126" x2="105" y2="170"/><line x1="195" y1="126" x2="285" y2="170"/><line x1="285" y1="214" x2="285" y2="245"/><line x1="360" y1="267" x2="430" y2="267"/></g>
+ <text x="380" y="320" text-anchor="middle" font-size="13">www.customer.support.microsoft.com<tspan font-weight="700" fill="#b45309">.</tspan> se lit de droite à gauche : racine → com → microsoft → support → customer</text>
+</svg></div>
+<div class="box intu"><span class="t">Lire un nom de domaine à l'envers</span>
+Un nom de site est une suite de serveurs DNS de l'arbre, <b>dans l'ordre inverse</b>. Pour <code>www.customer.support.microsoft.com.</code> :<br>
+le « <b>.</b> » final = la <b>racine</b> ; <b>com</b> = le TLD ; <b>microsoft</b> = 2e serveur DNS (121.1.1.1, enregistré dans le serveur com) ; <b>support</b> = 3e serveur DNS (211.132.1.2, connu du serveur microsoft) ; <b>customer</b> = le nom de la machine qui héberge le site (212.182.1.2) : <b>ce n'est pas un serveur DNS</b>.<br>
+Pour figurer dans le serveur com, Microsoft a dû <b>payer</b> l'autorité centrale.</div>
+<div class="box ex"><span class="t">Héberger www.example.com</span>
+Il faut enregistrer le nom dans le serveur du TLD <b>.com</b> en demandant à l'autorité centrale (par un bureau d'enregistrement, et en payant). Le bureau d'enregistrement insère deux enregistrements (RR) dans le serveur TLD .com :
+<ul><li><code>(example.com, dns1.example.com, NS)</code> : le serveur qui fait autorité pour example.com s'appelle dns1.example.com ;</li>
+<li><code>(dns1.example.com, 212.212.212.1, A)</code> : et voici son adresse IP.</li></ul>
+Il reste à faire tourner le serveur web, connecté à Internet avec l'IP publique associée au nom.</div>
+
+<h3 id="c2-dnsres">2.7 DNS : la résolution, récursive ou itérative</h3>
+<p>Le <b>serveur DNS de premier saut</b> (FHDNS, First Hop DNS, ou <b>résolveur DNS</b>) est l'intermédiaire (proxy) entre toi et le système DNS, en général chez ton FAI. Le PC connaît son adresse <b>statiquement</b> (à la main) ou <b>par DHCP</b>. Il est partagé par plusieurs utilisateurs et connaît les IP des serveurs racine.</p>
+<ol>
+<li>Le PC regarde d'abord son <b>cache DNS local</b>. Correspondance trouvée → terminé.</li>
+<li>Sinon, il envoie une requête DNS au FHDNS. <b>Cas 1</b> : le FHDNS a la réponse dans <b>son cache</b> → il répond. <b>Cas 2</b> : il ne l'a pas → il interroge le serveur racine, et ainsi de suite.</li>
+</ol>
+<div class="duo">
+<div class="box ex"><span class="t">Requête récursive : le résolveur fait tout</span>
+<table>
+<tr><th>#</th><th>Qui → qui</th><th>Message</th></tr>
+<tr><td>1</td><td>PC → FHDNS</td><td>IP de www.customer.support.microsoft.com ?</td></tr>
+<tr><td>2</td><td>FHDNS → racine</td><td>requête → « voir le serveur com (IP) »</td></tr>
+<tr><td>3</td><td>FHDNS → com</td><td>requête → « voir microsoft, 121.1.1.1 »</td></tr>
+<tr><td>4</td><td>FHDNS → microsoft</td><td>requête → « voir support, 211.132.1.2 »</td></tr>
+<tr><td>5</td><td>FHDNS → support</td><td>requête → <b>réponse définitive</b> : 212.182.1.2</td></tr>
+<tr><td>6</td><td>FHDNS → PC</td><td>212.182.1.2 ; le FHDNS et le PC <b>mettent à jour leur cache</b></td></tr>
+</table></div>
+<div class="box ex"><span class="t">Requête itérative : le client fait tout</span>
+<table>
+<tr><th>#</th><th>Qui → qui</th><th>Réponse</th></tr>
+<tr><td>1</td><td>machine → FHDNS</td><td>« je ne sais pas, va voir la racine »</td></tr>
+<tr><td>2</td><td>machine → racine</td><td>« va voir le serveur com »</td></tr>
+<tr><td>3</td><td>machine → com</td><td>« va voir microsoft »</td></tr>
+<tr><td>4</td><td>machine → microsoft</td><td>« va voir support »</td></tr>
+<tr><td>5</td><td>machine → support</td><td><b>réponse définitive</b> : 212.182.1.2</td></tr>
+</table></div>
+</div>
+<table>
+<tr><th></th><th>Récursive</th><th>Itérative</th></tr>
+<tr><td>Qui fait le travail</td><td>le <b>résolveur DNS</b> prend la responsabilité d'obtenir la réponse finale</td><td>le <b>client DNS</b> va lui-même de serveur en serveur</td></tr>
+<tr><td>Ce que reçoit le client</td><td>une seule <b>réponse définitive</b> (l'IP ou un message d'erreur)</td><td>des <b>réponses de référence</b> (« va voir X ») puis la réponse définitive</td></tr>
+<tr><td>Charge</td><td>sur le <b>résolveur</b></td><td>sur le <b>client</b></td></tr>
+</table>
+<p>Sur Windows, le service client DNS garde les noms déjà résolus en mémoire : <code>ipconfig /displaydns</code> affiche ce cache.</p>
+
+<h3 id="c2-rr">2.8 DNS : enregistrements, commandes, format des messages</h3>
+<h4>Les enregistrements de ressources (RR, Resource Records)</h4>
+<p>La base d'un serveur DNS est faite de RR, rangés en classes ; en pratique seule la classe <b>Internet (IN)</b> est utilisée. Champs d'un RR :</p>
+<table>
+<tr><th>Champ</th><th>Taille</th><th>Rôle</th></tr>
+<tr><td>Nom</td><td>variable</td><td>le domaine concerné</td></tr>
+<tr><td>Type</td><td>16 bits</td><td>le type de donnée (A, AAAA, CNAME, MX, NS…)</td></tr>
+<tr><td>Classe</td><td>16 bits</td><td>famille de protocoles (IN)</td></tr>
+<tr><td>TTL</td><td>32 bits, en secondes</td><td>durée de validité de l'information dans le <b>cache</b> d'un résolveur</td></tr>
+<tr><td>Longueur</td><td>16 bits</td><td>longueur des données qui suivent</td></tr>
+<tr><td>Données</td><td>variable</td><td>la ressource elle-même (selon le type)</td></tr>
+</table>
+<table>
+<tr><th>Type</th><th>Associe…</th><th>Exemple (nom → valeur, TTL)</th></tr>
+<tr><td><b>A</b> (enregistrement hôte)</td><td>un domaine → une adresse <b>IPv4</b></td><td>esiea.fr → 149.62.158.57, 7200</td></tr>
+<tr><td><b>AAAA</b></td><td>un domaine → une adresse <b>IPv6</b></td><td>google.com → 2a00:1450:4007:80c0::200e, 7200</td></tr>
+<tr><td><b>CNAME</b> (nom canonique)</td><td>un <b>alias</b> → le nom réel ; <b>jamais vers une IP</b></td><td>www.esiea.fr → esiea.fr, 7200</td></tr>
+<tr><td><b>MX</b> (Mail Exchanger)</td><td>un domaine → ses <b>serveurs de messagerie</b>, avec une priorité</td><td>example.com → mail1.example.com (priorité 10) et mail2.example.com (20), 7200</td></tr>
+<tr><td><b>NS</b> (Name Server)</td><td>un domaine → ses <b>serveurs DNS faisant autorité</b> (où sont stockés les autres RR)</td><td>example.com → ns1.example.com et ns2.example.com, 7200</td></tr>
+</table>
+<div class="box piege"><span class="t">Pièges</span>MX : la <b>plus petite</b> priorité est essayée d'abord (10 avant 20). CNAME pointe vers un <b>nom</b>, A/AAAA vers une <b>adresse</b>. TTL 7200 s = 2 heures.</div>
+<h4>Les commandes</h4>
+<ul>
+<li><code>nslookup</code> : interroger à la main les serveurs DNS configurés sur la machine ; diagnostiquer la résolution de noms. Tapé seul, il affiche le serveur DNS par défaut ; ensuite on tape un nom d'hôte ou de domaine.</li>
+<li><b>Requête inverse</b> : on donne une <b>IP</b>, le serveur renvoie le <b>nom d'hôte</b>. Utile pour la sécurité : savoir avec qui on échange.</li>
+<li>Connaître son serveur DNS : Linux <code>grep "nameserver" /etc/resolv.conf</code> ; Windows <code>ipconfig /all</code>.</li>
+</ul>
+<h4>L'en-tête d'un message DNS (12 octets)</h4>
+<div class="bits" style="grid-template-columns:repeat(16,1fr)"><span style="grid-column:span 16">0 … 15</span></div>
+<div class="hdr" style="grid-template-columns:repeat(16,1fr)">
+ <div style="grid-column:span 16" class="k"><b>ID</b><small>16 bits</small></div>
+ <div style="grid-column:span 1"><b>QR</b></div><div style="grid-column:span 4"><b>Opcode</b><small>4</small></div><div style="grid-column:span 1"><b>AA</b></div><div style="grid-column:span 1"><b>TC</b></div><div style="grid-column:span 1"><b>RD</b></div><div style="grid-column:span 1"><b>RA</b></div><div style="grid-column:span 3" class="x"><b>Z</b><small>3</small></div><div style="grid-column:span 4"><b>RCODE</b><small>4</small></div>
+ <div style="grid-column:span 16"><b>QDCOUNT</b></div><div style="grid-column:span 16"><b>ANCOUNT</b></div><div style="grid-column:span 16"><b>NSCOUNT</b></div><div style="grid-column:span 16"><b>ARCOUNT</b></div>
+</div>
+<table>
+<tr><th>Champ</th><th>Bits</th><th>Rôle</th></tr>
+<tr><td><b>ID</b></td><td>16</td><td>identifiant <b>recopié dans la réponse</b> : l'application associe la réponse à sa requête</td></tr>
+<tr><td><b>QR</b></td><td>1</td><td><b>0 = requête</b>, <b>1 = réponse</b></td></tr>
+<tr><td><b>Opcode</b></td><td>4</td><td>0 requête standard (Query) · 1 requête inverse (IQuery) · 2 état du serveur (Status) · 3–15 réservés</td></tr>
+<tr><td><b>AA</b></td><td>1</td><td>Authoritative Answer : la réponse vient d'un serveur <b>qui fait autorité</b></td></tr>
+<tr><td><b>TC</b></td><td>1</td><td>message <b>tronqué</b></td></tr>
+<tr><td><b>RD</b></td><td>1</td><td>Recursion Desired : à 1, le client <b>demande la récursivité</b></td></tr>
+<tr><td><b>RA</b></td><td>1</td><td>Recursion Available : le serveur <b>accepte</b> la récursivité</td></tr>
+<tr><td><b>Z</b></td><td>3</td><td>réservé, à 0. Aujourd'hui découpé en : 1 bit Z, 1 bit « réponse authentifiée » (AD), 1 bit « données non authentifiées acceptables »</td></tr>
+<tr><td><b>RCODE</b></td><td>4</td><td>0 pas d'erreur · 1 erreur de format · 2 problème serveur · 3 <b>le nom n'existe pas</b> · 4 non implémenté · 5 refus · 6–15 réservés</td></tr>
+<tr><td>QDCOUNT / ANCOUNT / NSCOUNT / ARCOUNT</td><td>16 chacun</td><td>nombre d'entrées dans les sections Question / Réponse / Autorité / Additionnel</td></tr>
+</table>
+<p class="petit">Le cours nomme le 2e bit de Z « AA (Authentificated Answer) » ; c'est le bit AD (Authenticated Data), à ne pas confondre avec le vrai AA (Authoritative Answer) au début de la ligne.</p>
+<div class="box ex"><span class="t">Capture Wireshark : www.esiea.fr</span>
+<b>Requête</b> (longueur 30 octets) : ID <code>0x76b0</code>, flags <code>0x0100</code> = « Standard query ».
+<table style="font-family:var(--mono);font-size:13.5px"><tr><th>0x0100 en binaire</th><th>Lecture</th></tr>
+<tr><td>0 0000 0 0 1 0 000 0000</td><td>QR = 0 (requête) · Opcode = 0 (standard) · AA = 0 · TC = 0 (pas tronqué) · <b>RD = 1</b> (récursivité demandée) · RA = 0 · Z = 0 · RCODE = 0</td></tr></table>
+Questions : 1 ; Answer RRs : 0 ; Authority : 0 ; Additional : 0. Question : <code>www.esiea.fr: type A, class IN</code> (Type A = 1, classe IN = 0x0001).<br>
+Octets du message : <code>76 b0 | 01 00 | 00 01 | 00 00 | 00 00 | 00 00 | 03 77 77 77 05 65 73 69 65 61 02 66 72 00 | 00 01 | 00 01</code><br>
+Le nom n'est pas écrit avec des points : chaque <b>étiquette</b> est précédée de sa longueur : <code>03</code> « www », <code>05</code> « esiea », <code>02</code> « fr », <code>00</code> = fin (la racine). D'où « Label Count: 3 ». 12 octets d'en-tête + 14 de nom + 2 (type) + 2 (classe) = <b>30</b>.<br><br>
+<b>Réponse</b> (46 octets) : <b>même ID 0x76b0</b>, flags <code>0x8180</code> = « Standard query response, No error ».
+<table style="font-family:var(--mono);font-size:13.5px"><tr><th>0x8180 en binaire</th><th>Lecture</th></tr>
+<tr><td>1 0000 0 0 1 1 000 0000</td><td><b>QR = 1</b> (réponse) · Opcode 0 · <b>AA = 0</b> (le serveur ne fait pas autorité : c'est le résolveur) · TC = 0 · RD = 1 (recopié) · <b>RA = 1</b> (récursivité disponible) · Z = 0 · réponse non authentifiée · <b>RCODE = 0</b> (pas d'erreur)</td></tr></table>
+Questions 1, <b>Answer RRs 1</b>. Réponse : <code>www.esiea.fr: type A, class IN, addr 149.62.158.57</code>, TTL <b>2946</b> s = <b>49 min 6 s</b>, longueur des données 4 (une IPv4 = 4 octets). 30 + 16 octets de réponse = 46.</div>
+
+<h3 id="c2-socket">2.9 Programmation par socket</h3>
+<p>Une application réseau = des <b>processus</b> qui échangent des messages. Entre la couche application et la couche transport, l'interface de programmation utilise une abstraction : le <b>socket</b>, la « porte » par laquelle le processus envoie et reçoit. Application d'exemple du cours : le client lit une ligne au clavier, l'envoie ; le serveur la met <b>en majuscules</b> et la renvoie ; le client l'affiche.</p>
+<h4>Avec UDP : pas de connexion</h4>
+<p>Aucune étape d'établissement. Donc le client met <b>explicitement l'IP et le port du serveur</b> dans chaque envoi, et le serveur extrait <b>l'IP et le port du client</b> de chaque datagramme reçu pour savoir à qui répondre.</p>
+<div class="duo">
+<pre><span class="c"># Client UDP</span>
+<span class="k">from</span> socket <span class="k">import</span> *
+serverName = 'hostname'
+serverPort = 12000
+clientSocket = socket(AF_INET, <span class="h">SOCK_DGRAM</span>)
+message = input('Input lowercase sentence:')
+clientSocket.<span class="h">sendto</span>(message.encode(),
+                    (serverName, serverPort))
+modifiedMessage, serverAddress = \
+    clientSocket.<span class="h">recvfrom</span>(2048)
+print(modifiedMessage.decode())
+clientSocket.close()</pre>
+<pre><span class="c"># Serveur UDP</span>
+<span class="k">from</span> socket <span class="k">import</span> *
+serverPort = 12000
+serverSocket = socket(AF_INET, <span class="h">SOCK_DGRAM</span>)
+serverSocket.<span class="h">bind</span>(('', serverPort))
+print('The server is ready to receive')
+<span class="k">while</span> True:
+    message, clientAddress = \
+        serverSocket.<span class="h">recvfrom</span>(2048)
+    modifiedMessage = message.decode().upper()
+    serverSocket.<span class="h">sendto</span>(modifiedMessage.encode(),
+                        clientAddress)</pre>
+</div>
+<h4>Avec TCP : connexion d'abord</h4>
+<div class="duo">
+<pre><span class="c"># Client TCP</span>
+<span class="k">from</span> socket <span class="k">import</span> *
+serverName = 'servername'
+serverPort = 12000
+clientSocket = socket(AF_INET, <span class="h">SOCK_STREAM</span>)
+clientSocket.<span class="h">connect</span>((serverName, serverPort))
+sentence = input('Input lowercase sentence:')
+clientSocket.<span class="h">send</span>(sentence.encode())
+modifiedSentence = clientSocket.<span class="h">recv</span>(1024)
+print('From Server:', modifiedSentence.decode())
+clientSocket.close()</pre>
+<pre><span class="c"># Serveur TCP</span>
+<span class="k">from</span> socket <span class="k">import</span> *
+serverPort = 12000
+serverSocket = socket(AF_INET, <span class="h">SOCK_STREAM</span>)
+serverSocket.<span class="h">bind</span>(('', serverPort))
+serverSocket.<span class="h">listen</span>(1)
+print('The server is ready to receive')
+<span class="k">while</span> True:
+    connectionSocket, addr = serverSocket.<span class="h">accept</span>()
+    sentence = connectionSocket.recv(1024).decode()
+    capitalizedSentence = sentence.upper()
+    connectionSocket.send(capitalizedSentence.encode())
+    connectionSocket.close()</pre>
+</div>
+<table>
+<tr><th>Élément</th><th>Sens</th></tr>
+<tr><td><code>AF_INET</code></td><td>famille d'adresses IPv4</td></tr>
+<tr><td><code>SOCK_DGRAM</code> / <code>SOCK_STREAM</code></td><td>socket <b>UDP</b> (datagrammes) / socket <b>TCP</b> (flux)</td></tr>
+<tr><td><code>bind(('', 12000))</code></td><td>le serveur s'attache au port 12000 (sur toutes ses adresses)</td></tr>
+<tr><td><code>sendto(données, (ip, port))</code> / <code>recvfrom(2048)</code></td><td>UDP : on donne l'adresse à chaque envoi ; on reçoit (données, adresse de l'émetteur), 2048 octets max</td></tr>
+<tr><td><code>connect((ip, port))</code></td><td>TCP, côté client : lance la <b>poignée de main en 3 temps</b></td></tr>
+<tr><td><code>listen(1)</code></td><td>TCP, côté serveur : attendre des demandes de connexion (1 en attente au plus)</td></tr>
+<tr><td><code>accept()</code></td><td>TCP : accepte une connexion et renvoie un <b>nouveau socket</b> dédié à ce client + son adresse</td></tr>
+<tr><td><code>send</code> / <code>recv(1024)</code></td><td>TCP : la connexion est établie, plus besoin de donner l'adresse</td></tr>
+<tr><td><code>encode()</code> / <code>decode()</code></td><td>chaîne ↔ octets (le réseau ne transporte que des octets)</td></tr>
+</table>
+<div class="box intu"><span class="t">Deux sockets côté serveur TCP</span>
+<code>serverSocket</code> est la <b>porte d'accueil</b> (welcoming socket) : elle ne sert qu'à recevoir les demandes de connexion sur le port 12000. À chaque <code>accept()</code>, le serveur crée un <code>connectionSocket</code>, une <b>ligne dédiée</b> à ce client, sur laquelle se font tous les échanges ; on la ferme à la fin, la porte d'accueil reste ouverte pour le client suivant. En UDP il n'y a qu'un socket, qui reçoit tout le monde.</div>
+<p><b>Projet du cours</b> (à faire par toi) : une application de <b>chat</b> en Python, sockets <b>TCP</b>, client-serveur, plusieurs utilisateurs, <b>chat privé</b> (deux utilisateurs) et <b>chat de groupe</b> fonctionnant en même temps ; un processus serveur (connexions, utilisateurs, conversations) et un processus client (se connecter, envoyer, recevoir). Seul ou à deux ; seul, on peut simuler plusieurs clients avec des machines virtuelles.</p>
+</section>
+
+<!-- ===================================================== CHAPITRE 3 ===================================================== -->
+<section id="ch3">
+<h2 class="chap">Chapitre 3 — Routage dynamique<small>Protocoles · état de liens · Dijkstra · métrique · distance administrative</small></h2>
+
+<h3 id="c3-intro">3.1 Statique ou dynamique ; plan de contrôle</h3>
+<table>
+<tr><th>Routage statique (rappel)</th><th>Routage dynamique : ce qu'il fait automatiquement</th></tr>
+<tr><td><ul><li>configuré <b>manuellement</b> ;</li><li>à <b>réajuster à la main</b> par l'administrateur si la topologie change ;</li><li>idéal pour les <b>petits réseaux non redondants</b>.</li></ul></td>
+<td><ul><li><b>découvrir</b> les réseaux distants ;</li><li>tenir les informations <b>à jour</b> ;</li><li><b>choisir le meilleur chemin</b> vers chaque réseau ;</li><li>trouver un <b>nouveau meilleur chemin</b> si la topologie change ;</li><li>il peut aussi partager des routes statiques par défaut avec les autres routeurs.</li></ul></td></tr>
+</table>
+<div class="box def"><span class="t">Plan de données et plan de contrôle</span>
+Un routeur fait deux choses. <b>Plan de données</b> (data plane) : pour chaque paquet qui arrive, comparer des bits de l'en-tête (l'IP destination) avec sa table et l'envoyer sur la bonne interface. <b>Plan de contrôle</b> (control plane) : <b>calculer</b> cette table de routage. Deux façons de faire le plan de contrôle :
+<table>
+<tr><th>Plan de contrôle traditionnel, par routeur</th><th>SDN (Software-Defined Networking, réseau défini par logiciel)</th></tr>
+<tr><td>Un algorithme de routage <b>distribué</b> tourne dans <b>chaque routeur</b> ; les routeurs échangent entre eux pour calculer leurs tables.</td>
+<td>Un <b>contrôleur distant</b> calcule les tables et les <b>installe</b> dans les routeurs. Le calcul est <b>logiquement centralisé</b> ; les routeurs <b>n'interagissent pas</b> entre eux pour calculer les chemins.</td></tr>
+</table></div>
+
+<h3 id="c3-proto">3.2 Les familles de protocoles de routage</h3>
+<div class="fig"><svg viewBox="0 0 760 250" width="760">
+ <g font-size="13" text-anchor="middle">
+ <rect x="280" y="8" width="200" height="34" rx="6" fill="#fdf1e3" stroke="#b45309"/><text x="380" y="30" font-weight="700">Routage dynamique</text>
+ <rect x="110" y="70" width="260" height="40" rx="6" fill="#e8eefc" stroke="#2554c7"/><text x="240" y="88" font-weight="700">IGP</text><text x="240" y="104" font-size="11">Interior Gateway Protocol : dans un système autonome</text>
+ <rect x="460" y="70" width="240" height="40" rx="6" fill="#e8eefc" stroke="#2554c7"/><text x="580" y="88" font-weight="700">EGP</text><text x="580" y="104" font-size="11">Exterior Gateway Protocol : entre systèmes autonomes</text>
+ <rect x="20" y="140" width="200" height="34" rx="6" fill="#efe7fd" stroke="#6d28d9"/><text x="120" y="162">À vecteur de distance</text>
+ <rect x="260" y="140" width="180" height="34" rx="6" fill="#efe7fd" stroke="#6d28d9"/><text x="350" y="162">À état de liens</text>
+ <rect x="490" y="140" width="180" height="34" rx="6" fill="#efe7fd" stroke="#6d28d9"/><text x="580" y="162">À vecteur de chemin</text>
+ <text x="70" y="205">RIPv1 → <tspan font-weight="700">RIPv2</tspan></text><text x="170" y="205">IGRP → <tspan font-weight="700">EIGRP</tspan></text>
+ <text x="310" y="205" font-weight="700">OSPF</text><text x="390" y="205" font-weight="700">IS-IS</text>
+ <text x="580" y="205" font-weight="700">BGP</text>
+ </g>
+ <g stroke="#1c2333" stroke-width="1.4"><line x1="380" y1="42" x2="240" y2="70"/><line x1="380" y1="42" x2="580" y2="70"/><line x1="240" y1="110" x2="120" y2="140"/><line x1="240" y1="110" x2="350" y2="140"/><line x1="580" y1="110" x2="580" y2="140"/>
+ <line x1="120" y1="174" x2="70" y2="192"/><line x1="120" y1="174" x2="170" y2="192"/><line x1="350" y1="174" x2="310" y2="192"/><line x1="350" y1="174" x2="390" y2="192"/><line x1="580" y1="174" x2="580" y2="192"/></g>
+ <text x="380" y="240" text-anchor="middle" font-size="12" fill="#5b6478">RIPv1 et IGRP sont les anciennes versions, remplacées par RIPv2 et EIGRP.</text>
+</svg></div>
+<table>
+<tr><th>Protocole</th><th>Nom complet</th><th>Famille</th><th>Norme</th></tr>
+<tr><td><b>RIP</b></td><td>Routing Information Protocol</td><td>IGP, vecteur de distance</td><td>RFC 1723</td></tr>
+<tr><td><b>EIGRP</b></td><td>Enhanced Interior Gateway Routing Protocol</td><td>IGP, vecteur de distance (Cisco)</td><td>devenu <b>ouvert en 2013</b>, RFC 7868</td></tr>
+<tr><td><b>OSPF</b></td><td>Open Shortest Path First</td><td>IGP, état de liens</td><td>RFC 2328</td></tr>
+<tr><td><b>IS-IS</b></td><td>Intermediate System-to-Intermediate System</td><td>IGP, état de liens</td><td>normalisé par l'<b>ISO</b>, pas d'abord par une RFC</td></tr>
+<tr><td><b>BGP</b></td><td>Border Gateway Protocol</td><td>EGP, vecteur de chemin</td><td></td></tr>
+</table>
+<p>Image d'Internet : des <b>systèmes autonomes</b> (AS), chacun avec son IGP (AS-1 en EIGRP, AS-2 en OSPF, AS-3 en RIP, ISP-1 en IS-IS, ISP-2 en OSPF), reliés entre eux par <b>BGP</b>. Un petit AS peut simplement avoir une <b>route statique par défaut</b> vers son FAI (et le FAI une route statique vers lui).</p>
+
+<h3 id="c3-ls">3.3 Le routage à état de liens, en 5 étapes</h3>
+<div class="box intu"><span class="t">L'idée</span>
+Chaque routeur décrit <b>ses propres liens</b> à tout le monde. Une fois que chacun a reçu les descriptions de tous, chacun a la <b>carte complète</b> du réseau et calcule <b>lui-même</b> ses meilleurs chemins avec l'algorithme de Dijkstra (aussi appelé <b>SPF</b>, Shortest Path First). C'est le principe d'OSPF et d'IS-IS.</div>
+<div class="fig"><svg viewBox="0 0 700 300" width="700">
+ <g stroke="#1c2333" stroke-width="2">
+  <line x1="150" y1="150" x2="350" y2="60"/><line x1="150" y1="150" x2="350" y2="150"/><line x1="150" y1="150" x2="350" y2="240"/>
+  <line x1="350" y1="60" x2="550" y2="150"/><line x1="350" y1="150" x2="350" y2="240"/><line x1="350" y1="240" x2="550" y2="150"/>
+  <line x1="150" y1="150" x2="70" y2="150"/><line x1="350" y1="60" x2="350" y2="15"/><line x1="350" y1="150" x2="410" y2="150"/><line x1="350" y1="240" x2="350" y2="285"/><line x1="550" y1="150" x2="630" y2="150"/>
+ </g>
+ <g font-size="12" fill="#b45309" font-weight="700" text-anchor="middle">
+  <text x="240" y="95">20</text><text x="250" y="143">5</text><text x="240" y="210">20</text><text x="460" y="95">10</text><text x="362" y="200">10</text><text x="460" y="210">10</text>
+  <text x="95" y="143">2</text><text x="362" y="32">2</text><text x="385" y="143">2</text><text x="362" y="272">2</text><text x="600" y="143">2</text>
+ </g>
+ <g font-size="10.5" fill="#5b6478" text-anchor="middle">
+  <text x="60" y="170">10.1.0.0/16</text><text x="232" y="82" transform="rotate(-24 232 82)">10.2.0.0/16</text><text x="250" y="166">10.3.0.0/16</text><text x="228" y="232" transform="rotate(24 228 232)">10.4.0.0/16</text>
+  <text x="350" y="10">10.5.0.0/16</text><text x="468" y="82" transform="rotate(24 468 82)">10.9.0.0/16</text><text x="445" y="168">10.6.0.0/16</text><text x="320" y="200">10.7</text><text x="350" y="298">10.8.0.0/16</text>
+  <text x="470" y="232" transform="rotate(-24 470 232)">10.10.0.0/16</text><text x="640" y="170">10.11.0.0/16</text>
+ </g>
+ <g font-size="13" font-weight="700" text-anchor="middle">
+  <circle cx="150" cy="150" r="22" fill="#e8eefc" stroke="#2554c7" stroke-width="2"/><text x="150" y="155">R1</text>
+  <circle cx="350" cy="60" r="22" fill="#e8eefc" stroke="#2554c7" stroke-width="2"/><text x="350" y="65">R2</text>
+  <circle cx="350" cy="150" r="22" fill="#e8eefc" stroke="#2554c7" stroke-width="2"/><text x="350" y="155">R3</text>
+  <circle cx="350" cy="240" r="22" fill="#e8eefc" stroke="#2554c7" stroke-width="2"/><text x="350" y="245">R4</text>
+  <circle cx="550" cy="150" r="22" fill="#e8eefc" stroke="#2554c7" stroke-width="2"/><text x="550" y="155">R5</text>
+ </g>
+</svg><figcaption>La topologie de référence. Chaque routeur a un LAN (coût 2) ; les liaisons entre routeurs coûtent 20, 5, 20 (depuis R1) et 10 (les autres). Le lien R3–R4 est le réseau 10.7.0.0/16.</figcaption></div>
+<table>
+<tr><th>Étape</th><th>Ce que fait chaque routeur</th></tr>
+<tr><td><b>1. Réseaux directement connectés</b></td><td>Il prend connaissance de ses propres réseaux (interfaces configurées et actives) et de leur coût. Ex. R1 : 10.1.0.0/16 (coût 2), 10.2.0.0/16 (20), 10.3.0.0/16 (5), 10.4.0.0/16 (20).</td></tr>
+<tr><td><b>2. Voisins : paquets Hello</b></td><td>Il envoie des <b>Hello</b> sur ses liaisons pour découvrir ses <b>voisins</b>. Deux routeurs qui se découvrent forment une <b>contiguïté</b> (adjacency). S'il ne reçoit plus de Hello d'un voisin, ce voisin est déclaré <b>injoignable</b>.</td></tr>
+<tr><td><b>3. Construire son LSP</b></td><td>Il crée un <b>paquet à état de liens</b> (LSP, Link-State Packet) : l'état de chacun de ses liens directs (voisin, type, réseau, coût).</td></tr>
+<tr><td><b>4. Inonder le LSP</b></td><td>Il envoie son LSP à <b>tous ses voisins</b>, qui le relaient ; chacun range les LSP reçus dans sa <b>LSDB</b> (Link-State Database). Un LSP n'est envoyé <b>qu'au démarrage</b> du protocole sur le routeur (ex. redémarrage) et <b>à chaque changement de topologie</b> (ex. une liaison tombe), pas en permanence. Il porte un <b>numéro de séquence</b> et une <b>information d'âge</b> (obsolescence) : savoir si on a déjà reçu ce LSP et s'il est plus récent que celui qu'on a.</td></tr>
+<tr><td><b>5. Calculer (SPF) et remplir la table</b></td><td>Avec la LSDB, il a la <b>carte complète</b> ; il lance <b>Dijkstra</b> et obtient son <b>arbre SPF</b> (il identifie ses réseaux directs, ajoute les réseaux inconnus et leurs coûts, calcule le plus court chemin vers chacun). Chaque routeur construit son arbre <b>indépendamment</b>. Les meilleurs chemins vont dans la table de routage, avec les routes directement connectées et statiques.</td></tr>
+</table>
+<div class="box ex"><span class="t">Le LSP de R1</span>
+<table><tr><th>Voisin</th><th>Type de réseau</th><th>Réseau</th><th>Coût</th></tr>
+<tr><td>— (R1 lui-même)</td><td>Ethernet</td><td>10.1.0.0/16</td><td>2</td></tr>
+<tr><td>R2</td><td>série point à point</td><td>10.2.0.0/16</td><td>20</td></tr>
+<tr><td>R3</td><td>série point à point</td><td>10.3.0.0/16</td><td>5</td></tr>
+<tr><td>R4</td><td>série point à point</td><td>10.4.0.0/16</td><td>20</td></tr></table></div>
+<div class="box ex"><span class="t">Coût cumulé : du LAN de R2 au LAN de R3</span>
+De R2 à R1 (20) + de R1 à R3 (5) + de R3 au LAN (2) = <b>27</b>. L'autre chemin R2 → R5 → R4 → R3 → LAN coûte 10 + 10 + 10 + 2 = 32 : il perd.</div>
+<div class="box ex"><span class="t">Plus courts chemins vus de R4</span>
+<table><tr><th>Destination</th><th>Chemin le plus court</th><th>Coût</th></tr>
+<tr><td>LAN de R1</td><td>R4 → R3 → R1</td><td>10 + 5 + 2 = 17</td></tr>
+<tr><td>LAN de R2</td><td>R4 → R5 → R2</td><td>10 + 10 + 2 = 22</td></tr>
+<tr><td>LAN de R3</td><td>R4 → R3</td><td>10 + 2 = 12</td></tr>
+<tr><td>LAN de R5</td><td>R4 → R5</td><td>10 + 2 = 12</td></tr></table>
+Remarque : pour aller au LAN de R1, R4 ne prend <b>pas</b> son lien direct vers R1 (20 + 2 = 22) : le détour par R3 coûte moins (17).</div>
+
+<h3 id="c3-dij">3.4 L'algorithme de Dijkstra</h3>
+<table>
+<tr><th>Notation</th><th>Sens</th></tr>
+<tr><td>c(x, y)</td><td>coût du lien entre x et y ; <b>∞</b> si x et y ne sont pas voisins directs</td></tr>
+<tr><td>D(v)</td><td>coût du meilleur chemin <b>connu pour l'instant</b> de la source jusqu'à v</td></tr>
+<tr><td>p(v)</td><td><b>prédécesseur</b> de v sur ce chemin (le nœud d'avant)</td></tr>
+<tr><td>N′</td><td>ensemble des nœuds dont le plus court chemin est <b>définitivement connu</b></td></tr>
+</table>
+<pre><span class="c">1  Initialisation :</span>
+2    N' = {u}
+3    pour tout nœud v :
+4      si v est voisin de u : D(v) = c(u,v)
+5      sinon               : D(v) = ∞
+<span class="c">7  Boucle :</span>
+8    trouver w hors de N' avec D(w) <span class="k">minimal</span>
+9    ajouter w à N'
+10   pour tout voisin v de w hors de N' :
+         D(v) = <span class="k">min( D(v), D(w) + c(w,v) )</span>
+11 répéter jusqu'à ce que tous les nœuds soient dans N'</pre>
+<div class="box intu"><span class="t">Pourquoi ça marche</span>
+À chaque tour, on fige le nœud <b>le plus proche</b> parmi ceux qui ne sont pas encore figés. Comme tous les coûts sont positifs, aucun détour par un nœud plus lointain ne pourra jamais faire moins cher : son D est définitif. Puis on regarde si passer par lui <b>raccourcit</b> le chemin vers ses voisins (« relâchement »).</div>
+<div class="box ex"><span class="t">Exemple déroulé depuis u</span>
+<div class="fig" style="margin:6px 0"><svg viewBox="0 0 520 220" width="520">
+ <g stroke="#9aa3b5" stroke-width="2">
+  <line x1="60" y1="110" x2="170" y2="45"/><line x1="60" y1="110" x2="170" y2="175"/><path d="M60 110 Q170 -20 300 45" fill="none"/>
+  <line x1="170" y1="45" x2="300" y2="45"/><line x1="170" y1="45" x2="170" y2="175"/><line x1="170" y1="175" x2="300" y2="45"/>
+  <line x1="170" y1="175" x2="300" y2="175"/><line x1="300" y1="175" x2="300" y2="45"/><line x1="300" y1="175" x2="430" y2="110"/><line x1="300" y1="45" x2="430" y2="110"/>
+ </g>
+ <g stroke="#c0392b" stroke-width="3.5">
+  <line x1="60" y1="110" x2="170" y2="45"/><line x1="60" y1="110" x2="170" y2="175"/><line x1="170" y1="175" x2="300" y2="175"/><line x1="300" y1="175" x2="300" y2="45"/><line x1="300" y1="175" x2="430" y2="110"/>
+ </g>
+ <g font-size="13" fill="#b45309" font-weight="700" text-anchor="middle">
+  <text x="105" y="68">2</text><text x="105" y="160">1</text><text x="180" y="20">5</text><text x="235" y="38">3</text><text x="160" y="115">2</text><text x="225" y="105">3</text>
+  <text x="235" y="195">1</text><text x="312" y="115">1</text><text x="378" y="160">2</text><text x="378" y="68">5</text>
+ </g>
+ <g font-size="14" font-weight="700" text-anchor="middle">
+  <circle cx="60" cy="110" r="17" fill="#fdf1e3" stroke="#b45309" stroke-width="2"/><text x="60" y="115">u</text>
+  <circle cx="170" cy="45" r="17" fill="#e8eefc" stroke="#2554c7" stroke-width="2"/><text x="170" y="50">v</text>
+  <circle cx="300" cy="45" r="17" fill="#e8eefc" stroke="#2554c7" stroke-width="2"/><text x="300" y="50">w</text>
+  <circle cx="170" cy="175" r="17" fill="#e8eefc" stroke="#2554c7" stroke-width="2"/><text x="170" y="180">x</text>
+  <circle cx="300" cy="175" r="17" fill="#e8eefc" stroke="#2554c7" stroke-width="2"/><text x="300" y="180">y</text>
+  <circle cx="430" cy="110" r="17" fill="#e8eefc" stroke="#2554c7" stroke-width="2"/><text x="430" y="115">z</text>
+ </g>
+</svg></div>
+Liens : u–v 2, u–x 1, u–w 5, v–w 3, v–x 2, x–w 3, x–y 1, y–w 1, y–z 2, w–z 5. En rouge : l'arbre des plus courts chemins obtenu.
+<table>
+<tr><th>Étape</th><th>N′</th><th>D(v), p(v)</th><th>D(w), p(w)</th><th>D(x), p(x)</th><th>D(y), p(y)</th><th>D(z), p(z)</th></tr>
+<tr><td>0</td><td>u</td><td>2, u</td><td>5, u</td><td><b>1, u</b></td><td>∞</td><td>∞</td></tr>
+<tr><td>1</td><td>u x</td><td><b>2, u</b></td><td>4, x</td><td></td><td>2, x</td><td>∞</td></tr>
+<tr><td>2</td><td>u x y</td><td>2, u</td><td>3, y</td><td></td><td></td><td>4, y</td></tr>
+<tr><td>3</td><td>u x y v</td><td></td><td><b>3, y</b></td><td></td><td></td><td>4, y</td></tr>
+<tr><td>4</td><td>u x y v w</td><td></td><td></td><td></td><td></td><td><b>4, y</b></td></tr>
+<tr><td>5</td><td>u x y v w z</td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+Les calculs de chaque étape :
+<ul>
+<li><b>Étape 1</b> : le minimum est x (1), on l'ajoute. Voisins de x : D(v) = min(2, 1 + 2) = 2 (inchangé) ; D(w) = min(5, 1 + 3) = <b>4</b>, p = x ; D(y) = min(∞, 1 + 1) = <b>2</b>, p = x.</li>
+<li><b>Étape 2</b> : égalité v = 2 et y = 2 ; on prend y. D(w) = min(4, 2 + 1) = <b>3</b>, p = y ; D(z) = min(∞, 2 + 2) = <b>4</b>, p = y.</li>
+<li><b>Étape 3</b> : on ajoute v (2). D(w) = min(3, 2 + 3) = 3 (inchangé).</li>
+<li><b>Étape 4</b> : on ajoute w (3). D(z) = min(4, 3 + 5) = 4 (inchangé).</li>
+<li><b>Étape 5</b> : on ajoute z (4). Fin.</li>
+</ul>
+<b>Lire la table de routage</b> : pour chaque destination, on remonte les prédécesseurs jusqu'à u ; le <b>premier nœud après u</b> est le prochain saut. z ← y ← x ← u : prochain saut x.
+<table><tr><th>Destination</th><th>Coût</th><th>Chemin</th><th>Prochain saut (next hop)</th></tr>
+<tr><td>v</td><td>2</td><td>u → v</td><td>route directe</td></tr>
+<tr><td>x</td><td>1</td><td>u → x</td><td>route directe</td></tr>
+<tr><td>w</td><td>3</td><td>u → x → y → w</td><td>passer par x</td></tr>
+<tr><td>y</td><td>2</td><td>u → x → y</td><td>passer par x</td></tr>
+<tr><td>z</td><td>4</td><td>u → x → y → z</td><td>passer par x</td></tr></table></div>
+<p class="petit">Dans le tableau du cours, la 2e colonne est titrée « D(V) – P(W) » : il faut lire D(W) – P(W).</p>
+
+<h3 id="c3-exo">3.5 Exercice : LSDB, Dijkstra et tables de routage de R1 à R5</h3>
+<p><b>Énoncé</b> : sur la topologie R1–R5 ci-dessus, déterminer la LSDB de chaque routeur, appliquer Dijkstra à chaque routeur, établir la table de routage de chaque routeur.</p>
+<div class="box ex"><span class="t">Corrigé — 1. La LSDB (identique dans tous les routeurs une fois l'inondation finie)</span>
+<table><tr><th>LSP de</th><th>Liens annoncés (voisin / réseau / coût)</th></tr>
+<tr><td>R1</td><td>LAN 10.1 (2) · R2 / 10.2 (20) · R3 / 10.3 (5) · R4 / 10.4 (20)</td></tr>
+<tr><td>R2</td><td>LAN 10.5 (2) · R1 / 10.2 (20) · R5 / 10.9 (10)</td></tr>
+<tr><td>R3</td><td>LAN 10.6 (2) · R1 / 10.3 (5) · R4 / 10.7 (10)</td></tr>
+<tr><td>R4</td><td>LAN 10.8 (2) · R1 / 10.4 (20) · R3 / 10.7 (10) · R5 / 10.10 (10)</td></tr>
+<tr><td>R5</td><td>LAN 10.11 (2) · R2 / 10.9 (10) · R4 / 10.10 (10)</td></tr></table>
+(10.x = 10.x.0.0/16.) C'est la même base partout : <b>c'est le principe de l'état de liens</b>. Ce qui diffère, c'est le calcul que chacun fait depuis sa propre position.</div>
+<div class="box ex"><span class="t">Corrigé — 2. Dijkstra depuis R1 (entre routeurs)</span>
+<table><tr><th>Étape</th><th>N′</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th></tr>
+<tr><td>0</td><td>R1</td><td>20, R1</td><td><b>5, R1</b></td><td>20, R1</td><td>∞</td></tr>
+<tr><td>1</td><td>R1 R3</td><td>20, R1</td><td></td><td><b>15, R3</b> (min(20, 5+10))</td><td>∞</td></tr>
+<tr><td>2</td><td>R1 R3 R4</td><td>20, R1</td><td></td><td></td><td>25, R4 (15+10)</td></tr>
+<tr><td>3</td><td>R1 R3 R4 R2</td><td></td><td></td><td></td><td><b>25, R4</b> (min(25, 20+10))</td></tr>
+<tr><td>4</td><td>tous</td><td></td><td></td><td></td><td></td></tr></table>
+Arbre de R1 : R1 → R2 ; R1 → R3 → R4 → R5. Le coût d'un réseau = coût jusqu'au routeur qui y touche + coût du réseau.</div>
+<div class="box ex"><span class="t">Corrigé — 3. Les tables de routage (réseau : coût, prochain saut)</span>
+<table style="font-size:13.5px">
+<tr><th>Réseau</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th></tr>
+<tr><td>10.1</td><td>2, direct</td><td>22, R1</td><td>7, R1</td><td>17, R3</td><td>27, R4</td></tr>
+<tr><td>10.2</td><td>20, direct</td><td>20, direct</td><td>25, R1</td><td>35, R3</td><td>30, R2</td></tr>
+<tr><td>10.3</td><td>5, direct</td><td>25, R1</td><td>5, direct</td><td>15, R3</td><td>25, R4</td></tr>
+<tr><td>10.4</td><td>20, direct</td><td>40, R1 <b>et</b> R5</td><td>25, R1</td><td>20, direct</td><td>30, R4</td></tr>
+<tr><td>10.5</td><td>22, R2</td><td>2, direct</td><td>27, R1</td><td>22, R5</td><td>12, R2</td></tr>
+<tr><td>10.6</td><td>7, R3</td><td>27, R1</td><td>2, direct</td><td>12, R3</td><td>22, R4</td></tr>
+<tr><td>10.7</td><td>15, R3</td><td>30, R5</td><td>10, direct</td><td>10, direct</td><td>20, R4</td></tr>
+<tr><td>10.8</td><td>17, R3</td><td>22, R5</td><td>12, R4</td><td>2, direct</td><td>12, R4</td></tr>
+<tr><td>10.9</td><td>30, R2</td><td>10, direct</td><td>30, R4</td><td>20, R5</td><td>10, direct</td></tr>
+<tr><td>10.10</td><td>25, R3</td><td>20, R5</td><td>20, R4</td><td>10, direct</td><td>10, direct</td></tr>
+<tr><td>10.11</td><td>27, R3</td><td>12, R5</td><td>22, R4</td><td>12, R5</td><td>2, direct</td></tr>
+</table>
+Exemples de vérification : R1 → 10.11 : par R3 → R4 → R5 = 5 + 10 + 10 + 2 = 27, contre R2 → R5 = 20 + 10 + 2 = 32. R2 → 10.4 : par R1 = 20 + 20 = 40, par R5 → R4 = 10 + 10 + 20 = 40 : <b>égalité</b>, les deux routes sont gardées (partage de charge, voir 3.6).</div>
+<p><b>Exercice de programmation du cours</b> (à faire par toi) : programmer Dijkstra pour un nombre quelconque de routeurs (matrice ou liste d'adjacence, coûts positifs) ; générer la LSDB de chaque routeur ; lancer Dijkstra depuis chaque routeur (distance minimale, chemin complet, prédécesseur) ; construire et afficher chaque table de routage ; détecter les destinations inaccessibles ; sans fonction toute faite de plus court chemin.</p>
+
+<h3 id="c3-metrique">3.6 La métrique : comparer des routes d'un même protocole</h3>
+<div class="box def"><span class="t">Métrique</span>Une valeur mesurable que le protocole de routage attribue à une route pour dire combien elle « coûte » de la source à la destination. <b>Le meilleur chemin est celui de plus faible coût.</b> Chaque protocole a la sienne :
+<table><tr><th>Protocole</th><th>Métrique</th></tr>
+<tr><td>RIP</td><td><b>nombre de sauts</b> (hop count)</td></tr>
+<tr><td>OSPF</td><td><b>coût</b> basé sur la <b>bande passante</b> cumulée</td></tr>
+<tr><td>EIGRP</td><td><b>bande passante, délai, charge et fiabilité</b></td></tr></table></div>
+<div class="box ex"><span class="t">Le triangle : RIP et OSPF ne choisissent pas le même chemin</span>
+R1 (réseau 172.16.3.0/24, PC1) et R2 (réseau 172.16.1.0/24, PC2) sont reliés <b>directement par un lien lent de 56 kbit/s</b>, et aussi via R3 par deux liens <b>T1</b> (1,544 Mbit/s), plus rapides.<br>
+<b>RIP</b> compte les sauts : direct = 1 saut, via R3 = 2 sauts → il prend le <b>lien lent à 56 kbit/s</b>.<br>
+<b>OSPF</b> compte la bande passante → il passe par <b>R3, sur les liens T1</b>, même si c'est un saut de plus.</div>
+<h4>Le carré R1–R2–R3–R4</h4>
+<table>
+<tr><th>Lien</th><th>Réseau</th><th>Adresses</th></tr>
+<tr><td>R1 G0/0/0 — R2 G0/0/0</td><td>10.0.12.0/30</td><td>R1 .1, R2 .2</td></tr>
+<tr><td>R1 G0/0/1 — R3 G0/0/1</td><td>10.0.13.0/30</td><td>R1 .1, R3 .2</td></tr>
+<tr><td>R2 G0/0/1 — R4 G0/0/1</td><td>10.0.24.0/30</td><td>R2 .1, R4 .2</td></tr>
+<tr><td>R3 G0/0/2 — R4 G0/0/2</td><td>10.0.34.0/30</td><td>R3 .1, R4 .2</td></tr>
+<tr><td>R4 G0/0/0 — switch, PC</td><td>192.168.4.0/24</td><td>R4 .254</td></tr>
+</table>
+<p>Question : comment R1 atteint-il 192.168.4.0/24 ? Deux chemins : R1 → R2 → R4 et R1 → R3 → R4. Un routeur qui apprend deux routes vers la même destination garde celle qui a la <b>plus faible métrique</b>.</p>
+<table>
+<tr><th>Cas</th><th>Résultat dans la table de R1</th></tr>
+<tr><td>Tous les liens en Gigabit, <b>OSPF</b></td><td>Les deux chemins coûtent pareil → <b>les deux routes sont installées</b>, le trafic est réparti (ECMP, partage de charge)</td></tr>
+<tr><td>Lien R3–R4 en <b>FastEthernet</b> (plus lent), <b>RIP</b></td><td>2 sauts de chaque côté → coût égal, <b>les deux</b> routes installées, même si R3–R4 est plus lent</td></tr>
+<tr><td>Lien R3–R4 en <b>FastEthernet</b>, <b>OSPF</b></td><td>Le lien lent coûte plus cher → seule la route <b>via R2</b> est installée ; tout le trafic vers 192.168.4.0/24 passe par R2</td></tr>
+</table>
+<pre>R1# <span class="k">show ip route</span>
+Gateway of last resort is not set
+     10.0.0.0/8 is variably subnetted, 6 subnets, 2 masks
+<span class="h">C</span>       10.0.12.0/30 is directly connected, GigabitEthernet0/0
+<span class="h">L</span>       10.0.12.1/32 is directly connected, GigabitEthernet0/0
+<span class="h">C</span>       10.0.13.0/30 is directly connected, GigabitEthernet1/0
+<span class="h">L</span>       10.0.13.1/32 is directly connected, GigabitEthernet1/0
+<span class="h">O</span>       10.0.24.0/30 [110/2] via 10.0.12.2, 00:00:09, GigabitEthernet0/0
+<span class="h">O</span>       10.0.34.0/30 [110/2] via 10.0.13.2, 00:00:09, GigabitEthernet1/0
+<span class="h">O</span>    192.168.4.0/24 [<span class="k">110</span>/<span class="k">3</span>] via 10.0.13.2, 00:00:09, GigabitEthernet1/0
+                    [<span class="k">110</span>/<span class="k">3</span>] via 10.0.12.2, 00:00:09, GigabitEthernet0/0</pre>
+<p>Lecture : <b>O</b> = appris par OSPF. <code>[110/3]</code> = <b>[distance administrative / métrique]</b>. Métrique 3 = 1 + 1 + 1 (trois liens Gigabit de coût 1). Deux lignes pour 192.168.4.0/24 : via R3 (10.0.13.2) <b>et</b> via R2 (10.0.12.2), même métrique → partage de charge. Règle : deux routes ou plus apprises <b>par le même protocole</b>, vers <b>exactement la même destination</b>, avec <b>la même métrique</b> → toutes installées.</p>
+
+<h3 id="c3-ad">3.7 La distance administrative : comparer des protocoles différents</h3>
+<p>En général une entreprise n'utilise qu'un IGP (souvent OSPF ; EIGRP si le matériel est surtout Cisco). Mais parfois deux protocoles tournent en même temps. Exemple : vers 192.168.4.0/24, OSPF propose une métrique de <b>30</b>, EIGRP une métrique de <b>33 280</b>. Laquelle est meilleure ? <b>On ne peut pas comparer</b> : ce sont deux systèmes de mesure différents (comme comparer des kilomètres et des euros).</p>
+<div class="box def"><span class="t">Distance administrative (AD)</span>Une note de <b>fiabilité de la source</b> d'une route. Quand un routeur apprend des routes vers la même destination par <b>des sources différentes</b>, il garde celle dont l'AD est la <b>plus faible</b>.
+<table><tr><th>Source de la route</th><th>AD</th></tr>
+<tr><td>Directement connectée</td><td><b>0</b></td></tr>
+<tr><td>Statique</td><td><b>1</b></td></tr>
+<tr><td>EIGRP</td><td><b>90</b></td></tr>
+<tr><td>OSPF</td><td><b>110</b></td></tr>
+<tr><td>RIP</td><td><b>120</b></td></tr></table></div>
+<div class="box ret"><span class="t">La règle de décision, dans l'ordre</span>
+1. Sources différentes → la plus faible <b>AD</b> gagne. Dans l'exemple : EIGRP (90) bat OSPF (110), donc la route EIGRP (métrique 33 280) est installée, même si 30 « paraît » plus petit.<br>
+2. Même source (même protocole) → la plus faible <b>métrique</b> gagne.<br>
+3. Même protocole et même métrique → toutes installées (partage de charge).</div>
+</section>
+
+<!-- ===================================================== CHAPITRE 4 ===================================================== -->
+<section id="ch4">
+<h2 class="chap">Chapitre 4 — NAT et IPv6<small>Partie 1 : traduction d'adresses (NAT, PAT) · Partie 2 : IPv6</small></h2>
+
+<h3 id="c4-nat">4.1 Pourquoi le NAT</h3>
+<p>IPv4 a environ <b>4,3 milliards</b> d'adresses, beaucoup trop peu. Deux solutions : à long terme <b>IPv6</b> (128 bits) ; en attendant, le <b>NAT</b> (Network Address Translation), qui fait communiquer des <b>adresses privées</b> (réutilisables à l'infini : 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, RFC 1918) avec des <b>adresses publiques</b> (uniques, utilisées sur Internet).</p>
+<div class="box ex"><span class="t">Exemple : un réseau Wi-Fi domestique 192.168.1.0/24, une seule IP publique 210.26.98.1</span>
+<table><tr><th>Appareil</th><th>Adresse privée</th><th>Vu sur Internet comme</th></tr>
+<tr><td>Smartphone</td><td>192.168.1.11</td><td>210.26.98.1:1011</td></tr>
+<tr><td>Ordinateur</td><td>192.168.1.22</td><td>210.26.98.1:1012</td></tr>
+<tr><td>Tablette</td><td>192.168.1.33</td><td>210.26.98.1:1013</td></tr>
+<tr><td>Imprimante</td><td>192.168.1.44</td><td>210.26.98.1:1014</td></tr></table>
+Quatre appareils, <b>une seule adresse publique</b>. Trajet d'un paquet du smartphone vers 8.8.8.8 :
+<ol><li>Le smartphone envoie : source 192.168.1.11, destination 8.8.8.8.</li>
+<li>Le routeur NAT traduit la source : <b>210.26.98.1:1011</b> → 8.8.8.8.</li>
+<li>Le paquet traverse Internet.</li>
+<li>La réponse revient : source 8.8.8.8, destination 210.26.98.1:1011.</li>
+<li>Le routeur fait la traduction inverse : destination <b>192.168.1.11</b>, et remet le paquet au smartphone.</li></ol>
+Trois maisons voisines peuvent toutes utiliser 192.168.1.0/24 en interne : seules leurs IP publiques (210.26.98.1, .2, .3) apparaissent sur Internet.</div>
+<div class="box ret"><span class="t">Ce que le NAT apporte</span>
+1. <b>Économiser les adresses IPv4 publiques</b> et prolonger la vie d'IPv4 (les adresses privées sont réutilisées dans d'innombrables réseaux locaux).<br>
+2. La règle reste : <b>sur Internet, seules les IP publiques circulent</b> ; les IP privées ne sont pas routées sur Internet.<br>
+3. Un niveau de <b>confidentialité et de sécurité</b> en plus : les adresses internes sont masquées aux réseaux externes.</div>
+<h4>NAT ou PAT : quels champs sont modifiés ?</h4>
+<p>Un paquet = charge utile + en-tête de couche 3 (IP source, IP destination) + en-tête de couche 4 (port source, port destination).</p>
+<div class="duo">
+<div class="box def"><span class="t">NAT (Network Address Translation)</span>Modifie <b>uniquement la couche 3</b> (les adresses IP). Ex. IP source 10.66.6.1 → <b>72.94.1.1</b> ; les ports ne changent pas.</div>
+<div class="box def"><span class="t">PAT (Port Address Translation)</span>Modifie <b>la couche 3 et la couche 4</b> (adresse IP <b>et</b> numéro de port). Ex. 10.66.6.1 → 72.94.1.1 <b>et</b> port source 12345 → <b>54321</b>.</div>
+</div>
+<h4>Traduction statique ou dynamique</h4>
+<table>
+<tr><th>Statique</th><th>Dynamique</th></tr>
+<tr><td>Correspondance <b>un-à-un</b> fixée par l'<b>administrateur</b> entre l'adresse avant traduction (privée) et après (publique). Le routeur applique toujours la même, <b>dans les deux sens</b>, sans décider.</td>
+<td>L'administrateur définit ce qui peut être traduit (« avant ») et un <b>pool d'adresses publiques</b> ; le <b>routeur choisit</b> automatiquement une adresse libre. On ne peut pas prévoir quelle IP sera donnée à quel hôte.</td></tr>
+</table>
+<div class="box ex"><span class="t">Réseau 10.66.6.0/24 (hôtes A 10.66.6.1, B .2, C .3), interface interne 10.66.6.254, interface externe 72.94.1.1</span>
+<b>Statique</b> : « Hôte A (10.66.6.1) ↔ 72.94.1.1 ». Trafic sortant : le routeur remplace l'IP <b>source</b> 10.66.6.1 par 72.94.1.1. Trafic entrant (retour) : il remplace l'IP <b>destination</b> 72.94.1.1 par 10.66.6.1.<br>
+<b>Dynamique</b> : « tout hôte de 10.66.6.0/24 → une IP du pool 72.94.1.1, 72.94.1.2, 72.94.1.3 ». À un instant donné : A → 72.94.1.1, B → 72.94.1.2, C → 72.94.1.3, choisi par le routeur.</div>
+<p class="petit">Le cours écrit que, pour le trafic entrant, le routeur « remplace l'IP source 72.94.1.1 par 10.66.6.1 » : c'est l'IP <b>destination</b> qui est remplacée (72.94.1.1 est la destination du paquet qui revient).</p>
+
+<h3 id="c4-termes">4.2 Le vocabulaire du NAT : 4 adresses</h3>
+<div class="box intu"><span class="t">Deux questions, deux mots</span>
+<b>Inside / outside</b> : de <b>quel appareil</b> parle-t-on ? Inside = l'hôte de mon réseau interne ; outside = l'hôte externe (le serveur sur Internet).<br>
+<b>Local / global</b> : <b>vue depuis où</b> ? Local = telle qu'elle apparaît <b>dans le réseau interne</b> ; global = telle qu'elle apparaît <b>dans le réseau externe</b> (Internet).</div>
+<table>
+<tr><th>Terme</th><th>Définition</th><th>Exemple (hôte 192.168.1.10, NAT 203.0.113.5, serveur 8.8.8.8)</th></tr>
+<tr><td><b>Inside local</b> (adresse locale interne)</td><td>adresse <b>privée</b> de mon hôte, vue de l'intérieur</td><td>192.168.1.10</td></tr>
+<tr><td><b>Inside global</b> (adresse globale interne)</td><td>adresse <b>publique</b> donnée à mon hôte après traduction, vue de l'extérieur</td><td>203.0.113.5</td></tr>
+<tr><td><b>Outside local</b> (adresse locale externe)</td><td>adresse de l'hôte externe <b>telle que mon hôte la voit</b></td><td>8.8.8.8</td></tr>
+<tr><td><b>Outside global</b> (adresse globale externe)</td><td>adresse publique réelle de l'hôte externe, vue de l'extérieur</td><td>8.8.8.8</td></tr>
+</table>
+<p>En pratique, outside local = outside global (on ne traduit pas l'adresse du serveur). La seule traduction faite est <b>inside local ↔ inside global</b>.</p>
+<div class="box ex"><span class="t">PC1 (192.168.10.10) → serveur web 209.165.201.1, à travers R2 (adresse publique 209.165.200.226)</span>
+<table>
+<tr><th>Trajet</th><th>Adresse source (SA)</th><th>Adresse destination (DA)</th></tr>
+<tr><td>Aller, côté interne (avant R2)</td><td>inside local 192.168.10.10</td><td>outside local 209.165.201.1</td></tr>
+<tr><td>Aller, côté externe (après R2)</td><td>inside global <b>209.165.200.226</b></td><td>outside global 209.165.201.1</td></tr>
+<tr><td>Retour, côté externe</td><td>outside global 209.165.201.1</td><td>inside global 209.165.200.226</td></tr>
+<tr><td>Retour, côté interne</td><td>outside local 209.165.201.1</td><td>inside local <b>192.168.10.10</b></td></tr>
+</table>
+Table NAT de R2 : inside global 209.165.200.226 · inside local 192.168.10.10 · outside local 209.165.201.1 · outside global 209.165.201.1.</div>
+
+<h3 id="c4-pat">4.3 PAT dynamique (« NAT overload »)</h3>
+<p>Plusieurs hôtes internes partagent <b>une seule IP publique</b> ; c'est le <b>port</b> qui les distingue. Exemple : réseau 10.6.6.0/24, IP publique du routeur <b>32.8.2.66</b>, serveurs web 28.2.4.6 et 28.2.4.7.</p>
+<table>
+<tr><th>Hôte</th><th>IP source (privée)</th><th>Port source</th><th>Destination</th><th>→ IP source traduite</th><th>Port source traduit</th></tr>
+<tr><td>A</td><td>10.6.6.61</td><td>2222</td><td>28.2.4.6:80</td><td>32.8.2.66</td><td>7777</td></tr>
+<tr><td>B</td><td>10.6.6.62</td><td>3333</td><td>28.2.4.6:80</td><td>32.8.2.66</td><td>8888</td></tr>
+<tr><td>C</td><td>10.6.6.63</td><td>3333</td><td>28.2.4.7:80</td><td>32.8.2.66</td><td>9999</td></tr>
+</table>
+<p>Le routeur garde une <b>table de traduction</b> (IP/port interne, IP/port public, destination, protocole TCP, durée de vie). Quand les serveurs répondent :</p>
+<table><tr><th>Réponse reçue (de → vers)</th><th>Après « dé-traduction »</th></tr>
+<tr><td>28.2.4.6:80 → 32.8.2.66:7777</td><td>→ 10.6.6.61:2222 (hôte A)</td></tr>
+<tr><td>28.2.4.6:80 → 32.8.2.66:8888</td><td>→ 10.6.6.62:3333 (hôte B)</td></tr>
+<tr><td>28.2.4.7:80 → 32.8.2.66:9999</td><td>→ 10.6.6.63:3333 (hôte C)</td></tr></table>
+<div class="box intu"><span class="t">Pourquoi changer le port ?</span>
+B et C ont choisi <b>le même port source 3333</b> (c'est possible : environ 60 000 ports disponibles, chaque machine choisit le sien). Si le routeur gardait 3333 pour les deux, les deux paquets sortiraient en 32.8.2.66:3333 ; quand une réponse arrive pour 32.8.2.66:3333, le routeur ne saurait pas si c'est pour B ou pour C (paquets rejetés, connexions perdues). En donnant un <b>port unique par connexion</b> (8888 pour B, 9999 pour C), chaque réponse retrouve son hôte.</div>
+<p><b>Le port suivant disponible</b> : en pratique, le routeur essaie de <b>garder le port source d'origine</b> ; s'il est déjà pris par une autre traduction (deux PC qui utilisent le même port), il prend le <b>port suivant disponible</b> pour le second.</p>
+<div class="box piege"><span class="t">Le PAT dynamique ne marche que dans un sens</span>
+<b>Autorisé</b> : un hôte interne ouvre la connexion → le routeur crée une entrée dans sa table → les réponses sont renvoyées au bon hôte.<br>
+<b>Bloqué</b> : un hôte externe veut ouvrir une connexion vers 32.8.2.66 → le routeur n'a <b>aucune entrée</b> correspondante → le paquet est <b>rejeté</b>. Pour rendre un serveur interne joignable, il faut une traduction <b>statique</b>.</div>
+
+<h3 id="c4-types">4.4 NAT dynamique, NAT statique, PAT statique</h3>
+<h4>NAT dynamique : un pool, une adresse par hôte</h4>
+<div class="box ex"><span class="t">Réseau 10.7.7.0/24 : A 10.7.7.71, B .72, C .73, D .74 ; pool 54.5.4.1, 54.5.4.2, 54.5.4.3</span>
+<ol><li>A ouvre une connexion vers 86.8.6.6 → le routeur lui attribue <b>54.5.4.1</b>.</li>
+<li>B vers 86.8.6.7 → <b>54.5.4.2</b>.</li>
+<li>C vers 86.8.6.8 → <b>54.5.4.3</b>.</li>
+<li>D vers 86.8.6.9 → <b>plus aucune adresse libre</b> : le paquet est <b>rejeté</b>. D ne peut pas sortir tant qu'aucune adresse n'est libérée.</li>
+<li>A termine sa communication → l'association est supprimée, 54.5.4.1 redevient libre. D réessaie → il reçoit <b>54.5.4.1</b>.</li></ol>
+Tant qu'une traduction est active, la communication est <b>bidirectionnelle</b> : tout hôte d'Internet peut envoyer vers 54.5.4.1 (→ A), 54.5.4.2 (→ B), 54.5.4.3 (→ C).</div>
+<div class="box piege"><span class="t">NAT dynamique ≠ PAT</span>NAT dynamique : <b>une IP publique par hôte</b> à la fois (3 adresses → 3 hôtes au plus en même temps). PAT : des milliers d'hôtes derrière <b>une</b> IP, grâce aux ports.</div>
+<h4>NAT statique : rendre un serveur interne joignable</h4>
+<div class="box ex"><span class="t">Serveur web interne 10.2.2.33 (passerelle 10.2.2.1, réseau 10.2.2.0/24), table statique 10.2.2.33 ↔ 73.8.2.33, client Internet 54.4.5.9</span>
+<b>Entrant</b> (Internet → serveur) : le client envoie vers 73.8.2.33 ; le routeur consulte sa table et remplace l'IP <b>destination</b> 73.8.2.33 par 10.2.2.33 ; le paquet arrive au serveur.<br>
+<b>Sortant</b> (serveur → Internet) : le serveur répond (source 10.2.2.33, destination 54.4.5.9) ; le routeur remplace l'IP <b>source</b> 10.2.2.33 par 73.8.2.33.</div>
+<ul>
+<li>Entrant → traduction de la <b>destination</b> ; sortant → traduction de la <b>source</b>.</li>
+<li>Une adresse privée correspond <b>toujours à une seule</b> adresse publique : NAT <b>un-à-un</b>.</li>
+<li><b>Plusieurs serveurs</b> → chacun sa propre IP publique : 10.2.2.33 ↔ 73.8.2.33, 10.2.2.34 ↔ 73.8.2.34, 10.2.2.35 ↔ 73.8.2.35. Il faut autant d'IP publiques que de serveurs.</li>
+<li>Traduction <b>bidirectionnelle</b> : la connexion peut être lancée par l'hôte Internet <b>ou</b> par le serveur.</li>
+</ul>
+<h4>PAT statique : une IP publique, plusieurs serveurs, choisis par le port</h4>
+<div class="box ex"><span class="t">IP publique 73.8.2.44 ; serveur 1 HTTP sur le port 8080 (10.4.4.41), serveur 2 HTTPS sur le port 443 (10.4.4.42), passerelle 10.4.4.1</span>
+<table><tr><th>IP publique : port</th><th>IP privée : port</th></tr>
+<tr><td>73.8.2.44:<b>80</b></td><td>10.4.4.41:<b>8080</b></td></tr>
+<tr><td>73.8.2.44:<b>443</b></td><td>10.4.4.42:443</td></tr></table>
+Client A (HTTP) envoie vers 73.8.2.44:80 → le routeur remplace la destination par 10.4.4.41:8080. Client B (HTTPS) vers 73.8.2.44:443 → 10.4.4.42:443. Au retour, le routeur remplace la source (10.4.4.41:8080 → 73.8.2.44:80 ; 10.4.4.42:443 → 73.8.2.44:443) : les clients voient toujours la même IP publique et le port attendu.</div>
+<div class="box ex"><span class="t">Ouverture sélective des ports : serveur 192.168.0.10 derrière l'IP publique 1.1.1.1</span>
+<b>NAT statique</b> (1.1.1.1 ↔ 192.168.0.10, tous les ports) : <b>tous</b> les services du serveur sont exposés, y compris ceux qu'on ne veut pas (HTTP 80 et HTTPS 443 autorisés, mais aussi FTP 21, Telnet 23 et tous les autres, accessibles alors que ce n'est pas souhaité).<br>
+<b>PAT statique</b> (1.1.1.1:80 → 192.168.0.10:80 et 1.1.1.1:443 → 192.168.0.10:443 seulement) : seuls les ports configurés sont ouverts ; FTP, Telnet et les autres sont <b>bloqués</b>. Plus sûr.</div>
+<h4>Comparaison NAT / PAT</h4>
+<table>
+<tr><th>NAT</th><th>PAT</th></tr>
+<tr><td>Mappage <b>un-à-un</b> : une inside local ↔ une inside global</td><td><b>Une</b> inside global peut correspondre à <b>de nombreuses</b> inside local</td></tr>
+<tr><td>Utilise <b>seulement les adresses IPv4</b></td><td>Utilise les adresses IPv4 <b>et les ports source TCP/UDP</b></td></tr>
+<tr><td>Une adresse publique <b>par hôte</b> qui sort</td><td>Une adresse publique <b>partagée</b> par plusieurs hôtes</td></tr>
+<tr><td>Table : 209.165.200.226 ↔ 192.168.10.10</td><td>Table : 209.165.200.226:<b>2031</b> ↔ 192.168.10.10:<b>2031</b></td></tr>
+</table>
+
+<h3 id="c4-v6">4.5 IPv6 : pourquoi, et comment écrire une adresse</h3>
+<p>IPv4 dure depuis une quarantaine d'années (années 1970). Les <b>5 RIR</b> (registres régionaux) ont épuisé leurs adresses IPv4 : <b>LACNIC</b> (Amérique latine) avril 2011, <b>RIPE NCC</b> (Europe) septembre 2012, <b>APNIC</b> (Asie-Pacifique) juin 2014, <b>ARIN</b> (Amérique du Nord) juillet 2015, <b>AfriNIC</b> (Afrique) 2020. Adresses privées + NAT ont seulement <b>ralenti</b> la pénurie : elle est le facteur décisif du passage à <b>IPv6</b>, successeur d'IPv4.</p>
+<p>IPv6 = <b>128 bits</b> → 2<sup>128</sup> ≈ <b>340 undécillions</b> d'adresses (340 282 366 920 938 463 463 374 607 431 768 211 456 ; un undécillion = 10<sup>36</sup>).</p>
+<table><tr><th>Année</th><th>Événement</th></tr>
+<tr><td>1992</td><td>l'IETF lance l'appel à propositions</td></tr>
+<tr><td>1996</td><td>RFC 1883, première définition d'IPv6</td></tr>
+<tr><td>2000</td><td>Microsoft commence à prendre en charge IPv6</td></tr>
+<tr><td>2005</td><td>Linux prend officiellement en charge IPv6</td></tr>
+<tr><td>2008</td><td>IPv6 = moins de 1 % du trafic Internet</td></tr>
+<tr><td>2011</td><td>tous les grands systèmes d'exploitation gèrent IPv6</td></tr>
+<tr><td>2016</td><td>71 % (1,6 milliard) des smartphones et tablettes compatibles IPv6</td></tr></table>
+<p>La transition n'a <b>pas de date fixe</b> : IPv4 et IPv6 vont <b>coexister</b> pendant des années. Trois techniques de migration (IETF) :</p>
+<ul><li><b>Double pile</b> (dual-stack) : l'équipement parle IPv4 <b>et</b> IPv6 en même temps.</li>
+<li><b>Tunneling</b> : on transporte des paquets IPv6 <b>à l'intérieur</b> de paquets IPv4 pour traverser un réseau IPv4 seulement.</li>
+<li><b>NAT64</b> : un routeur traduit entre un réseau IPv6 seulement et un réseau IPv4 seulement.</li></ul>
+
+<h4>Écrire une adresse IPv6</h4>
+<ul><li>128 bits = <b>8 hextets</b> de 16 bits, chacun écrit en <b>4 chiffres hexadécimaux</b> (1 chiffre hexa = 4 bits) → 32 chiffres hexa, séparés par « : ».</li>
+<li>Pas sensible à la casse (minuscules ou majuscules). <b>Hextet</b> = un segment de 16 bits.</li>
+<li><b>Format privilégié</b> : les 32 chiffres en entier, ex. <code>2001:0db8:0000:1111:0000:0000:0000:0200</code>.</li></ul>
+<div class="box def"><span class="t">Les deux règles de compression</span>
+<b>Règle 1 — Omettre les zéros de tête</b> de chaque hextet (seulement en <b>tête</b>, jamais en queue, sinon ambiguïté) : <code>2001:db8:0:1111:0:0:0:200</code>.<br>
+<b>Règle 2 — Le double deux-points « :: »</b> remplace <b>une</b> suite continue d'un ou plusieurs hextets <b>tout à 0</b> : <code>2001:db8:0:1111::200</code>.<br>
+• On ne l'utilise <b>qu'une seule fois</b> par adresse (sinon on ne saurait pas combien de zéros mettre de chaque côté).<br>
+• S'il y a plusieurs suites de zéros : on compresse la <b>plus longue</b> ; si elles sont égales, la <b>première</b>.</div>
+<div class="box ex"><span class="t">Exercices (corrigés)</span>
+<table style="font-family:var(--mono);font-size:13.5px">
+<tr><th>Format privilégié</th><th>Compressé</th></tr>
+<tr><td>2001:0db8:0000:0000:0000:ff00:0042:8329</td><td>2001:db8::ff00:42:8329</td></tr>
+<tr><td>2001:0db8:85a3:0000:0000:8a2e:0370:7334</td><td>2001:db8:85a3::8a2e:370:7334</td></tr>
+<tr><td>fe80:0000:0000:0000:0202:b3ff:fe1e:8329</td><td>fe80::202:b3ff:fe1e:8329</td></tr>
+<tr><td>2001:0db8:0000:0000:0001:0000:0000:0001</td><td>2001:db8::1:0:0:1 <span style="font-family:var(--sans)">(deux suites de 2 zéros : on compresse la première)</span></td></tr>
+<tr><td>2001:0db8:abcd:1234:ffff:ffff:ffff:ffff</td><td>2001:db8:abcd:1234:ffff:ffff:ffff:ffff <span style="font-family:var(--sans)">(rien à compresser sauf le 0 de 0db8)</span></td></tr>
+<tr><td>0000:0000:0000:0000:0000:0000:0000:0000</td><td>::</td></tr>
+<tr><td>0000:0000:0000:0000:0000:0000:0000:0001</td><td>::1</td></tr>
+<tr><td>fe80:0000:0000:0000:0000:0000:0000:0001</td><td>fe80::1</td></tr>
+</table>
+<table style="font-family:var(--mono);font-size:13.5px">
+<tr><th>Compressé</th><th>Format privilégié</th></tr>
+<tr><td>2013:ef12:123:4567:89ab:cdef::1</td><td>2013:ef12:0123:4567:89ab:cdef:0000:0001</td></tr>
+<tr><td>fe80::6678:9101:0:34ab</td><td>fe80:0000:0000:0000:6678:9101:0000:34ab</td></tr>
+<tr><td>2001:db8:2233:4455:6677::101</td><td>2001:0db8:2233:4455:6677:0000:0000:0101</td></tr>
+</table>
+Méthode pour développer « :: » : compter les hextets écrits, le « :: » vaut 8 moins ce nombre. Ex. fe80::6678:9101:0:34ab : 5 hextets écrits → « :: » = 3 hextets de zéros.</div>
+<h4>Préfixe et ID d'interface</h4>
+<p>Comme en IPv4 (partie réseau / partie hôte), une adresse IPv6 a un <b>préfixe</b> (partie réseau) et un <b>ID d'interface</b> (partie hôte). La <b>longueur de préfixe</b> va de 0 à 128 et s'écrit /n. La longueur <b>recommandée est /64</b> : 64 bits de préfixe, 64 bits d'ID d'interface, parce que <b>SLAAC</b> fabrique un ID d'interface de 64 bits. Ex. <code>2001:db8:a::/64</code> : préfixe 2001:0db8:000a:0000, ID d'interface 0000:0000:0000:0000.</p>
+
+<h3 id="c4-types6">4.6 Les types d'adresses IPv6</h3>
+<table>
+<tr><th>Catégorie</th><th>Rôle</th></tr>
+<tr><td><b>Unicast</b> (monodiffusion)</td><td>identifie <b>une</b> interface de façon unique ; paquet vers <b>une seule</b> destination</td></tr>
+<tr><td><b>Multicast</b> (multidiffusion)</td><td>paquet vers <b>plusieurs</b> destinations (un groupe)</td></tr>
+<tr><td><b>Anycast</b></td><td>une adresse unicast attribuée à <b>plusieurs</b> hôtes ; le paquet va à <b>l'hôte le plus proche</b> qui l'a</td></tr>
+</table>
+<div class="box ex"><span class="t">Anycast : Moodle</span>Une université déploie plusieurs serveurs Moodle répartis géographiquement, tous avec <b>la même adresse IPv6 anycast</b>. Chaque étudiant est envoyé automatiquement au serveur <b>le plus proche</b> : moins de latence, meilleures performances, et le service continue si un serveur tombe, sans changer l'adresse d'accès.</div>
+<div class="box piege"><span class="t">Pas de broadcast en IPv6</span>IPv6 n'a <b>pas d'adresse de diffusion</b>. On utilise à la place une adresse <b>multicast « tous les nœuds »</b> (ff02::1), qui donne globalement le même résultat.</div>
+<table>
+<tr><th>Premiers bits</th><th>Usage</th></tr>
+<tr><td>000</td><td>non spécifiée, loopback, IPv4 intégrée</td></tr>
+<tr><td><b>001</b></td><td><b>Global Unicast</b> (2000::/3)</td></tr>
+<tr><td>010 à 110</td><td>réservés par l'IETF pour le futur</td></tr>
+<tr><td><b>111</b></td><td>link-local, unique-local, multicast</td></tr>
+</table>
+<table>
+<tr><th>Type</th><th>Préfixe</th><th>À retenir</th></tr>
+<tr><td><b>GUA</b> (Global Unicast)</td><td><b>2000::/3</b></td><td>équivalent d'une IPv4 <b>publique</b> : unique au monde, routable sur Internet ; statique ou dynamique</td></tr>
+<tr><td><b>LLA</b> (Link-Local)</td><td><b>fe80::/10</b></td><td>limitée à <b>une seule liaison</b> (un sous-réseau) ; <b>obligatoire</b> sur toute interface IPv6 ; jamais routée</td></tr>
+<tr><td>Loopback</td><td><b>::1/128</b></td><td>s'envoyer un paquet à soi-même, tester la pile TCP/IP (= 127.0.0.1)</td></tr>
+<tr><td>Non spécifiée</td><td><b>::/128</b></td><td>128 bits à 0 ; adresse source <b>provisoire</b> quand l'interface n'est pas encore configurée</td></tr>
+<tr><td><b>ULA</b> (Unique Local)</td><td><b>fc00::/7</b> (fc00 → fdff)</td><td>équivalent des adresses <b>privées</b> IPv4, RFC 4193 ; non routable sur Internet</td></tr>
+<tr><td>IPv4 intégrée</td><td>::/80</td><td>une IPv4 codée dans une IPv6, pour l'interopérabilité</td></tr>
+<tr><td>Multicast</td><td><b>ff00::/8</b></td><td>assignées (ff02::1, ff02::2) et nœud sollicité (ff02::1:ff00:0/104)</td></tr>
+</table>
+<h4>GUA : trois parties</h4>
+<div class="strip"><div style="flex:48;background:#e5d9fb">Préfixe de routage global<small>48 bits, donné par le FAI</small></div><div style="flex:16;background:#d3ecff">ID de sous-réseau<small>16 bits</small></div><div style="flex:64;background:#fff2c4">ID d'interface<small>64 bits</small></div></div>
+<ul><li><b>Préfixe de routage global</b> : la partie réseau attribuée par le FAI. Ex. <code>2001:0db8:acad::/48</code> : les 48 premiers bits (3 hextets 2001:0db8:acad) sont le préfixe.</li>
+<li><b>ID de sous-réseau</b> : sert à l'entreprise pour numéroter <b>ses</b> sous-réseaux. Contrairement à IPv4, pas besoin d'emprunter des bits à la partie hôte : IPv6 a été conçu « avec le sous-réseau à l'esprit ».</li>
+<li><b>ID d'interface</b> : l'équivalent de la partie hôte (« interface » car un hôte peut en avoir plusieurs).</li>
+<li>Aujourd'hui, seules des GUA commençant par <b>001</b> (2000::/3) sont attribuées : premier hextet de <b>2000</b> (0010 0000 0000 0000) à <b>3fff</b> (0011 1111 1111 1111).</li></ul>
+<h4>LLA : la liaison locale</h4>
+<ul>
+<li>« Link » = un sous-réseau. Une LLA sert à parler aux hôtes <b>de la même liaison</b>, y compris la <b>passerelle par défaut</b>.</li>
+<li>Plage fe80::/10 : les 10 premiers bits sont 1111 1110 10 → premier hextet de <b>fe80</b> (1111 1110 1000 0000) à <b>febf</b> (1111 1110 1011 1111).</li>
+<li>Si on ne la configure pas, l'appareil <b>la crée lui-même</b>, sans DHCP, même sans GUA. Unicité vérifiée seulement sur la liaison. Les routeurs <b>ne transmettent aucun paquet</b> dont la source ou la destination est link-local.</li>
+<li>Équivalent IPv4 : <b>169.254.0.0/16</b> (APIPA, RFC 3927).</li>
+<li>Exemple : une imprimante réseau a une LLA <code>fe80::1a2b:3c4d:5e6f</code> pour recevoir les impressions des PC du même réseau, et une GUA <code>2001:db8::1</code> pour être jointe depuis un autre site (VPN, Internet).</li>
+</ul>
+<h4>Adresses spéciales</h4>
+<ul>
+<li><b>Loopback</b> <code>::1/128</code> = 0000:…:0001/128.</li>
+<li><b>Non spécifiée</b> <code>::</code> : source d'un paquet quand l'interface n'a pas encore d'adresse, pendant le <b>DAD</b> (détection d'adresse dupliquée) ou une requête DHCPv6 ; quand un nœud vérifie si l'adresse qu'il veut est prise, il envoie un Neighbor Solicitation <b>depuis ::</b> vers l'adresse sollicitée.</li>
+<li><b>IPv4 intégrée</b> (embedded) : 192.168.1.1 → <code>::ffff:192.168.1.1</code> = <code>::ffff:c0a8:0101</code> (192 = c0, 168 = a8, 1 = 01, 1 = 01).</li>
+</ul>
+<table>
+<tr><th></th><th>ULA (Unique Local)</th><th>LLA (Link-Local)</th></tr>
+<tr><td>Plage</td><td>fc00::/7 (fc00 → fdff)</td><td>fe80::/10</td></tr>
+<tr><td>Exemple</td><td>fd12:3456:789a::1</td><td>fe80::1a2b:3c4d:5e6f</td></tr>
+<tr><td>Routable sur Internet</td><td>non</td><td>non</td></tr>
+<tr><td>Routable localement</td><td><b>oui</b> (dans le site ou un VPN privé)</td><td><b>non</b> (seulement le lien)</td></tr>
+<tr><td>Portée</td><td>site, ou plusieurs sites</td><td>le lien uniquement</td></tr>
+<tr><td>Usage</td><td>serveurs internes, DNS local, liaisons entre sites</td><td>protocoles de voisinage (ND, SLAAC, OSPFv3…)</td></tr>
+<tr><td>Obligatoire sur chaque interface</td><td>non</td><td><b>oui</b></td></tr>
+<tr><td>Génération auto</td><td>oui (identifiant pseudo-aléatoire : préfixe /48 probablement unique)</td><td>oui (à partir de la MAC ou aléatoire)</td></tr>
+</table>
+<p class="petit">Une diapo du cours écrit « fc00::/10 » pour les ULA : la bonne valeur est fc00::/7. Une autre présente une LLA « …7g8h » : impossible, g et h ne sont pas des chiffres hexadécimaux.</p>
+
+<h3 id="c4-config">4.7 Configurer une adresse : statique, SLAAC, DHCPv6, EUI-64</h3>
+<h4>Statique</h4>
+<pre>R1(config)# <span class="k">interface gigabitEthernet 0/0/0</span>
+R1(config-if)# <span class="k">ipv6 address 2001:db8:acad:1::1/64</span>      <span class="c">! GUA : pas d'espace avant /64</span>
+R1(config-if)# <span class="k">ipv6 address fe80::1:1 link-local</span>       <span class="c">! LLA</span>
+R1(config-if)# <span class="k">no shutdown</span></pre>
+<ul>
+<li><b>Windows</b> : la GUA se configure par l'interface graphique ou en ligne de commande ; la LLA <b>seulement</b> en ligne de commande (Windows en génère une automatiquement). En administrateur : <code>netsh interface ipv6 show interfaces</code> (noter le nom ou l'index), <code>netsh interface ipv6 add address "NomInterface" fe80::1234</code>, vérifier avec <code>ipconfig</code>, supprimer avec <code>netsh interface ipv6 delete address "NomInterface" fe80::1234</code>.</li>
+<li><b>Linux</b> (temporaire) : <code>sudo ip -6 addr add &lt;GUA&gt; dev eth0</code> ; LLA : <code>sudo ip -6 addr add &lt;LLA&gt; dev eth0 scope link</code> ; passerelle : <code>sudo ip -6 route add default via &lt;LLA du routeur&gt; dev eth0</code>.</li>
+<li><b>Linux</b> (permanent) : dans <code>/etc/network/interfaces</code> : <code>iface eth0 inet6 static</code>, <code>address</code>, <code>netmask</code>, <code>gateway</code>, et <code>post-up ip -6 addr add &lt;LLA&gt;/&lt;n&gt; dev eth0 scope link</code> ; puis <code>sudo systemctl restart networking</code>.</li>
+</ul>
+<h4>Dynamique : RA, RS et les 3 méthodes</h4>
+<p>Configurer chaque hôte à la main ne passe pas à l'échelle. Nouveauté d'IPv6 : l'hôte peut <b>fabriquer lui-même</b> son adresse dès qu'il détecte un routeur IPv6 (<b>SLAAC</b>, Stateless Address Autoconfiguration), là où IPv4 dépend d'un serveur DHCP. Tout passe par des messages <b>ICMPv6</b> :</p>
+<ul>
+<li><b>RA</b> (Router Advertisement) : envoyé par le routeur <b>toutes les 200 secondes</b> à tous les appareils IPv6 (vers ff02::1) : préfixe, longueur de préfixe, passerelle par défaut, éventuellement DNS. Il dit aussi quelle méthode utiliser.</li>
+<li><b>RS</b> (Router Solicitation) : envoyé par un hôte pour obtenir un RA <b>tout de suite</b> au lieu d'attendre (vers ff02::2, tous les routeurs). Le routeur répond par un RA.</li>
+<li>Le routeur doit avoir le routage IPv6 activé : <code>ipv6 unicast-routing</code>.</li>
+</ul>
+<table>
+<tr><th>Méthode</th><th>Ce que dit le RA</th><th>Adresse GUA</th><th>DNS</th></tr>
+<tr><td><b>1. SLAAC</b></td><td>« J'ai tout : préfixe, longueur, passerelle »</td><td>fabriquée par l'hôte (préfixe du RA + ID d'interface)</td><td>non fourni par SLAAC</td></tr>
+<tr><td><b>2. SLAAC + DHCPv6 sans état</b></td><td>« Voici mes infos, mais demande le reste (DNS) à un serveur DHCPv6 sans état »</td><td>fabriquée par l'hôte (SLAAC)</td><td>serveur DHCPv6 <b>sans état</b> (il n'alloue <b>pas</b> de GUA)</td></tr>
+<tr><td><b>3. DHCPv6 avec état</b></td><td>« Voici la passerelle ; demande tout le reste à un serveur DHCPv6 avec état »</td><td>donnée par le serveur DHCPv6 <b>avec état</b> (comme DHCP en IPv4)</td><td>serveur DHCPv6</td></tr>
+</table>
+<div class="box piege"><span class="t">Piège : la passerelle</span>Dans les 3 cas, la passerelle par défaut est la <b>LLA du routeur</b> qui a envoyé le RA, et elle ne s'obtient <b>que par le RA</b> : un serveur DHCPv6 (avec ou sans état) <b>ne fournit jamais</b> la passerelle.</div>
+<p><b>DAD</b> (Duplicate Address Detection) : pour vérifier que son adresse est unique, l'hôte fait l'équivalent d'une « requête ARP pour sa propre adresse » (un Neighbor Solicitation ciblant sa propre adresse). Pas de réponse → l'adresse est unique. Non obligatoire, mais recommandé par la RFC 4861.</p>
+<h4>L'ID d'interface : EUI-64 ou aléatoire</h4>
+<div class="box def"><span class="t">EUI-64 (Extended Unique Identifier, IEEE)</span>
+Fabriquer 64 bits à partir de la MAC de 48 bits :
+<ol><li><b>Couper</b> la MAC en deux : OUI (24 bits) | identifiant de l'appareil (24 bits).</li>
+<li><b>Insérer</b> <code>fffe</code> (16 bits) au milieu.</li>
+<li><b>Inverser le 7<sup>e</sup> bit</b> (bit U/L) du premier octet (RFC 5342).</li></ol></div>
+<div class="box ex"><span class="t">Exemple : MAC fc:99:47:75:ce:e0</span>
+<table style="font-family:var(--mono);font-size:13.5px">
+<tr><td>1. Couper</td><td>fc 99 47 | 75 ce e0</td></tr>
+<tr><td>2. Insérer fffe</td><td>fc 99 47 <b>ff fe</b> 75 ce e0</td></tr>
+<tr><td>3. Premier octet</td><td>fc = 1111 11<span class="hl">0</span>0 → 1111 11<span class="hl">1</span>0 = <b>fe</b></td></tr>
+<tr><td>ID d'interface</td><td><b>fe99:47ff:fe75:cee0</b></td></tr></table>
+Avec le préfixe 2001:db8:acad:1::/64 (SLAAC) : <code>2001:db8:acad:1:fe99:47ff:fe75:cee0</code> ; LLA : <code>fe80::fe99:47ff:fe75:cee0</code>.<br>
+Astuce pour le 7<sup>e</sup> bit : il vaut 2 dans le premier octet. Le 2<sup>e</sup> chiffre hexa change ainsi : 0↔2, 4↔6, 8↔a, c↔e (et 1↔3, 5↔7, 9↔b, d↔f).<br>
+Routeur Cisco de MAC <code>7079.b392.3640</code> : 70 → <b>72</b>, insertion de fffe → LLA <code>FE80::7279:B3FF:FE92:3640</code>.</div>
+<p class="petit">Dans la capture ipconfig du cours, l'adresse est écrite avec « fc99:47ff… » : le bit n'a pas été inversé ; la bonne valeur EUI-64 est fe99:47ff:fe75:cee0.</p>
+<ul>
+<li><b>Avantage</b> d'EUI-64 : on retrouve l'hôte physique à partir de l'IPv6 (via sa MAC unique). <b>Inconvénient</b> : vie privée, les paquets peuvent être reliés à l'ordinateur réel.</li>
+<li>D'où l'<b>ID d'interface aléatoire</b> (64 bits générés au hasard) : utilisé par Windows <b>depuis Vista</b>. Ex. <code>2001:db8:acad:1:50a5:8a35:a5bb:66e1</code> et LLA <code>fe80::50a5:8a35:a5bb:66e1</code>.</li>
+<li><b>LLA dynamique</b> : préfixe fe80::/10 + ID d'interface (EUI-64 ou aléatoire), même méthode que pour la GUA SLAAC.</li>
+<li>Les <b>routeurs Cisco</b> créent automatiquement une LLA dès qu'une GUA est configurée, avec <b>EUI-64</b> ; sur une interface série (sans MAC), ils prennent la MAC d'une interface Ethernet. Ex. G0/0/0 : FE80::7279:B3FF:FE92:3640, G0/0/1 : FE80::7279:B3FF:FE92:3641, Serial0/1/0 : FE80::7279:B3FF:FE92:3640. Comme ces adresses sont difficiles à retenir, on configure souvent les LLA des routeurs <b>à la main</b> (ex. fe80::1).</li>
+</ul>
+<pre>R1# <span class="k">show ipv6 route</span>
+IPv6 Routing Table - default - 7 entries
+Codes: C - Connected, L - Local, S - Static, U - Per-user Static route
+<span class="h">C</span>   2001:DB8:ACAD:1::/64 [0/0]
+     via GigabitEthernet0/0/0, directly connected
+<span class="h">L</span>   2001:DB8:ACAD:1::1/128 [0/0]
+     via GigabitEthernet0/0/0, receive
+<span class="h">C</span>   2001:DB8:ACAD:2::/64 [0/0]
+     via GigabitEthernet0/0/1, directly connected
+<span class="h">L</span>   2001:DB8:ACAD:2::1/128 [0/0]
+     via GigabitEthernet0/0/1, receive
+<span class="h">C</span>   2001:DB8:ACAD:3::/64 [0/0]
+     via Serial0/1/0, directly connected
+<span class="h">L</span>   2001:DB8:ACAD:3::1/128 [0/0]
+     via Serial0/1/0, receive
+<span class="h">L</span>   FF00::/8 [0/0]
+     via Null0, receive</pre>
+<p>Comme en IPv4 : <b>C</b> = réseau connecté (/64), <b>L</b> = adresse de l'interface elle-même (/128). La ligne FF00::/8 couvre le multicast.</p>
+
+<h3 id="c4-entete">4.8 L'en-tête IPv6 et les adresses multicast</h3>
+<div class="bits"><span style="grid-column:span 8">0 … 7</span><span style="grid-column:span 8">8 … 15</span><span style="grid-column:span 8">16 … 23</span><span style="grid-column:span 8">24 … 31</span></div>
+<div class="hdr">
+ <div style="grid-column:span 4" class="k"><b>Version</b><small>4</small></div><div style="grid-column:span 8" class="r"><b>Classe de trafic</b><small>8</small></div><div style="grid-column:span 20"><b>Étiquette de flux</b><small>20 bits (nouveau)</small></div>
+ <div style="grid-column:span 16" class="r"><b>Longueur de charge utile</b><small>16</small></div><div style="grid-column:span 8" class="r"><b>En-tête suivant</b><small>8</small></div><div style="grid-column:span 8" class="r"><b>Limite de sauts</b><small>8</small></div>
+ <div style="grid-column:span 32;min-height:60px" class="k"><b>Adresse IPv6 source</b><small>128 bits</small></div>
+ <div style="grid-column:span 32;min-height:60px" class="k"><b>Adresse IPv6 de destination</b><small>128 bits</small></div>
+</div>
+<table>
+<tr><th>Champ IPv6</th><th>Taille</th><th>Rôle</th><th>Équivalent IPv4</th></tr>
+<tr><td>Version</td><td>4</td><td><code>0110</code> (= 6)</td><td>Version (gardé)</td></tr>
+<tr><td>Classe de trafic</td><td>8</td><td>priorité</td><td>Services différenciés (DS / ToS)</td></tr>
+<tr><td>Étiquette de flux</td><td>20</td><td>les paquets d'un même flux reçoivent <b>le même traitement</b> par les routeurs</td><td>— (nouveau)</td></tr>
+<tr><td>Longueur de charge utile</td><td>16</td><td>longueur des données, <b>sans</b> l'en-tête (fixe : 40 octets)</td><td>Longueur totale (qui, elle, inclut l'en-tête)</td></tr>
+<tr><td>En-tête suivant</td><td>8</td><td>type de données transportées</td><td>Protocole</td></tr>
+<tr><td>Limite de sauts</td><td>8</td><td>−1 à chaque routeur ; à 0 le paquet est rejeté et un message <b>ICMPv6 Time Exceeded</b> est renvoyé à l'émetteur</td><td>TTL</td></tr>
+<tr><td>Source, destination</td><td>128 + 128</td><td>adresses</td><td>(32 + 32 bits en IPv4)</td></tr>
+</table>
+<div class="box ret"><span class="t">IPv4 → IPv6 : trois sortes de champs</span>
+<b>Gardés</b> (même nom) : version, adresse source, adresse destination.<br>
+<b>Renommés / déplacés</b> : ToS → classe de trafic ; longueur totale → longueur de charge utile ; TTL → limite de sauts ; protocole → en-tête suivant.<br>
+<b>Supprimés</b> : longueur d'en-tête (IHL), identification, indicateurs, décalage de fragment, somme de contrôle de l'en-tête, options, remplissage.<br>
+<b>Nouveau</b> : étiquette de flux. En-tête IPv4 : 20 octets (variable avec options) ; IPv6 : <b>40 octets fixes</b>, plus simple à traiter pour les routeurs.</div>
+<h4>Les adresses multicast</h4>
+<table>
+<tr><th>Adresse</th><th>Groupe</th><th>Usage</th></tr>
+<tr><td><b>ff02::1</b></td><td><b>tous les nœuds</b></td><td>le routeur y envoie ses <b>RA</b> (ex. source fe80::1, destination ff02::1, reçus par 2001:db8:acad:1::10, ::20, ::8, ::9)</td></tr>
+<tr><td><b>ff02::2</b></td><td><b>tous les routeurs</b></td><td>les hôtes y envoient leurs <b>RS</b> ; un routeur rejoint ce groupe quand on tape <code>ipv6 unicast-routing</code></td></tr>
+<tr><td><b>ff02::1:ff00:0/104</b> + 24 derniers bits</td><td><b>nœud sollicité</b> (solicited-node)</td><td>comme « tous les nœuds », mais seuls les nœuds dont l'adresse finit par ces 24 bits sont concernés</td></tr>
+</table>
+<div class="box intu"><span class="t">Pourquoi le nœud sollicité ?</span>
+Avec ff02::1, chaque machine doit remonter le paquet jusqu'à IPv6 pour voir s'il la concerne. L'adresse de nœud sollicité est associée à une <b>adresse MAC multicast spéciale</b> : la <b>carte réseau</b> peut filtrer la trame en regardant seulement la MAC de destination (« cette MAC multicast n'est pas pour moi ») sans déranger le système. On forme l'adresse avec ff02::1:ff + les 24 derniers bits de l'adresse unicast : pour 2001:db8:acad:1::50 → <code>ff02::1:ff00:50</code>.</div>
+
+<h3 id="c4-sousres">4.9 Découper un réseau IPv6 en sous-réseaux</h3>
+<p>Avec un préfixe global /48 et un ID d'interface de 64 bits, il reste un <b>ID de sous-réseau de 16 bits</b> :</p>
+<ul><li>2<sup>16</sup> = <b>65 536 sous-réseaux</b> /64 ;</li>
+<li>2<sup>64</sup> ≈ <b>18 quintillions</b> d'adresses par sous-réseau (18 446 744 073 709 551 616).</li></ul>
+<p>Plus simple qu'en IPv4 : <b>pas de binaire</b>, on <b>compte en hexadécimal</b> dans le 4<sup>e</sup> hextet. Avec <code>2001:db8:acad::/48</code> :</p>
+<pre>2001:db8:acad:<span class="k">0000</span>::/64
+2001:db8:acad:<span class="k">0001</span>::/64
+2001:db8:acad:<span class="k">0002</span>::/64
+   …
+2001:db8:acad:<span class="k">0009</span>::/64
+2001:db8:acad:<span class="k">000a</span>::/64     <span class="c">← après 9 vient a (hexadécimal)</span>
+   …
+2001:db8:acad:<span class="k">ffff</span>::/64     <span class="c">← le 65 536e</span></pre>
+<p>Le préfixe global (2001:db8:acad) est <b>identique</b> pour tous ; seul l'hextet d'ID de sous-réseau change.</p>
+<div class="box ex"><span class="t">Topologie à 5 sous-réseaux (deux routeurs R1, R2 reliés par une liaison série)</span>
+<table><tr><th>Sous-réseau</th><th>Où</th><th>Adresses</th></tr>
+<tr><td>2001:db8:acad:<b>1</b>::/64</td><td>LAN de R1 (G0/0/0)</td><td>R1 ::1, PC1 ::10</td></tr>
+<tr><td>2001:db8:acad:<b>2</b>::/64</td><td>LAN de R1 (G0/0/1)</td><td>R1 ::1, PC2 ::10</td></tr>
+<tr><td>2001:db8:acad:<b>3</b>::/64</td><td>liaison série R1–R2 (S0/1/0)</td><td>R1 ::1, R2 ::2</td></tr>
+<tr><td>2001:db8:acad:<b>4</b>::/64</td><td>LAN de R2 (G0/0/0)</td><td>R2 ::1, PC3 ::10</td></tr>
+<tr><td>2001:db8:acad:<b>5</b>::/64</td><td>LAN de R2 (G0/0/1)</td><td>R2 ::1, PC4 ::10</td></tr></table>
+La liaison série (2 équipements seulement) reçoit <b>aussi un /64</b>, comme les LAN. En IPv4 on lui donnerait un /30 pour ne pas gaspiller ; en IPv6 ce « gaspillage » n'est pas un problème.</div>
+
+<h3 id="c4-nd">4.10 La découverte de voisins (ND) : l'ARP d'IPv6</h3>
+<p>IPv6 <b>n'a pas d'ARP</b>. Trouver la MAC qui correspond à une IPv6 s'appelle la <b>découverte de voisins</b> (ND ou NDP, Neighbor Discovery, <b>RFC 4861</b>), faite avec des messages <b>ICMPv6</b>. ND assure la <b>résolution d'adresses</b>, la <b>découverte de routeur</b> et la <b>redirection</b>, avec 5 messages :</p>
+<table>
+<tr><th>Message</th><th>Entre</th><th>Sert à</th></tr>
+<tr><td><b>RS</b> (Router Solicitation)</td><td>appareil → routeurs</td><td>demander un RA</td></tr>
+<tr><td><b>RA</b> (Router Advertisement)</td><td>routeur → appareils</td><td>préfixe, longueur, DNS, nom de domaine ; toutes les 200 s ou en réponse à un RS ; l'hôte SLAAC prend comme passerelle la LLA du routeur émetteur</td></tr>
+<tr><td><b>NS</b> (Neighbor Solicitation)</td><td>appareil → appareil</td><td>« qui a cette IPv6 ? donne ta MAC » (résolution) ; aussi le <b>DAD</b> (NS vers sa propre adresse)</td></tr>
+<tr><td><b>NA</b> (Neighbor Advertisement)</td><td>appareil → appareil</td><td>« c'est moi, voici ma MAC » ; ou « cette adresse est déjà prise » (réponse au DAD)</td></tr>
+<tr><td><b>Redirect</b></td><td>routeur → appareil</td><td>indiquer un meilleur premier saut, comme la redirection ICMPv4</td></tr>
+</table>
+<p>RS/RA = dialogue <b>appareil ↔ routeur</b> (allocation dynamique, SLAAC). NS/NA = dialogue <b>appareil ↔ appareil</b> (hôtes et routeurs) : résolution d'adresse et DAD.</p>
+<div class="box ex"><span class="t">Déroulé : A veut joindre C (2001:db8:acad:1::50), cache de voisins de A vide</span>
+Réseau 2001:db8:acad:1::/64 : <b>A</b> ::110 (MAC 00-0A), <b>B</b> ::120 (00-0B), <b>C</b> ::50 (00-0C), routeur <b>R1</b> ::1 (00-0D).
+<ol>
+<li>A envoie un <b>NS</b> : trame vers une <b>MAC multicast</b> (celle du nœud sollicité de C), MAC source 00-0A ; IPv6 source 2001:db8:acad:1::110, destination = <b>adresse multicast de nœud sollicité</b> de ::50 ; cible ICMPv6 : 2001:db8:acad:1::50.</li>
+<li>Le switch transmet. La carte de <b>B</b> voit que cette MAC multicast ne la concerne pas → elle jette la trame <b>sans la remonter</b> au système.</li>
+<li>La carte de <b>C</b> reconnaît la MAC multicast de son adresse ::50, et ICMPv6 voit que la cible correspond → C traite le message (et note A : ::110 → 00-0A dans son cache).</li>
+<li>C répond par un <b>NA</b> en unicast : MAC dest 00-0A, MAC src 00-0C ; IPv6 src ::50, dest ::110 ; cible 2001:db8:acad:1::50, <b>MAC cible 00-0C</b>.</li>
+<li>A remplit son <b>cache de voisins</b> : 2001:db8:acad:1::50 → 00-0C. Il peut envoyer.</li>
+</ol>
+Comparé à ARP : la requête n'est <b>pas un broadcast</b> mais un <b>multicast de nœud sollicité</b>, filtré par la carte réseau des autres machines.</div>
+<p class="petit">Dans le cours, une diapo écrit l'adresse de B « ::1120 » au lieu de ::120, et la dernière parle d'« adresse IPv4 » au lieu d'IPv6.</p>
+</section>
+
+<!-- ===================================================== FICHE ===================================================== -->
+<section id="fiche">
+<h2 class="chap">Fiche finale — les nombres et les pièges</h2>
+<div class="duo">
+<table>
+<tr><th colspan="2">Tailles</th></tr>
+<tr><td>Adresse MAC</td><td>48 bits, 12 hexa ; OUI = 24 premiers bits</td></tr>
+<tr><td>Trame Ethernet</td><td>64 à 1518 octets (sans préambule) ; données 46 à 1500</td></tr>
+<tr><td>En-tête Ethernet + FCS</td><td>14 + 4 = 18 octets</td></tr>
+<tr><td>En-tête IPv4</td><td>20 octets (sans options)</td></tr>
+<tr><td>En-tête IPv6</td><td>40 octets fixes</td></tr>
+<tr><td>En-tête TCP / UDP</td><td>20 / 8 octets</td></tr>
+<tr><td>En-tête DNS</td><td>12 octets</td></tr>
+<tr><td>MTU / MSS</td><td>1500 / 1460 (= 1500 − 20 − 20)</td></tr>
+<tr><td>Ports</td><td>0–1023 réservés · 1024–49151 inscrits · 49152–65535 dynamiques</td></tr>
+<tr><td>IPv4 / IPv6</td><td>2<sup>32</sup> ≈ 4,3 milliards / 2<sup>128</sup> ≈ 340 undécillions</td></tr>
+<tr><td>/48 + /64</td><td>65 536 sous-réseaux, 2<sup>64</sup> ≈ 18 quintillions d'adresses chacun</td></tr>
+</table>
+<table>
+<tr><th colspan="2">Valeurs à connaître</th></tr>
+<tr><td>Protocole IPv4</td><td>ICMP 1, TCP 6, UDP 17</td></tr>
+<tr><td>Ports</td><td>FTP 20/21, SSH 22, Telnet 23, SMTP 25, DNS 53, DHCP 67/68, TFTP 69, HTTP 80/8080, POP3 110, IMAP 143, HTTPS 443</td></tr>
+<tr><td>AD</td><td>connecté 0, statique 1, EIGRP 90, OSPF 110, RIP 120</td></tr>
+<tr><td>Métriques</td><td>RIP sauts · OSPF bande passante · EIGRP bande passante, délai, charge, fiabilité</td></tr>
+<tr><td>RFC</td><td>DNS 1034/1035 · TCP 793 · UDP 768 · privées 1918 · RIP 1723 · OSPF 2328 · EIGRP 7868 · ULA 4193 · ND 4861 · APIPA 3927 · IPv6 1883</td></tr>
+<tr><td>IPv6</td><td>GUA 2000::/3 · LLA fe80::/10 · ULA fc00::/7 · multicast ff00::/8 · ::1 · :: · ff02::1 nœuds · ff02::2 routeurs</td></tr>
+<tr><td>RA</td><td>toutes les 200 s</td></tr>
+<tr><td>Serveurs DNS racine</td><td>13</td></tr>
+<tr><td>DNS</td><td>créé en 1983, Mockapetris et Postel</td></tr>
+</table>
+</div>
+<div class="box piege"><span class="t">Les pièges qui reviennent</span>
+<ul>
+<li>L'<b>IP</b> ne change pas de bout en bout ; la <b>MAC</b> change à chaque saut. Vers un réseau distant, la MAC de destination est celle de la <b>passerelle</b>.</li>
+<li>Switch : il <b>apprend avec la source</b>, il <b>transfère avec la destination</b> ; inconnue ou broadcast → tous les ports <b>sauf celui d'arrivée</b>.</li>
+<li>Requête ARP en <b>broadcast</b> (MAC cible 0000.0000.0000) ; réponse en <b>unicast</b>. IPv6 : NS en <b>multicast de nœud sollicité</b>.</li>
+<li>Nombre d'hôtes = 2<sup>h</sup> − 2. 172.32.x.x n'est pas privée.</li>
+<li>L'ACK TCP = le <b>prochain</b> octet attendu. Fenêtre = ce qu'on peut envoyer sans accusé. Flux = récepteur ; congestion = réseau.</li>
+<li>Ouverture TCP en 3 temps (SYN, SYN-ACK, ACK) ; fermeture en 4 (FIN, ACK, FIN, ACK).</li>
+<li>HTTP est sans état ; les cookies (couche session) le complètent. 304 = « ta copie est bonne ».</li>
+<li>DNS récursif : la charge est sur le <b>résolveur</b> ; itératif : sur le <b>client</b>. RD = demandée, RA = disponible, AA = autorité. QR 0 = requête.</li>
+<li>CNAME → un nom, jamais une IP. MX : la plus petite priorité d'abord.</li>
+<li>Sources différentes → l'<b>AD</b> décide ; même protocole → la <b>métrique</b> ; égalité → partage de charge.</li>
+<li>NAT statique entrant : on traduit la <b>destination</b> ; sortant : la <b>source</b>. PAT dynamique : ne marche que si l'intérieur ouvre la connexion.</li>
+<li>NAT = un-à-un, couche 3 ; PAT = plusieurs-à-un, couches 3 et 4.</li>
+<li>« :: » une seule fois ; zéros de tête seulement. EUI-64 : fffe au milieu + inverser le 7<sup>e</sup> bit.</li>
+<li>Passerelle IPv6 = LLA du routeur, donnée <b>seulement par le RA</b>, jamais par DHCPv6. DHCPv6 sans état ne donne pas d'adresse.</li>
+<li>Pas de broadcast en IPv6. En-tête IPv6 sans somme de contrôle ni fragmentation.</li>
+</ul></div>
+</section>
+
+</main>
+</div>
 </body>
 </html>

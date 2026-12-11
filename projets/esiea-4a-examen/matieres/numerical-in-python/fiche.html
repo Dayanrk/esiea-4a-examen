@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Numerical in Python · fiche méthodes</title>
+<!-- Fiche des algorithmes de l'examen (simplexe → gradient). Même style que index.html. KaTeX local. -->
+<link rel="stylesheet" href="/plateforme/qcm/katex/katex.min.css">
+<script defer src="/plateforme/qcm/katex/katex.min.js"></script>
+<script defer src="/plateforme/qcm/katex/auto-render.min.js"></script>
+<style>
+:root{
+  --encre:#1c2333; --gris:#5b6478; --trait:#d9dde6; --fond:#fbfaf7; --carte:#fff;
+  --bleu:#2554c7; --bleu-f:#e8eefc; --vert:#127a4a; --vert-f:#e5f5ec; --orange:#b45309; --orange-f:#fdf1e3;
+  --rouge:#b42318; --rouge-f:#fdecea; --violet:#6d28d9; --violet-f:#f1ebfd; --jaune-f:#fff8db;
+  --c1:#b45309; --c2:#0f766e; --c3:#2554c7; --c4:#6d28d9; --c5:#be185d; --c6:#9a3412;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:14px}
+body{margin:0;background:var(--fond);color:var(--encre);font:17px/1.62 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.page{display:grid;grid-template-columns:280px minmax(0,1fr);max-width:1280px;margin:0 auto}
+nav.toc{position:sticky;top:0;height:100vh;overflow:auto;padding:22px 14px 40px 20px;border-right:1px solid var(--trait);font-size:14px;line-height:1.45}
+nav.toc a{color:var(--encre);text-decoration:none;display:block;padding:2px 6px;border-radius:6px}
+nav.toc a:hover{background:var(--bleu-f)}
+nav.toc .ch{font-weight:750;margin-top:12px}
+nav.toc .ch.c1{color:var(--c1)} nav.toc .ch.c2{color:var(--c2)} nav.toc .ch.c3{color:var(--c3)}
+nav.toc .ch.c4{color:var(--c4)} nav.toc .ch.c5{color:var(--c5)} nav.toc .ch.c6{color:var(--c6)}
+nav.toc .s{padding-left:16px;color:var(--gris)}
+nav.toc .retour{font-weight:700;color:var(--bleu);margin-bottom:8px}
+main{padding:28px 44px 120px;max-width:980px}
+header.titre h1{font-size:34px;line-height:1.2;margin:0 0 6px}
+header.titre p{margin:4px 0;color:var(--gris)}
+h2.chap{font-size:28px;margin:70px 0 6px;padding:14px 18px;border-radius:12px;color:#fff}
+h2.chap small{display:block;font-size:15px;font-weight:500;opacity:.92}
+#p1 h2.chap{background:var(--c1)} #p2 h2.chap{background:var(--c2)} #p3 h2.chap{background:var(--c3)}
+#p4 h2.chap{background:var(--c4)} #p5 h2.chap{background:var(--c5)} #p6 h2.chap{background:var(--c6)}
+h3{font-size:22px;margin:46px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--trait)}
+#p1 h3{border-color:#f3d9bd} #p2 h3{border-color:#bfe3dd} #p3 h3{border-color:#c9d6f5}
+#p4 h3{border-color:#ddd0f7} #p5 h3{border-color:#f5cde0} #p6 h3{border-color:#f3cdb8}
+h4{font-size:18px;margin:26px 0 6px}
+p{margin:10px 0}
+ul,ol{margin:8px 0;padding-left:24px} li{margin:3px 0}
+code{font-family:var(--mono);font-size:.88em;background:#eef0f4;border-radius:4px;padding:1px 5px}
+pre{font-family:var(--mono);font-size:14px;line-height:1.5;background:#1e2433;color:#e8ecf4;border-radius:10px;padding:14px 16px;overflow:auto;margin:12px 0}
+pre .c{color:#8fd19e}
+table{border-collapse:collapse;margin:12px 0;width:100%;font-size:15px;background:var(--carte)}
+th,td{border:1px solid var(--trait);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:#f1f3f7;font-weight:700}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+/* tableaux du simplexe */
+table.tab{width:auto;font-size:15px;margin:12px 0}
+table.tab th,table.tab td{text-align:center;padding:5px 10px;min-width:44px}
+table.tab td.b,table.tab th.b{border-left:2px solid var(--encre)}
+table.tab tr.z td{border-top:2px solid var(--encre);background:#fafbfd}
+table.tab td.pv{background:#fde68a;font-weight:800;outline:2px solid #d97706}
+table.tab td.col{background:#fff7e0}
+table.tab td.op{border:0;background:transparent;color:var(--gris);font-size:13px;text-align:left;min-width:0}
+.tabs{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.tabs>div{min-width:0}
+.tabs .leg{margin:0}
+.box{border-radius:10px;padding:12px 16px;margin:16px 0;border-left:5px solid}
+.box>:first-child{margin-top:0} .box>:last-child{margin-bottom:0}
+.box .t{font-weight:800;display:block;margin-bottom:4px}
+.def{background:var(--bleu-f);border-color:var(--bleu)}
+.thm{background:#eef2ff;border-color:#4338ca}
+.intu{background:var(--jaune-f);border-color:#d4a106}
+.ex{background:var(--vert-f);border-color:var(--vert)}
+.piege{background:var(--rouge-f);border-color:var(--rouge)}
+.ret{background:var(--violet-f);border-color:var(--violet)}
+.err{font-size:14px;color:var(--gris);border-left:3px solid #c9ced8;padding:4px 12px;margin:10px 0}
+.err b{color:var(--encre)}
+ol.demo{counter-reset:pas;list-style:none;padding-left:0}
+ol.demo>li{counter-increment:pas;position:relative;padding-left:38px;margin:10px 0}
+ol.demo>li::before{content:counter(pas);position:absolute;left:0;top:1px;width:26px;height:26px;border-radius:50%;background:var(--encre);color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center}
+.fig{margin:18px 0;text-align:center}
+.fig svg{max-width:100%;height:auto;background:#fff;border:1px solid var(--trait);border-radius:10px}
+.fig figcaption,.leg{font-size:14px;color:var(--gris);margin-top:4px}
+svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.duo>div{min-width:0}
+.carte{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.carte div{background:#fff;border:1px solid var(--trait);border-top:5px solid var(--c);border-radius:10px;padding:10px 12px;font-size:14.5px}
+.carte b{display:block;color:var(--c);margin-bottom:2px}
+.k-ok{color:var(--vert);font-weight:700} .k-no{color:var(--rouge);font-weight:700}
+.petit{font-size:14px;color:var(--gris)}
+.katex-display{margin:.7em 0;overflow-x:auto;overflow-y:hidden;padding:2px 0}
+details{margin:10px 0;background:#fff;border:1px solid var(--trait);border-radius:10px;padding:8px 14px}
+details summary{cursor:pointer;font-weight:700}
+@media (max-width:900px){
+  .page{display:block} nav.toc{position:static;height:auto;border-right:0;border-bottom:1px solid var(--trait)}
+  main{padding:20px 16px 80px} .duo,.carte{grid-template-columns:1fr}
+}
+@media print{nav.toc{display:none}.page{display:block}h2.chap{break-before:page}details{display:block}}
+
+.box ol{margin:6px 0}
+.tabs>div{overflow-x:auto;max-width:100%}
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Sommaire">
+  <a class="retour" href="./">← Le cours complet</a>
+  <a class="retour" href="simplexe.html">🧭 Le simplexe depuis zéro</a>
+  <a class="ch" href="#choisir">Quelle méthode ?</a>
+  <a class="ch c3" href="#lin">Programmation linéaire</a>
+  <a class="s" href="#m0">0 · Forme standard</a>
+  <a class="s" href="#m1">1 · Simplexe (tableau)</a>
+  <a class="s" href="#m2">2 · Simplexe (dictionnaire)</a>
+  <a class="s" href="#m3">3 · Deux phases</a>
+  <a class="s" href="#m4">4 · Sensibilité</a>
+  <a class="s" href="#m5">5 · Écrire le dual</a>
+  <a class="s" href="#m6">6 · Complémentarité</a>
+  <a class="s" href="#m7">7 · Simplexe dual</a>
+  <a class="ch c5" href="#diff">Optimisation différentielle</a>
+  <a class="s" href="#m8">8 · Gradient 1D</a>
+  <a class="s" href="#m9">9 · Newton 1D</a>
+  <a class="s" href="#m10">10 · Gradient n-dim, pas fixe</a>
+  <a class="s" href="#m11">11 · Gradient, pas optimal</a>
+  <a class="s" href="#m12">12 · Nature d'un point critique</a>
+  <a class="s" href="#m13">13 · Newton n-dim</a>
+  <a class="ch" href="#reflexes">Réflexes de vérification</a>
+</nav>
+<main>
+<header class="titre">
+<h1>Fiche méthodes · Numerical in Python</h1>
+<p>Les algorithmes de l'examen, du simplexe à la descente de gradient : <b>quand</b> les utiliser, <b>quoi faire</b> étape par étape, un <b>exemple du cours</b>, les <b>pièges</b>.</p>
+<p class="petit">Pour la théorie (pourquoi ça marche) et les questions de cours : <a href="./">la page du cours complet</a>.</p>
+</header>
+
+<h3 id="choisir">Quelle méthode pour quel énoncé ?</h3>
+<table>
+<tr><th>L'énoncé…</th><th>Méthode</th></tr>
+<tr><td>donne un PL ($\max$, contraintes $\le$, seconds membres $b \ge 0$)</td><td><a href="#m1">1 · simplexe en tableau</a></td></tr>
+<tr><td>donne un PL avec un $\min$, un $\ge$ ou un $=$</td><td><a href="#m0">0 · forme standard</a> d'abord</td></tr>
+<tr><td>a un second membre $b_j &lt; 0$ après mise en forme (l'origine n'est pas réalisable)</td><td><a href="#m3">3 · deux phases</a></td></tr>
+<tr><td>demande « et si le stock passe à … ? », « que rapporte une unité de plus ? »</td><td><a href="#m4">4 · sensibilité</a></td></tr>
+<tr><td>demande le dual, le problème du concurrent</td><td><a href="#m5">5 · écrire le dual</a></td></tr>
+<tr><td>donne une solution primale et une duale : sont-elles optimales ?</td><td><a href="#m6">6 · complémentarité</a></td></tr>
+<tr><td>donne un dictionnaire où tous les coûts réduits sont $\le 0$ mais une variable de base est négative</td><td><a href="#m7">7 · simplexe dual</a></td></tr>
+<tr><td>donne $f(x)$ d'une variable, un $x_0$ et un pas $\alpha$</td><td><a href="#m8">8 · gradient 1D</a></td></tr>
+<tr><td>donne $f(x)$ d'une variable et demande Newton (ou $f''$)</td><td><a href="#m9">9 · Newton 1D</a></td></tr>
+<tr><td>donne $f(x_1, x_2)$, un $X_0$ et un pas $\alpha$</td><td><a href="#m10">10 · gradient à pas fixe</a></td></tr>
+<tr><td>donne $f(x_1, x_2)$, un $X_0$, sans pas (« pas optimal »)</td><td><a href="#m11">11 · gradient à pas optimal</a></td></tr>
+<tr><td>demande si un point est un minimum, un maximum, un col</td><td><a href="#m12">12 · hessienne</a></td></tr>
+<tr><td>donne $f(x_1, x_2)$ et demande Newton</td><td><a href="#m13">13 · Newton n-dim</a></td></tr>
+</table>
+
+<section id="lin">
+<h2 class="chap" style="background:var(--c3)">Programmation linéaire<small>simplexe, deux phases, sensibilité, dualité</small></h2>
+
+<h3 id="m0">0 · Mettre un PL sous forme standard</h3>
+<p><b>But</b> : obtenir $\max$, que des $\le$, et une variable d'écart par contrainte. C'est le point de départ du simplexe.</p>
+<ol class="demo">
+<li><b>$\min$ → $\max$</b> : $\min \sum c_i x_i \equiv \max \sum -c_i x_i$ (on change tous les signes de l'objectif ; à la fin, la valeur du min est l'opposé du max trouvé).</li>
+<li><b>$\ge$ → $\le$</b> : on multiplie la contrainte par $-1$. Exemple : $x + y \ge 7$ devient $-x - y \le -7$.</li>
+<li><b>$=$ → deux contraintes</b> : un $\le$ et un $\ge$ (puis le $\ge$ devient un $\le$).</li>
+<li><b>Variables d'écart</b> : on ajoute à chaque contrainte $j$ une variable $x_{n+j} \ge 0$ (ce qui reste de la ressource) : $\sum_i a_{ij} x_i + x_{n+j} = b_j$.</li>
+<li><b>Test</b> : si tous les $b_j \ge 0$ → <a href="#m1">simplexe</a>. S'il existe un $b_j &lt; 0$ → <a href="#m3">deux phases</a>.</li>
+</ol>
+
+<h3 id="m1">1 · Le simplexe en tableau</h3>
+<p class="petit">Tu ne comprends pas pourquoi on fait ça ? Lis d'abord <a href="simplexe.html">le simplexe depuis zéro</a>.</p>
+<div class="box def"><span class="t">Algorithme</span>
+<ol>
+<li><b>Tableau initial</b> : une ligne par contrainte (coefficients, puis les colonnes des écarts = matrice identité, puis $b$). Dernière ligne : les coefficients de $z$, puis des 0, et $0$ en bas à droite. La base = les écarts.</li>
+<li><b>Test d'arrêt</b> : si tous les coefficients de la dernière ligne sont $\le 0$ → <b>optimal</b>, on lit la solution (étape 7).</li>
+<li><b>Colonne du pivot</b> (variable <b>entrante</b>) : le plus grand coefficient <b>positif</b> de la dernière ligne.</li>
+<li><b>Ligne du pivot</b> (variable <b>sortante</b>) : pour chaque ligne où le coefficient de la colonne est <b>strictement positif</b>, calculer $b_i / a_{ik}$ ; prendre le <b>plus petit</b>. Le pivot est à l'intersection.</li>
+<li><b>Normaliser</b> : diviser toute la ligne du pivot par le pivot. Changer son étiquette (l'entrante remplace la sortante).</li>
+<li><b>Éliminer</b> : dans <b>toutes</b> les autres lignes, <b>y compris la dernière</b>, faire apparaître un 0 dans la colonne du pivot : $L \leftarrow L - (\text{coef de } L \text{ dans la colonne}) \times L_{\text{pivot}}$. Retour à l'étape 2.</li>
+<li><b>Lecture</b> : chaque variable de base vaut le nombre de la dernière colonne sur sa ligne ; les hors-base valent 0 ; la case en bas à droite vaut $-z$.</li>
+</ol></div>
+
+<div class="box ex"><span class="t">Exemple du cours</span>
+$\max z = 5x_1 + 4x_2 + 3x_3$ s.c. $2x_1 + 3x_2 + x_3 \le 5$, $4x_1 + x_2 + 2x_3 \le 11$, $3x_1 + 4x_2 + 2x_3 \le 8$, $x \ge 0$. Écarts $x_4, x_5, x_6$.
+<div class="tabs"><div>
+<table class="tab">
+<tr><th></th><th>x₁</th><th>x₂</th><th>x₃</th><th>x₄</th><th>x₅</th><th>x₆</th><th class="b"></th><td class="op"></td></tr>
+<tr><th>x₄</th><td class="pv">2</td><td>3</td><td>1</td><td>1</td><td>0</td><td>0</td><td class="b">5</td><td class="op">5/2 ← min</td></tr>
+<tr><th>x₅</th><td class="col">4</td><td>1</td><td>2</td><td>0</td><td>1</td><td>0</td><td class="b">11</td><td class="op">11/4</td></tr>
+<tr><th>x₆</th><td class="col">3</td><td>4</td><td>2</td><td>0</td><td>0</td><td>1</td><td class="b">8</td><td class="op">8/3</td></tr>
+<tr class="z"><th>z</th><td class="col">5</td><td>4</td><td>3</td><td>0</td><td>0</td><td>0</td><td class="b">0</td><td class="op"></td></tr>
+</table>
+<p class="leg">Départ. Plus grand coefficient positif : 5 → $x_1$ entre. Plus petit rapport : 5/2 → $x_4$ sort. Pivot 2.</p>
+</div><div>
+<table class="tab">
+<tr><th></th><th>x₁</th><th>x₂</th><th>x₃</th><th>x₄</th><th>x₅</th><th>x₆</th><th class="b"></th><td class="op"></td></tr>
+<tr><th>x₁</th><td>1</td><td>3/2</td><td class="col">1/2</td><td>1/2</td><td>0</td><td>0</td><td class="b">5/2</td><td class="op">÷2 · rapport 5</td></tr>
+<tr><th>x₅</th><td>0</td><td>−5</td><td class="col">0</td><td>−2</td><td>1</td><td>0</td><td class="b">1</td><td class="op">L₂ − 4L₁ · (0 : pas de rapport)</td></tr>
+<tr><th>x₆</th><td>0</td><td>−1/2</td><td class="pv">1/2</td><td>−3/2</td><td>0</td><td>1</td><td class="b">1/2</td><td class="op">L₃ − 3L₁ · rapport 1 ← min</td></tr>
+<tr class="z"><th>z</th><td>0</td><td>−7/2</td><td class="col">1/2</td><td>−5/2</td><td>0</td><td>0</td><td class="b">−25/2</td><td class="op">L₄ − 5L₁</td></tr>
+</table>
+<p class="leg">Itération 1 : $z = 25/2$. Seul coefficient positif : 1/2 → $x_3$ entre ; $x_6$ sort ; pivot 1/2.</p>
+</div><div>
+<table class="tab">
+<tr><th></th><th>x₁</th><th>x₂</th><th>x₃</th><th>x₄</th><th>x₅</th><th>x₆</th><th class="b"></th><td class="op"></td></tr>
+<tr><th>x₁</th><td>1</td><td>2</td><td>0</td><td>2</td><td>0</td><td>−1</td><td class="b">2</td><td class="op">L₁ − ½L₃</td></tr>
+<tr><th>x₅</th><td>0</td><td>−5</td><td>0</td><td>−2</td><td>1</td><td>0</td><td class="b">1</td><td class="op"></td></tr>
+<tr><th>x₃</th><td>0</td><td>−1</td><td>1</td><td>−3</td><td>0</td><td>2</td><td class="b">1</td><td class="op">L₃ ÷ ½</td></tr>
+<tr class="z"><th>z</th><td>0</td><td>−3</td><td>0</td><td>−1</td><td>0</td><td>−1</td><td class="b">−13</td><td class="op">L₄ − ½L₃</td></tr>
+</table>
+<p class="leg">Tous les coefficients de la ligne z sont ≤ 0 : <b>optimal</b>. $x_1 = 2$, $x_3 = 1$, $x_5 = 1$, les autres 0. Case $-13$ ⇒ $z = 13$.</p>
+</div></div></div>
+<div class="box piege"><span class="t">Pièges</span><ul>
+<li>Le rapport ne se calcule <b>que</b> sur les coefficients <b>strictement positifs</b> de la colonne (0 ou négatif : on ignore la ligne).</li>
+<li>Ne pas oublier d'éliminer dans la <b>ligne de z</b>.</li>
+<li>En bas à droite c'est <b>$-z$</b> : $-13$ veut dire $z = 13$.</li>
+<li>Si toute la colonne de l'entrante est $\le 0$ : aucune ligne ne bloque, le problème est <b>non borné</b> ($z \to +\infty$).</li>
+<li>Deux rapports égaux : on prend l'un des deux ; une variable de base vaudra 0 (base <b>dégénérée</b>). On continue tant qu'il reste un coefficient positif, même si $z$ n'a pas bougé.</li>
+<li>Égalité de coefficients pour l'entrante : plus grand coefficient (Dantzig) ou plus petit indice.</li>
+</ul></div>
+
+<h3 id="m2">2 · Le simplexe en dictionnaire (même calcul, écrit en équations)</h3>
+<ol class="demo">
+<li><b>Dictionnaire initial</b> : chaque écart exprimé en fonction des variables : $x_4 = 5 - 2x_1 - 3x_2 - x_3$, …, et $z = 5x_1 + 4x_2 + 3x_3$.</li>
+<li><b>Entrante</b> : la variable de plus grand coefficient positif dans $z$. S'il n'y en a pas : optimal.</li>
+<li><b>Sortante</b> : on fait monter l'entrante seule ; chaque ligne qui la contient avec un signe $-$ impose une borne ($x_4 = 5 - 2x_1 \ge 0 \Rightarrow x_1 \le 5/2$). La plus petite borne désigne la sortante.</li>
+<li><b>Pivot</b> : isoler l'entrante dans la ligne de la sortante ($x_1 = \tfrac52 - \tfrac32 x_2 - \tfrac12 x_3 - \tfrac12 x_4$), puis la <b>remplacer partout</b> (autres lignes et $z$).</li>
+<li><b>Lecture</b> : hors-base = 0, les constantes donnent les variables de base et $z$. Retour à 2.</li>
+</ol>
+<p class="petit">Même exemple : on finit sur $z = 13 - 3x_2 - x_4 - x_6$, tous les coefficients négatifs, donc optimum $z = 13$ en $(2, 0, 1)$. Signe : dans le dictionnaire, $z$ a les <b>mêmes</b> coefficients que la ligne z du tableau ; les lignes des variables ont des signes <b>opposés</b> (on a changé de côté).</p>
+
+<h3 id="m3">3 · La méthode des deux phases</h3>
+<p><b>Quand</b> : après la forme standard, un $b_j &lt; 0$ (typiquement une contrainte $\ge$ avec un second membre positif). La solution « tout à 0 » n'est pas réalisable.</p>
+<div class="box def"><span class="t">Phase 1 : trouver un point de départ</span>
+<ol>
+<li>Pour chaque contrainte avec $b_j &lt; 0$ : ajouter une variable <b>artificielle</b> $x'_{n+j} \ge 0$ avec un coefficient $-1$ : $\sum a_{ij} x_i + x_{n+j} - x'_{n+j} = b_j$.</li>
+<li>Multiplier ces lignes par $-1$ pour avoir des seconds membres positifs. L'artificielle a alors un coefficient $+1$ : elle est en base sur sa ligne. Les autres lignes gardent leur écart en base.</li>
+<li>Objectif artificiel : $\max z' = -\sum x'_{n+j}$. Ligne z′ : $-1$ sous chaque artificielle.</li>
+<li><b>Normaliser la ligne z′</b> : les artificielles sont en base, elles doivent avoir 0 dans la ligne z′. On <b>ajoute</b> à la ligne z′ les lignes des artificielles.</li>
+<li>Simplexe (méthode 1) jusqu'à l'arrêt.</li>
+<li><b>Conclusion</b> : si $z' &lt; 0$ (une artificielle reste > 0) → problème <b>irréalisable</b>, fin. Si $z' = 0$ → on a un point réalisable, phase 2.</li>
+</ol></div>
+<div class="box def"><span class="t">Phase 2 : résoudre le vrai problème</span>
+<ol>
+<li>Supprimer les colonnes des artificielles.</li>
+<li>Remplacer la ligne z′ par l'objectif initial ($c$ sous les variables, 0 ailleurs, 0 en bas à droite).</li>
+<li><b>Normaliser</b> : les variables en base doivent avoir 0 dans la ligne z : $L_z \leftarrow L_z - c_k \times L_k$ pour chaque variable de base $x_k$ de coefficient $c_k \ne 0$.</li>
+<li>Simplexe (méthode 1) jusqu'à l'optimum.</li>
+</ol></div>
+<div class="box ex"><span class="t">Exemple du cours</span>
+$\max z = 5x + y$ s.c. $x + y \le 10$, $x + y \ge 7$, $x \le 5$, $y \ge 4$. Forme standard : $-x - y + x_2 = -7$ et $-y + x_4 = -4$ ont $b &lt; 0$ → artificielles $x'_2, x'_4$.
+<ul>
+<li>Phase 1 : tableau de départ normalisé (ligne z′ = $L_5 + L_2 + L_4$) : z′ : $1,\ 2,\ 0,\ -1,\ 0,\ -1,\ 0,\ 0 \mid 11$. $y$ entre ($x'_4$ sort), puis $x$ entre ($x'_2$ sort). Fin : $(x, y) = (3, 4)$, $z' = 0$ ✓ réalisable.</li>
+<li>Phase 2 : ligne z = $(5, 1, 0, \dots)$ normalisée par $L_z - 5L_x - L_y$ ; $z = 19$ en $(3, 4)$. Puis $x_2$ entre ($x_3$ sort) : $z = 29$ ; puis $x_4$ entre ($x_1$ sort) : <b>$z = 30$ en $(x, y) = (5, 5)$</b>.</li>
+</ul>
+Les tableaux complets sont dans <a href="./#p4-exemple">le cours, 4.2</a>.</div>
+<div class="box piege"><span class="t">Pièges</span><ul>
+<li>Oublier de normaliser la ligne z′ (phase 1) ou la ligne z (phase 2) : les variables de base doivent avoir 0 dans la dernière ligne.</li>
+<li>À coefficients égaux pour l'entrante, le cours privilégie la variable initiale du problème ($x$ plutôt qu'un écart).</li>
+<li>Phase 1 ne donne pas l'optimum : seulement un point de départ.</li>
+</ul></div>
+
+<h3 id="m4">4 · Analyse de sensibilité (coût marginal d'une ressource)</h3>
+<ol class="demo">
+<li>Repérer les contraintes <b>saturées</b> à l'optimum (égalités).</li>
+<li>Remplacer le stock étudié $b$ par $b + \Delta$ et résoudre le système des contraintes saturées : les variables deviennent des fonctions de $\Delta$.</li>
+<li>Remplacer dans $z$ : $z = z^* + (\text{coût marginal}) \times \Delta$.</li>
+<li><b>Domaine de validité</b> : écrire que les variables restent $\ge 0$ ; au-delà, la base change et le coût marginal ne vaut plus.</li>
+</ol>
+<div class="box ex"><span class="t">Exemple du cours : les voitures</span>
+$\max z = 16000x + 10000y$, $x + y \le 400$ (caoutchouc), $2x + y \le 600$ (acier). Optimum $(200, 200)$, $z = 5\,200\,000$ €, les deux contraintes saturées.<br>
+Acier $600 + \Delta$ : $x + y = 400$, $2x + y = 600 + \Delta$ ⇒ $x = 200 + \Delta$, $y = 200 - \Delta$ ⇒ $z = 5\,200\,000 + 6000\,\Delta$.<br>
+Coût marginal de l'acier : <b>6000 €</b>, valable tant que $y \ge 0$ : $\Delta \le 200$ (acier ≤ 800). Caoutchouc : même calcul, <b>4000 €</b> ($\delta \le 200$).</div>
+
+<h3 id="m5">5 · Écrire le dual</h3>
+<div class="box def"><span class="t">Recette (primal en $\max$, contraintes $\le$, $x \ge 0$)</span>
+$$\max\ c^T x \ \text{ s.c. } Ax \le b,\ x \ge 0 \qquad\longleftrightarrow\qquad \min\ b^T y \ \text{ s.c. } A^T y \ge c,\ y \ge 0$$
+<ol>
+<li>Une <b>variable duale par contrainte</b> du primal ($y_1, y_2, \dots$ ou $u, v$).</li>
+<li>Objectif dual : $\min$ des <b>seconds membres $b$</b> × variables duales.</li>
+<li>Une <b>contrainte duale par variable</b> du primal : on lit la <b>colonne</b> de cette variable dans les contraintes (matrice transposée), $\ge$ le <b>coefficient de cette variable dans $z$</b>.</li>
+<li>Signes : table ci-dessous.</li>
+</ol></div>
+<table>
+<tr><th>Primal (max)</th><th>Dual (min)</th></tr>
+<tr><td>contrainte $\le$</td><td>variable $\ge 0$</td></tr>
+<tr><td>contrainte $\ge$</td><td>variable $\le 0$</td></tr>
+<tr><td>contrainte $=$</td><td>variable de signe quelconque</td></tr>
+<tr><td>variable $\ge 0$</td><td>contrainte $\ge$</td></tr>
+<tr><td>variable $\le 0$</td><td>contrainte $\le$</td></tr>
+<tr><td>variable de signe quelconque</td><td>contrainte $=$</td></tr>
+</table>
+<p class="petit">Si le primal est un $\min$, on lit la table de droite à gauche (le dual du dual est le primal).</p>
+<div class="box ex"><span class="t">Exemple du cours</span>
+Primal : $\max 16000x + 10000y$ s.c. $x + y \le 400$, $2x + y \le 600$. Variables duales $u$ (1re contrainte), $v$ (2e).<br>
+Colonne de $x$ : $(1, 2)$, coefficient 16000 ⇒ $u + 2v \ge 16000$. Colonne de $y$ : $(1, 1)$ ⇒ $u + v \ge 10000$.
+$$\min\ p = 400u + 600v \quad \text{s.c.} \quad u + 2v \ge 16000,\quad u + v \ge 10000,\quad u, v \ge 0$$
+Optimum $(4000, 6000)$, $p = 5\,200\,000$ = $z^*$ (dualité forte) ; $u, v$ = coûts marginaux de la méthode 4.</div>
+<div class="box ret"><span class="t">Les 3 résultats à citer</span>Dualité faible : tout $z$ réalisable $\le$ tout $p$ réalisable. Dualité forte : à l'optimum $z^* = p^*$. Les variables duales optimales sont les coûts marginaux des ressources.</div>
+
+<h3 id="m6">6 · Vérifier l'optimalité par la complémentarité</h3>
+<ol class="demo">
+<li>Primal : calculer les <b>écarts</b> $x_{n+i} = b_i - \sum_j a_{ij} x_j$ (ce qui reste de chaque ressource).</li>
+<li>Dual : calculer les <b>excès</b> $y_j = \sum_i a_{ij} y_{n+i} - c_j$ (de combien la contrainte duale dépasse).</li>
+<li>Vérifier que les deux solutions sont réalisables, puis que chaque produit est nul : <b>$x_j \times y_j = 0$</b> (variable primale × excès dual) et <b>écart primal × variable duale $= 0$</b>.</li>
+<li>Tous nuls ⇒ les deux solutions sont optimales. Un produit non nul ⇒ pas optimales.</li>
+</ol>
+<div class="box ex"><span class="t">Exemple : voitures</span>
+$x = (200, 200)$ : écarts $400 - 400 = 0$, $600 - 600 = 0$. $y = (4000, 6000)$ : excès $4000 + 12000 - 16000 = 0$, $4000 + 6000 - 10000 = 0$. Produits : $200 \times 0$, $200 \times 0$, $0 \times 4000$, $0 \times 6000$ : tous nuls ✓ optimal.</div>
+<p class="petit">Traduction : une ressource qui n'est pas épuisée a un prix nul ; un produit fabriqué a un excès nul.</p>
+
+<h3 id="m7">7 · Le simplexe dual</h3>
+<p><b>Quand</b> : le dictionnaire est « optimal » (tous les coûts réduits $\le 0$) mais <b>pas réalisable</b> (une variable de base a une constante négative).</p>
+<ol class="demo">
+<li><b>Sortante</b> : une variable de base de valeur négative.</li>
+<li><b>Candidates entrantes</b> : dans sa ligne (écrite $x_B = \text{cste} + \dots$), les variables hors-base de coefficient <b>positif</b> (les augmenter fait remonter $x_B$).</li>
+<li><b>Entrante</b> : parmi elles, le plus petit rapport $\dfrac{|\text{coût réduit}|}{\text{coefficient}}$ (celle qui abîme le moins l'optimalité).</li>
+<li><b>Pivot</b> : isoler l'entrante dans la ligne de la sortante, remplacer partout.</li>
+<li>Recommencer tant qu'une variable de base est négative.</li>
+</ol>
+<div class="box ex"><span class="t">Exemple du cours</span>
+$\max z' = 12 - 4x_5 - x_2 - x_3$ ; $x_4 = -4 + 3x_5 - 11x_2 + x_3$ ; $x_1 = 3 - x_5 + 3x_2 + x_3$.<br>
+Coûts réduits $-4, -1, -1 \le 0$ ✓ mais $x_4 = -4 &lt; 0$ → $x_4$ sort. Candidates dans sa ligne : $x_5$ (3) et $x_3$ (1). Rapports : $4/3$ et $1/1 = 1$ → <b>$x_3$ entre</b>.<br>
+$x_3 = 4 - 3x_5 + 11x_2 + x_4$ ; $x_1 = 7 - 4x_5 + 14x_2 + x_4$ ; $z' = 8 - x_5 - 12x_2 - x_4$ : réalisable et optimal, $z' = 8$.</div>
+</section>
+
+<section id="diff">
+<h2 class="chap" style="background:var(--c5)">Optimisation différentielle<small>descente de gradient, Newton, hessienne</small></h2>
+
+<h3 id="m8">8 · Descente de gradient en 1D</h3>
+<div class="box def"><span class="t">Algorithme</span>
+$$x_{k+1} = x_k - \alpha\, f'(x_k)$$
+<ol>
+<li>Calculer $f'(x)$ (développer $f$ d'abord si c'est un produit).</li>
+<li>Partir de $x_0$, avec le pas $\alpha > 0$ donné.</li>
+<li>À chaque itération : calculer $f'(x_k)$, puis $x_{k+1}$. Présenter un tableau $k \mid x_k \mid f'(x_k) \mid x_{k+1}$.</li>
+<li>S'arrêter quand $|x_{k+1} - x_k|$ (ou $|f'(x_k)|$) est plus petit que la précision demandée, ou au nombre d'itérations demandé.</li>
+</ol></div>
+<div class="box ex"><span class="t">Exemple du cours</span>
+$f(x) = (x-1)(x-2)(x-3)(x-5) = x^4 - 11x^3 + 41x^2 - 61x + 30$, $f'(x) = 4x^3 - 33x^2 + 82x - 61$. $x_0 = 5$, $\alpha = 0{,}01$.
+<table class="tab"><tr><th>k</th><th>$x_k$</th><th>$f'(x_k)$</th><th class="b">$x_{k+1} = x_k - 0{,}01 f'(x_k)$</th></tr>
+<tr><td>0</td><td>5</td><td>24</td><td class="b">4,76</td></tr>
+<tr><td>1</td><td>4,76</td><td>≈ 13,0</td><td class="b">≈ 4,630</td></tr>
+<tr><td>2</td><td>4,630</td><td>≈ 8,2</td><td class="b">≈ 4,547</td></tr></table>
+… après 39 itérations : $x^* \approx 4{,}32$, $f(x^*) \approx -6{,}91$.</div>
+<div class="box piege"><span class="t">Diagnostiquer le pas α</span><ul>
+<li>α trop petit : converge mais lentement (beaucoup d'itérations).</li>
+<li>α trop grand : saute par-dessus le minimum, <b>oscille</b> (α = 0,1 : entre ≈ 4,10 et ≈ 4,48), puis <b>diverge</b> (α = 1 : $x_1 = 5 - 24 = -19$).</li>
+<li>Le départ décide du creux : $x_0 = 0$ mène au minimum <b>local</b> 1,39, pas au global.</li>
+<li>Signe : on <b>soustrait</b> $\alpha f'$. Si $f' > 0$, on va à gauche.</li>
+</ul></div>
+
+<h3 id="m9">9 · Méthode de Newton en 1D</h3>
+<div class="box def"><span class="t">Algorithme</span>
+$$x_{k+1} = x_k - \frac{f'(x_k)}{f''(x_k)}$$
+<ol>
+<li>Calculer $f'$ <b>et</b> $f''$.</li>
+<li>Itérer à partir de $x_0$ (tableau $k \mid x_k \mid f'(x_k) \mid f''(x_k) \mid x_{k+1}$).</li>
+<li>S'arrêter quand $x$ ne bouge plus (à la précision demandée).</li>
+<li><b>Vérifier la nature</b> du point trouvé : $f'' > 0$ → minimum ; $f'' &lt; 0$ → c'est un <b>maximum</b>.</li>
+</ol></div>
+<div class="box ex"><span class="t">Exemple du cours</span>
+Même $f$ ; $f''(x) = 12x^2 - 66x + 82$. $x_0 = 5$ : $f'(5) = 24$, $f''(5) = 52$, $x_1 = 5 - 24/52 \approx 4{,}538462$. Puis $4{,}357643$, $4{,}327189$, $4{,}326346$ : 4 itérations (contre 39). $f''(4{,}33) \approx 21 > 0$ : minimum ✓.<br>
+Depuis $x_0 = 3$ ($f''(3) = -8 &lt; 0$) : $2{,}5$ ; $2{,}53125$ ; $2{,}530907$ → le <b>maximum</b> local.</div>
+<p class="petit">À citer : Newton = gradient avec le pas $\alpha = 1/f''(x_k)$ ; convergence quadratique (le nombre de chiffres justes double à chaque itération) ; il faut $f$ de classe $C^2$.</p>
+
+<h3 id="m10">10 · Gradient à pas fixe en dimension n</h3>
+<div class="box def"><span class="t">Algorithme</span>
+$$X_{k+1} = X_k - \alpha\, \nabla f(X_k), \qquad \nabla f = \left(\frac{\partial f}{\partial x_1}, \dots, \frac{\partial f}{\partial x_n}\right)$$
+<ol>
+<li>Calculer chaque dérivée partielle (dériver par rapport à $x_i$, les autres variables sont des constantes).</li>
+<li>À chaque itération : évaluer le vecteur $\nabla f(X_k)$, puis $X_{k+1}$ coordonnée par coordonnée.</li>
+<li>Arrêt dès qu'un critère est vrai : $\|\nabla f(X_k)\| &lt; \varepsilon_1$ ; $\left|\frac{f(X_{k+1}) - f(X_k)}{f(X_k)}\right| &lt; \varepsilon_2$ ; $\|X_{k+1} - X_k\| &lt; \varepsilon_3$ ; $k > k_{\max}$.</li>
+</ol></div>
+<div class="box ex"><span class="t">Exemple du cours</span>
+$f(x, y) = x^2 + y^2$, $\nabla f = (2x, 2y)$, $\alpha = 0{,}25$, $X_0 = (6, 8)$.<br>
+$X_1 = (6, 8) - 0{,}25 \times (12, 16) = (3, 4)$ ; $X_2 = (1{,}5 ; 2)$ : chaque pas divise par 2. $\|\nabla f(X_k)\| = 20/2^k &lt; 0{,}1$ pour $k = 8$.<br>
+Avec $\alpha = 0{,}5$ : $X_1 = (0, 0)$ en un pas.</div>
+
+<h3 id="m11">11 · Gradient à pas optimal</h3>
+<div class="box def"><span class="t">Algorithme (une itération)</span>
+<ol>
+<li>Calculer $g = \nabla f(X_k)$.</li>
+<li>Écrire $\varphi(\alpha) = f(X_k - \alpha g)$ : une fonction d'<b>une seule variable</b> $\alpha$.</li>
+<li>Trouver le pas : $\varphi'(\alpha) = 0$ ⇒ $\alpha_k$.</li>
+<li>$X_{k+1} = X_k - \alpha_k\, g$. Recommencer.</li>
+</ol>
+<b>Raccourci</b> pour une quadratique $f(x) = \tfrac12 x^T Q x - b^T x$ ($\nabla f = Qx - b$) :
+$$\alpha_k = \frac{g^T g}{g^T Q g}$$</div>
+<div class="box ex"><span class="t">Exemple 1 du cours, 1re itération</span>
+$f = x_1^2 + \tfrac{x_2^2}{2} - 3(x_1 + x_2)$, $\nabla f = (2x_1 - 3,\ x_2 - 3)$, $X_0 = (-2, -7)$.
+<ol>
+<li>$g = (2 \times (-2) - 3,\ -7 - 3) = (-7, -10)$.</li>
+<li>$X_0 - \alpha g = (-2 + 7\alpha,\ -7 + 10\alpha)$, donc $\varphi(\alpha) = (-2 + 7\alpha)^2 + \tfrac{(-7 + 10\alpha)^2}{2} - 3(-9 + 17\alpha)$.</li>
+<li>$\varphi'(\alpha) = 14(-2 + 7\alpha) + 10(-7 + 10\alpha) - 51 = 198\alpha - 149 = 0$ ⇒ $\alpha_0 = \tfrac{149}{198} \approx 0{,}7525$.
+<br>Raccourci : $Q = \begin{pmatrix}2 & 0\\0 & 1\end{pmatrix}$, $\dfrac{g^T g}{g^T Q g} = \dfrac{49 + 100}{2 \times 49 + 100} = \dfrac{149}{198}$ ✓.</li>
+<li>$X_1 = (-2 + 7 \times 0{,}7525,\ -7 + 10 \times 0{,}7525) \approx (3{,}27 ;\ 0{,}53)$.</li>
+</ol>
+Fin : $x^* = (1{,}5 ; 3)$ en 4 itérations. Exemple 2 ($5x_1^2$, $Q = \mathrm{diag}(10, 1)$) : $g = (-23, -10)$, $\alpha_0 \approx 0{,}1167$, $X_1 \approx (0{,}68 ; -5{,}83)$, 15 itérations.</div>
+<div class="box piege"><span class="t">À savoir dire</span><ul>
+<li>Deux gradients successifs sont <b>perpendiculaires</b> ($g_{k+1} \cdot g_k = 0$) : chemin en zigzag à angle droit. Vérification possible sur une copie.</li>
+<li>Vitesse : linéaire, d'autant plus lente que le conditionnement $\kappa = \lambda_{\max}/\lambda_{\min}$ de $Q$ est grand (exemple 1 : κ = 2, 4 itérations ; exemple 2 : κ = 10, 15 itérations ; κ = 1 : une itération).</li>
+</ul></div>
+
+<h3 id="m12">12 · Nature d'un point critique (hessienne)</h3>
+<ol class="demo">
+<li>Points critiques : résoudre $\nabla f = 0$ (chaque dérivée partielle = 0).</li>
+<li>Hessienne : $H_{ij} = \dfrac{\partial^2 f}{\partial x_i \partial x_j}$ (dérivées secondes sur la diagonale, dérivées croisées ailleurs ; $H$ est symétrique).</li>
+<li>Valeurs propres de $H$ au point (si $H$ est diagonale, ce sont les nombres de la diagonale).</li>
+<li>Conclure : toutes $> 0$ → <b>minimum</b> local ; toutes $&lt; 0$ → <b>maximum</b> local ; une $> 0$ et une $&lt; 0$ → <b>col</b>.</li>
+</ol>
+<div class="box ex"><span class="t">Exemples du cours</span>
+Exemple 1 : $\nabla f = 0$ en $(1{,}5 ; 3)$, $H = \begin{pmatrix}2 & 0\\0 & 1\end{pmatrix}$, valeurs propres 2 et 1 > 0 → minimum.<br>
+$f = x^2 - y^2$ : $\nabla f = (2x, -2y) = 0$ en $(0, 0)$, $H = \begin{pmatrix}2 & 0\\0 & -2\end{pmatrix}$, +2 et −2 → col.</div>
+
+<h3 id="m13">13 · Newton en dimension n</h3>
+<div class="box def"><span class="t">Algorithme</span>
+$$X_{k+1} = X_k - H_k^{-1}\, \nabla f(X_k)$$
+<ol>
+<li>Calculer $\nabla f(X_k)$ et $H(X_k)$.</li>
+<li>Inverser $H$ (diagonale : on inverse chaque terme) et calculer $H^{-1}\nabla f$.</li>
+<li>Soustraire. Pour une quadratique, on tombe sur le minimum <b>en un pas</b>.</li>
+</ol></div>
+<div class="box ex"><span class="t">Exemple 1 du cours</span>
+$X_0 = (-2, -7)$, $\nabla f(X_0) = (-7, -10)$, $H^{-1} = \begin{pmatrix}1/2 & 0\\0 & 1\end{pmatrix}$, $H^{-1}\nabla f = (-3{,}5 ;\ -10)$, $X_1 = (1{,}5 ; 3) = x^*$.</div>
+<p class="petit">À citer : inverser une matrice $n \times n$ à chaque pas coûte trop cher en grande dimension ⇒ méthodes quasi-Newton (BFGS) qui approchent $H^{-1}$ sans l'inverser.</p>
+</section>
+
+<h3 id="reflexes">Réflexes de vérification (30 secondes par exercice)</h3>
+<ul>
+<li><b>Simplexe</b> : remettre la solution dans les contraintes de départ (toutes respectées ?) et recalculer $z$ avec l'objectif de départ.</li>
+<li><b>Tableau</b> : chaque colonne d'une variable de base contient un 1 et des 0, y compris dans la ligne z.</li>
+<li><b>Dual</b> : autant de variables duales que de contraintes primales, autant de contraintes duales que de variables primales ; à l'optimum, $z^* = p^*$.</li>
+<li><b>Gradient</b> : $f(x_{k+1}) &lt; f(x_k)$ ? Sinon le pas est trop grand (ou erreur de signe).</li>
+<li><b>Newton</b> : regarder le signe de $f''$ (ou des valeurs propres de $H$) au point final.</li>
+</ul>
+</main>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.body, {
+    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+    ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
+</script>
+</body>
+</html>

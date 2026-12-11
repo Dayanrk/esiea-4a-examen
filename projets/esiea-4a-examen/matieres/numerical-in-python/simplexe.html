@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Numerical in Python · le simplexe depuis zéro</title>
+<!-- Le simplexe expliqué pas à pas sur les yaourts (dictionnaire puis tableau). Même style que index.html. KaTeX local ; figures : fig_simplexe.py. -->
+<link rel="stylesheet" href="/plateforme/qcm/katex/katex.min.css">
+<script defer src="/plateforme/qcm/katex/katex.min.js"></script>
+<script defer src="/plateforme/qcm/katex/auto-render.min.js"></script>
+<style>
+:root{
+  --encre:#1c2333; --gris:#5b6478; --trait:#d9dde6; --fond:#fbfaf7; --carte:#fff;
+  --bleu:#2554c7; --bleu-f:#e8eefc; --vert:#127a4a; --vert-f:#e5f5ec; --orange:#b45309; --orange-f:#fdf1e3;
+  --rouge:#b42318; --rouge-f:#fdecea; --violet:#6d28d9; --violet-f:#f1ebfd; --jaune-f:#fff8db;
+  --c1:#b45309; --c2:#0f766e; --c3:#2554c7; --c4:#6d28d9; --c5:#be185d; --c6:#9a3412;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:14px}
+body{margin:0;background:var(--fond);color:var(--encre);font:17px/1.62 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.page{display:grid;grid-template-columns:280px minmax(0,1fr);max-width:1280px;margin:0 auto}
+nav.toc{position:sticky;top:0;height:100vh;overflow:auto;padding:22px 14px 40px 20px;border-right:1px solid var(--trait);font-size:14px;line-height:1.45}
+nav.toc a{color:var(--encre);text-decoration:none;display:block;padding:2px 6px;border-radius:6px}
+nav.toc a:hover{background:var(--bleu-f)}
+nav.toc .ch{font-weight:750;margin-top:12px}
+nav.toc .ch.c1{color:var(--c1)} nav.toc .ch.c2{color:var(--c2)} nav.toc .ch.c3{color:var(--c3)}
+nav.toc .ch.c4{color:var(--c4)} nav.toc .ch.c5{color:var(--c5)} nav.toc .ch.c6{color:var(--c6)}
+nav.toc .s{padding-left:16px;color:var(--gris)}
+nav.toc .retour{font-weight:700;color:var(--bleu);margin-bottom:8px}
+main{padding:28px 44px 120px;max-width:980px}
+header.titre h1{font-size:34px;line-height:1.2;margin:0 0 6px}
+header.titre p{margin:4px 0;color:var(--gris)}
+h2.chap{font-size:28px;margin:70px 0 6px;padding:14px 18px;border-radius:12px;color:#fff}
+h2.chap small{display:block;font-size:15px;font-weight:500;opacity:.92}
+#p1 h2.chap{background:var(--c1)} #p2 h2.chap{background:var(--c2)} #p3 h2.chap{background:var(--c3)}
+#p4 h2.chap{background:var(--c4)} #p5 h2.chap{background:var(--c5)} #p6 h2.chap{background:var(--c6)}
+h3{font-size:22px;margin:46px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--trait)}
+#p1 h3{border-color:#f3d9bd} #p2 h3{border-color:#bfe3dd} #p3 h3{border-color:#c9d6f5}
+#p4 h3{border-color:#ddd0f7} #p5 h3{border-color:#f5cde0} #p6 h3{border-color:#f3cdb8}
+h4{font-size:18px;margin:26px 0 6px}
+p{margin:10px 0}
+ul,ol{margin:8px 0;padding-left:24px} li{margin:3px 0}
+code{font-family:var(--mono);font-size:.88em;background:#eef0f4;border-radius:4px;padding:1px 5px}
+pre{font-family:var(--mono);font-size:14px;line-height:1.5;background:#1e2433;color:#e8ecf4;border-radius:10px;padding:14px 16px;overflow:auto;margin:12px 0}
+pre .c{color:#8fd19e}
+table{border-collapse:collapse;margin:12px 0;width:100%;font-size:15px;background:var(--carte)}
+th,td{border:1px solid var(--trait);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:#f1f3f7;font-weight:700}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+/* tableaux du simplexe */
+table.tab{width:auto;font-size:15px;margin:12px 0}
+table.tab th,table.tab td{text-align:center;padding:5px 10px;min-width:44px}
+table.tab td.b,table.tab th.b{border-left:2px solid var(--encre)}
+table.tab tr.z td{border-top:2px solid var(--encre);background:#fafbfd}
+table.tab td.pv{background:#fde68a;font-weight:800;outline:2px solid #d97706}
+table.tab td.col{background:#fff7e0}
+table.tab td.op{border:0;background:transparent;color:var(--gris);font-size:13px;text-align:left;min-width:0}
+.tabs{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.tabs>div{min-width:0}
+.tabs .leg{margin:0}
+.box{border-radius:10px;padding:12px 16px;margin:16px 0;border-left:5px solid}
+.box>:first-child{margin-top:0} .box>:last-child{margin-bottom:0}
+.box .t{font-weight:800;display:block;margin-bottom:4px}
+.def{background:var(--bleu-f);border-color:var(--bleu)}
+.thm{background:#eef2ff;border-color:#4338ca}
+.intu{background:var(--jaune-f);border-color:#d4a106}
+.ex{background:var(--vert-f);border-color:var(--vert)}
+.piege{background:var(--rouge-f);border-color:var(--rouge)}
+.ret{background:var(--violet-f);border-color:var(--violet)}
+.err{font-size:14px;color:var(--gris);border-left:3px solid #c9ced8;padding:4px 12px;margin:10px 0}
+.err b{color:var(--encre)}
+ol.demo{counter-reset:pas;list-style:none;padding-left:0}
+ol.demo>li{counter-increment:pas;position:relative;padding-left:38px;margin:10px 0}
+ol.demo>li::before{content:counter(pas);position:absolute;left:0;top:1px;width:26px;height:26px;border-radius:50%;background:var(--encre);color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center}
+.fig{margin:18px 0;text-align:center}
+.fig svg{max-width:100%;height:auto;background:#fff;border:1px solid var(--trait);border-radius:10px}
+.fig figcaption,.leg{font-size:14px;color:var(--gris);margin-top:4px}
+svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.duo>div{min-width:0}
+.carte{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.carte div{background:#fff;border:1px solid var(--trait);border-top:5px solid var(--c);border-radius:10px;padding:10px 12px;font-size:14.5px}
+.carte b{display:block;color:var(--c);margin-bottom:2px}
+.k-ok{color:var(--vert);font-weight:700} .k-no{color:var(--rouge);font-weight:700}
+.petit{font-size:14px;color:var(--gris)}
+.katex-display{margin:.7em 0;overflow-x:auto;overflow-y:hidden;padding:2px 0}
+details{margin:10px 0;background:#fff;border:1px solid var(--trait);border-radius:10px;padding:8px 14px}
+details summary{cursor:pointer;font-weight:700}
+@media (max-width:900px){
+  .page{display:block} nav.toc{position:static;height:auto;border-right:0;border-bottom:1px solid var(--trait)}
+  main{padding:20px 16px 80px} .duo,.carte{grid-template-columns:1fr}
+}
+@media print{nav.toc{display:none}.page{display:block}h2.chap{break-before:page}details{display:block}}
+
+.box ol{margin:6px 0}
+.tabs>div{overflow-x:auto;max-width:100%}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1c2333"/></marker>
+<marker id="flp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6d28d9"/></marker>
+</defs></svg>
+<div class="page">
+<nav class="toc" aria-label="Sommaire">
+  <a class="retour" href="./">← Le cours complet</a>
+  <a class="retour" href="fiche.html">📝 Fiche méthodes</a>
+  <a class="ch c3" href="#z0">0 · Ce qu'on cherche</a>
+  <a class="ch c3" href="#z1">1 · Pourquoi une méthode ?</a>
+  <a class="ch c3" href="#z2">2 · Les variables d'écart</a>
+  <a class="ch c3" href="#z3">3 · Un sommet = des variables à 0</a>
+  <a class="ch c3" href="#z4">4 · Le dictionnaire</a>
+  <a class="ch c3" href="#z5">5 · Tour 1</a>
+  <a class="s" href="#z5a">Qui entre ?</a>
+  <a class="s" href="#z5b">Qui sort ?</a>
+  <a class="s" href="#z5c">Le pivot</a>
+  <a class="ch c3" href="#z6">6 · Tour 2</a>
+  <a class="ch c3" href="#z7">7 · Tour 3 et arrêt</a>
+  <a class="ch c3" href="#z8">8 · Le même calcul en tableau</a>
+  <a class="ch c3" href="#z9">9 · La recette</a>
+  <a class="ch c3" href="#z10">10 · À toi</a>
+</nav>
+<main>
+<header class="titre">
+<h1>Le simplexe, depuis zéro</h1>
+<p>Pourquoi on en a besoin, ce que fait chaque étape, et pourquoi elle marche. Tout est fait sur <b>un seul exemple qu'on peut dessiner</b> (les yaourts du cours), pour voir sur le dessin ce que fait le calcul.</p>
+<p class="petit">Lis dans l'ordre. Chaque partie s'appuie sur la précédente. Compte environ 45 minutes, exercice compris.</p>
+</header>
+
+<h3 id="z0">0 · Ce qu'on cherche</h3>
+<p>Une laiterie fait deux yaourts, A et B. Les ressources sont limitées :</p>
+<table>
+<tr><th></th><th class="n">pour 1 kg de A</th><th class="n">pour 1 kg de B</th><th class="n">stock</th></tr>
+<tr><td>fraises</td><td class="n">2</td><td class="n">1</td><td class="n">800</td></tr>
+<tr><td>lait</td><td class="n">1</td><td class="n">2</td><td class="n">700</td></tr>
+<tr><td>sucre</td><td class="n">0</td><td class="n">1</td><td class="n">300</td></tr>
+<tr><td>prix de vente</td><td class="n">4 €</td><td class="n">5 €</td><td></td></tr>
+</table>
+<p>Pour écrire le problème, on se pose 3 questions :</p>
+<ol class="demo">
+<li><b>Qu'est-ce que je décide ?</b> Combien produire de chaque yaourt. Ce sont les <b>variables</b> : $x_A$ et $x_B$ (en kg).</li>
+<li><b>Qu'est-ce que je veux maximiser ?</b> L'argent gagné : $z = 4x_A + 5x_B$. C'est l'<b>objectif</b>.</li>
+<li><b>Qu'est-ce qui me limite ?</b> Les stocks, une ligne du tableau par ressource. Ce sont les <b>contraintes</b>. Fraises : $2x_A + x_B \le 800$. Et on ne produit pas de quantité négative.</li>
+</ol>
+$$\max\ z = 4x_A + 5x_B \quad \text{s.c.} \quad \begin{cases} 2x_A + x_B \le 800 & \text{(fraises)}\\ x_A + 2x_B \le 700 & \text{(lait)}\\ x_B \le 300 & \text{(sucre)}\\ x_A,\ x_B \ge 0 \end{cases}$$
+<p>C'est un <b>programme linéaire</b> : que des sommes de « nombre × variable ». Le simplexe est la méthode pour le résoudre. La réponse (qu'on va retrouver) : produire <b>300 kg de A et 200 kg de B</b>, pour <b>2200 €</b>.</p>
+
+<h3 id="z1">1 · Pourquoi a-t-on besoin d'une méthode ?</h3>
+<p>Avec 2 variables, on peut dessiner. Chaque contrainte coupe le plan en deux. Les points qui respectent <b>toutes</b> les contraintes forment la zone bleue : la <b>région réalisable</b>, l'ensemble des productions possibles.</p>
+<figure class="fig"><svg viewBox="0 0 520 420" width="520" role="img" aria-label="Chaque sommet : deux variables valent 0">
+<line x1="60" y1="25" x2="60" y2="385" stroke="#eef0f4"/>
+<text x="60" y="400" font-size="11" fill="#5b6478" text-anchor="middle">0</text>
+<line x1="142.7" y1="25" x2="142.7" y2="385" stroke="#eef0f4"/>
+<text x="142.7" y="400" font-size="11" fill="#5b6478" text-anchor="middle">100</text>
+<line x1="225.4" y1="25" x2="225.4" y2="385" stroke="#eef0f4"/>
+<text x="225.4" y="400" font-size="11" fill="#5b6478" text-anchor="middle">200</text>
+<line x1="308.1" y1="25" x2="308.1" y2="385" stroke="#eef0f4"/>
+<text x="308.1" y="400" font-size="11" fill="#5b6478" text-anchor="middle">300</text>
+<line x1="390.8" y1="25" x2="390.8" y2="385" stroke="#eef0f4"/>
+<text x="390.8" y="400" font-size="11" fill="#5b6478" text-anchor="middle">400</text>
+<line x1="473.5" y1="25" x2="473.5" y2="385" stroke="#eef0f4"/>
+<text x="473.5" y="400" font-size="11" fill="#5b6478" text-anchor="middle">500</text>
+<line x1="60" y1="385" x2="490" y2="385" stroke="#eef0f4"/>
+<text x="54" y="389" font-size="11" fill="#5b6478" text-anchor="end">0</text>
+<line x1="60" y1="308.4" x2="490" y2="308.4" stroke="#eef0f4"/>
+<text x="54" y="312.4" font-size="11" fill="#5b6478" text-anchor="end">100</text>
+<line x1="60" y1="231.8" x2="490" y2="231.8" stroke="#eef0f4"/>
+<text x="54" y="235.8" font-size="11" fill="#5b6478" text-anchor="end">200</text>
+<line x1="60" y1="155.2" x2="490" y2="155.2" stroke="#eef0f4"/>
+<text x="54" y="159.2" font-size="11" fill="#5b6478" text-anchor="end">300</text>
+<line x1="60" y1="78.6" x2="490" y2="78.6" stroke="#eef0f4"/>
+<text x="54" y="82.6" font-size="11" fill="#5b6478" text-anchor="end">400</text>
+<line x1="60" y1="385" x2="498" y2="385" stroke="#1c2333" stroke-width="1.3" marker-end="url(#fl)"/>
+<line x1="60" y1="385" x2="60" y2="17" stroke="#1c2333" stroke-width="1.3" marker-end="url(#fl)"/>
+<text x="502" y="389" font-size="13" font-style="italic" fill="#1c2333">x<tspan font-size="10" dy="3">A</tspan></text>
+<text x="66" y="15" font-size="13" font-style="italic" fill="#1c2333">x<tspan font-size="10" dy="3">B</tspan></text>
+<polygon points="60,385 390.8,385 308.1,231.8 142.7,155.2 60,155.2" fill="#dbeafe" stroke="#2554c7" opacity="0.85"/>
+<line x1="390.8" y1="385" x2="196.4" y2="25" stroke="#2554c7" stroke-width="1.6"/>
+<line x1="60" y1="116.9" x2="490" y2="316.1" stroke="#d97706" stroke-width="1.6"/>
+<line x1="60" y1="155.2" x2="490" y2="155.2" stroke="#127a4a" stroke-width="1.6"/>
+<text x="208.8" y="40.3" font-size="11.5" fill="#2554c7" text-anchor="start" font-weight="600">fraises</text>
+<text x="423.8" y="287" font-size="11.5" fill="#d97706" text-anchor="start" font-weight="600">lait</text>
+<text x="423.8" y="146" font-size="11.5" fill="#127a4a" text-anchor="start" font-weight="600">sucre</text>
+<circle cx="60" cy="385" r="5" fill="#b42318" stroke="#fff" stroke-width="1.5"/>
+<text x="68" y="375" font-size="12" fill="#b42318" text-anchor="start" font-weight="800">x<tspan font-size="9" dy="3">A</tspan><tspan dy="-3"> = x</tspan><tspan font-size="9" dy="3">B</tspan><tspan dy="-3"> = 0</tspan></text>
+<circle cx="390.8" cy="385" r="5" fill="#b42318" stroke="#fff" stroke-width="1.5"/>
+<text x="360.8" y="373" font-size="12" fill="#b42318" text-anchor="start" font-weight="800">x<tspan font-size="9" dy="3">B</tspan><tspan dy="-3"> = e</tspan><tspan font-size="9" dy="3">1</tspan><tspan dy="-3"> = 0</tspan></text>
+<circle cx="308.1" cy="231.8" r="5" fill="#b42318" stroke="#fff" stroke-width="1.5"/>
+<text x="318.1" y="225.8" font-size="12" fill="#b42318" text-anchor="start" font-weight="800">e<tspan font-size="9" dy="3">1</tspan><tspan dy="-3"> = e</tspan><tspan font-size="9" dy="3">2</tspan><tspan dy="-3"> = 0</tspan></text>
+<circle cx="142.7" cy="155.2" r="5" fill="#b42318" stroke="#fff" stroke-width="1.5"/>
+<text x="148.7" y="143.2" font-size="12" fill="#b42318" text-anchor="start" font-weight="800">e<tspan font-size="9" dy="3">2</tspan><tspan dy="-3"> = e</tspan><tspan font-size="9" dy="3">3</tspan><tspan dy="-3"> = 0</tspan></text>
+<circle cx="60" cy="155.2" r="5" fill="#b42318" stroke="#fff" stroke-width="1.5"/>
+<text x="68" y="173.2" font-size="12" fill="#b42318" text-anchor="start" font-weight="800">x<tspan font-size="9" dy="3">A</tspan><tspan dy="-3"> = e</tspan><tspan font-size="9" dy="3">3</tspan><tspan dy="-3"> = 0</tspan></text>
+</svg><figcaption>La région réalisable a 5 coins (sommets). On verra plus bas ce que signifient les étiquettes rouges.</figcaption></figure>
+<div class="box intu"><span class="t">Le meilleur point est toujours un coin</span>
+Les points qui donnent le même gain $z$ forment une droite. Plus $z$ est grand, plus la droite est loin de l'origine. On fait glisser cette droite tant qu'elle touche encore la zone bleue. Le dernier point touché est un <b>coin</b> (un sommet) : c'est l'optimum. Ici, c'est (300, 200).</div>
+<p><b>Le problème</b> : avec 6, 50 ou 1000 variables, on ne peut plus dessiner. On pourrait calculer tous les coins et garder le meilleur, mais il y en a beaucoup trop. Avec 50 variables, on en compte de l'ordre de $10^{14}$.</p>
+<div class="box def"><span class="t">L'idée du simplexe</span>
+<ol>
+<li>Partir d'un coin facile : <b>l'origine</b> (on ne produit rien, $z = 0$).</li>
+<li>Aller vers un coin <b>voisin</b> (le long d'un bord) où $z$ est <b>plus grand</b>.</li>
+<li>Recommencer. Quand aucun voisin n'est meilleur, on est à l'optimum : <b>stop</b>.</li>
+</ol>
+On ne visite qu'une petite partie des coins. Le reste de la page explique comment faire ça <b>par le calcul</b>, sans dessin.</div>
+
+<h3 id="z2">2 · Ingrédient 1 : les variables d'écart (« ce qui reste »)</h3>
+<p>Pour chaque ressource, on crée une nouvelle variable : la quantité qu'il <b>reste</b> en stock.</p>
+$$e_1 = 800 - 2x_A - x_B \qquad \text{(fraises restantes)}$$
+$$e_2 = 700 - x_A - 2x_B \qquad \text{(lait restant)}$$
+$$e_3 = 300 - x_B \qquad \text{(sucre restant)}$$
+<p>Exemple : si on produit $x_A = 100$ et $x_B = 100$, il reste $e_1 = 800 - 200 - 100 = 500$ de fraises, $e_2 = 700 - 100 - 200 = 400$ de lait et $e_3 = 300 - 100 = 200$ de sucre.</p>
+<div class="box ret"><span class="t">Pourquoi c'est pratique</span>« Respecter la contrainte des fraises » devient simplement « $e_1 \ge 0$ » (il ne peut pas rester une quantité négative). Toutes les contraintes deviennent : <b>les 5 variables $x_A, x_B, e_1, e_2, e_3$ sont $\ge 0$</b>. Un point est dans la région bleue exactement quand ces 5 nombres sont positifs ou nuls.</div>
+
+<h3 id="z3">3 · Ingrédient 2 : un coin = deux variables à zéro</h3>
+<p>Regarde ce que valent les 5 variables à chaque coin :</p>
+<table>
+<tr><th>Coin $(x_A, x_B)$</th><th class="n">$x_A$</th><th class="n">$x_B$</th><th class="n">$e_1$</th><th class="n">$e_2$</th><th class="n">$e_3$</th><th class="n">$z$</th></tr>
+<tr><td>(0, 0)</td><td class="n"><b>0</b></td><td class="n"><b>0</b></td><td class="n">800</td><td class="n">700</td><td class="n">300</td><td class="n">0</td></tr>
+<tr><td>(400, 0)</td><td class="n">400</td><td class="n"><b>0</b></td><td class="n"><b>0</b></td><td class="n">300</td><td class="n">300</td><td class="n">1600</td></tr>
+<tr><td>(300, 200)</td><td class="n">300</td><td class="n">200</td><td class="n"><b>0</b></td><td class="n"><b>0</b></td><td class="n">100</td><td class="n">2200</td></tr>
+<tr><td>(100, 300)</td><td class="n">100</td><td class="n">300</td><td class="n">300</td><td class="n"><b>0</b></td><td class="n"><b>0</b></td><td class="n">1900</td></tr>
+<tr><td>(0, 300)</td><td class="n"><b>0</b></td><td class="n">300</td><td class="n">500</td><td class="n">100</td><td class="n"><b>0</b></td><td class="n">1500</td></tr>
+</table>
+<p>À chaque coin, <b>exactement 2 variables valent 0</b> (2 = le nombre de variables de départ). Normal : un coin, c'est là où l'on touche <b>deux bords</b>. Toucher le bord des fraises, c'est avoir épuisé les fraises : $e_1 = 0$. Toucher l'axe vertical, c'est ne pas produire de A : $x_A = 0$.</p>
+<div class="box def"><span class="t">Vocabulaire : base et hors-base</span>
+<ul>
+<li>Les variables <b>hors-base</b> sont celles qu'on met à 0 (ici 2). Elles disent <b>sur quel coin</b> on est.</li>
+<li>Les variables <b>de base</b> sont les autres (ici 3). On les calcule à partir des hors-base.</li>
+<li><b>Passer à un coin voisin</b>, c'est quitter un bord pour en toucher un autre : <b>une</b> variable hors-base devient positive (elle « entre » dans la base) et <b>une</b> variable de base tombe à 0 (elle « sort »).</li>
+</ul></div>
+<p>Tout le simplexe tient dans cette phrase. À chaque tour, il faut choisir <b>qui entre</b> et <b>qui sort</b>.</p>
+
+<h3 id="z4">4 · Le dictionnaire : la photo du coin où l'on est</h3>
+<p>On écrit chaque variable de base, et $z$, en fonction des variables hors-base. Au départ, on est à l'origine : les hors-base sont $x_A$ et $x_B$.</p>
+$$\begin{aligned} e_1 &= 800 - 2x_A - x_B\\ e_2 &= 700 - x_A - 2x_B\\ e_3 &= 300 - x_B\\ \hline z &= 0 + 4x_A + 5x_B \end{aligned}$$
+<div class="box intu"><span class="t">Comment lire un dictionnaire</span>
+<ul>
+<li><b>Où suis-je ?</b> Hors-base = 0. Les constantes donnent le reste : $e_1 = 800$, $e_2 = 700$, $e_3 = 300$, $z = 0$. On est à l'origine.</li>
+<li><b>Que se passe-t-il si je bouge ?</b> Les coefficients de la ligne $z$ disent ce que rapporte une unité de chaque variable hors-base : $+4$ par kg de A, $+5$ par kg de B.</li>
+<li><b>Peut-on faire mieux ?</b> Oui, tant qu'il reste un coefficient <b>positif</b> dans $z$.</li>
+</ul></div>
+
+<h3 id="z5">5 · Tour 1</h3>
+<h4 id="z5a">Qui entre ? La variable qui rapporte le plus</h4>
+<p>Dans $z = 4x_A + 5x_B$, le plus grand coefficient positif est 5 : <b>$x_B$ entre</b>. On augmente $x_B$ et on garde $x_A = 0$. Sur le dessin, on monte le long de l'axe vertical.</p>
+<p class="petit">Prendre $x_A$ marcherait aussi : n'importe quel coefficient positif fait monter $z$. La règle « le plus grand » est celle du cours (critère de Dantzig).</p>
+
+<h4 id="z5b">Qui sort ? La première ressource épuisée</h4>
+<p>On augmente $x_B$. Jusqu'où ? Chaque variable de base doit rester $\ge 0$ :</p>
+<table>
+<tr><th>Ligne</th><th>Avec $x_A = 0$</th><th>Rester $\ge 0$ impose</th></tr>
+<tr><td>fraises</td><td>$e_1 = 800 - x_B$</td><td>$x_B \le 800$</td></tr>
+<tr><td>lait</td><td>$e_2 = 700 - 2x_B$</td><td>$x_B \le 350$</td></tr>
+<tr><td>sucre</td><td>$e_3 = 300 - x_B$</td><td>$x_B \le 300$ ← <b>la plus petite</b></td></tr>
+</table>
+<p>On peut aller jusqu'à $x_B = 300$. À ce moment le sucre est épuisé : $e_3 = 0$, donc <b>$e_3$ sort</b>.</p>
+<div class="box piege"><span class="t">Pourquoi la plus petite limite ?</span>Si on poussait jusqu'à 350 (la limite du lait), il faudrait 350 de sucre alors qu'on n'en a que 300 : $e_3 = -50$. On sortirait de la région bleue. La plus petite limite, c'est le <b>premier mur</b> qu'on rencontre. C'est le « test du rapport » : stock ÷ consommation, et on garde le plus petit.</div>
+
+<h4 id="z5c">Le pivot : refaire la photo depuis le nouveau coin</h4>
+<p>Nouveau coin : les hors-base sont maintenant $x_A$ et $e_3$. On réécrit tout en fonction d'elles.</p>
+<ol class="demo">
+<li>Dans la ligne qui sort, on isole la variable qui entre : $e_3 = 300 - x_B$ donne $$x_B = 300 - e_3$$</li>
+<li>On remplace $x_B$ par $300 - e_3$ partout ailleurs :
+$$e_1 = 800 - 2x_A - (300 - e_3) = 500 - 2x_A + e_3$$
+$$e_2 = 700 - x_A - 2(300 - e_3) = 100 - x_A + 2e_3$$
+$$z = 4x_A + 5(300 - e_3) = 1500 + 4x_A - 5e_3$$</li>
+<li>Lecture ($x_A = e_3 = 0$) : $x_B = 300$, $e_1 = 500$, $e_2 = 100$, <b>$z = 1500$</b>. On est au coin <b>(0, 300)</b>, comme sur la figure.</li>
+</ol>
+<figure class="fig"><svg viewBox="0 0 520 420" width="520" role="img" aria-label="Le chemin du simplexe sur les yaourts">
+<line x1="60" y1="25" x2="60" y2="385" stroke="#eef0f4"/>
+<text x="60" y="400" font-size="11" fill="#5b6478" text-anchor="middle">0</text>
+<line x1="142.7" y1="25" x2="142.7" y2="385" stroke="#eef0f4"/>
+<text x="142.7" y="400" font-size="11" fill="#5b6478" text-anchor="middle">100</text>
+<line x1="225.4" y1="25" x2="225.4" y2="385" stroke="#eef0f4"/>
+<text x="225.4" y="400" font-size="11" fill="#5b6478" text-anchor="middle">200</text>
+<line x1="308.1" y1="25" x2="308.1" y2="385" stroke="#eef0f4"/>
+<text x="308.1" y="400" font-size="11" fill="#5b6478" text-anchor="middle">300</text>
+<line x1="390.8" y1="25" x2="390.8" y2="385" stroke="#eef0f4"/>
+<text x="390.8" y="400" font-size="11" fill="#5b6478" text-anchor="middle">400</text>
+<line x1="473.5" y1="25" x2="473.5" y2="385" stroke="#eef0f4"/>
+<text x="473.5" y="400" font-size="11" fill="#5b6478" text-anchor="middle">500</text>
+<line x1="60" y1="385" x2="490" y2="385" stroke="#eef0f4"/>
+<text x="54" y="389" font-size="11" fill="#5b6478" text-anchor="end">0</text>
+<line x1="60" y1="308.4" x2="490" y2="308.4" stroke="#eef0f4"/>
+<text x="54" y="312.4" font-size="11" fill="#5b6478" text-anchor="end">100</text>
+<line x1="60" y1="231.8" x2="490" y2="231.8" stroke="#eef0f4"/>
+<text x="54" y="235.8" font-size="11" fill="#5b6478" text-anchor="end">200</text>
+<line x1="60" y1="155.2" x2="490" y2="155.2" stroke="#eef0f4"/>
+<text x="54" y="159.2" font-size="11" fill="#5b6478" text-anchor="end">300</text>
+<line x1="60" y1="78.6" x2="490" y2="78.6" stroke="#eef0f4"/>
+<text x="54" y="82.6" font-size="11" fill="#5b6478" text-anchor="end">400</text>
+<line x1="60" y1="385" x2="498" y2="385" stroke="#1c2333" stroke-width="1.3" marker-end="url(#fl)"/>
+<line x1="60" y1="385" x2="60" y2="17" stroke="#1c2333" stroke-width="1.3" marker-end="url(#fl)"/>
+<text x="502" y="389" font-size="13" font-style="italic" fill="#1c2333">x<tspan font-size="10" dy="3">A</tspan></text>
+<text x="66" y="15" font-size="13" font-style="italic" fill="#1c2333">x<tspan font-size="10" dy="3">B</tspan></text>
+<polygon points="60,385 390.8,385 308.1,231.8 142.7,155.2 60,155.2" fill="#dbeafe" stroke="#2554c7" opacity="0.85"/>
+<line x1="390.8" y1="385" x2="196.4" y2="25" stroke="#2554c7" stroke-width="1.6"/>
+<line x1="60" y1="116.9" x2="490" y2="316.1" stroke="#d97706" stroke-width="1.6"/>
+<line x1="60" y1="155.2" x2="490" y2="155.2" stroke="#127a4a" stroke-width="1.6"/>
+<text x="208.8" y="40.3" font-size="11.5" fill="#2554c7" text-anchor="start" font-weight="600">fraises</text>
+<text x="423.8" y="287" font-size="11.5" fill="#d97706" text-anchor="start" font-weight="600">lait</text>
+<text x="423.8" y="146" font-size="11.5" fill="#127a4a" text-anchor="start" font-weight="600">sucre</text>
+<polyline points="60,385 60,155.2" fill="none" stroke="#6d28d9" stroke-width="3.5" marker-end="url(#flp)"/>
+<polyline points="60,155.2 142.7,155.2" fill="none" stroke="#6d28d9" stroke-width="3.5" marker-end="url(#flp)"/>
+<polyline points="142.7,155.2 308.1,231.8" fill="none" stroke="#6d28d9" stroke-width="3.5" marker-end="url(#flp)"/>
+<circle cx="60" cy="385" r="6" fill="#6d28d9" stroke="#fff" stroke-width="1.5"/>
+<text x="70" y="375" font-size="12.5" fill="#6d28d9" text-anchor="start" font-weight="800">① départ : z = 0</text>
+<circle cx="60" cy="155.2" r="6" fill="#6d28d9" stroke="#fff" stroke-width="1.5"/>
+<text x="70" y="175.2" font-size="12.5" fill="#6d28d9" text-anchor="start" font-weight="800">② z = 1500</text>
+<circle cx="142.7" cy="155.2" r="6" fill="#6d28d9" stroke="#fff" stroke-width="1.5"/>
+<text x="150.7" y="143.2" font-size="12.5" fill="#6d28d9" text-anchor="start" font-weight="800">③ z = 1900</text>
+<circle cx="308.1" cy="231.8" r="6" fill="#6d28d9" stroke="#fff" stroke-width="1.5"/>
+<text x="320.1" y="225.8" font-size="12.5" fill="#6d28d9" text-anchor="start" font-weight="800">④ z = 2200 : STOP</text>
+</svg><figcaption>Le chemin que suit le simplexe : (0, 0) → (0, 300) → (100, 300) → (300, 200). Le gain monte à chaque coin.</figcaption></figure>
+
+<h3 id="z6">6 · Tour 2</h3>
+$$\begin{aligned} x_B &= 300 - e_3\\ e_1 &= 500 - 2x_A + e_3\\ e_2 &= 100 - x_A + 2e_3\\ \hline z &= 1500 + 4x_A - 5e_3 \end{aligned}$$
+<ol class="demo">
+<li><b>Qui entre ?</b> Seul coefficient positif : $+4$ devant $x_A$. Produire du A rapporte encore, donc <b>$x_A$ entre</b>.
+<br><span class="petit">Et le $-5$ devant $e_3$ ? Garder du sucre en stock (au lieu de faire du B) ferait perdre 5 € par kg. On n'y touche pas.</span></li>
+<li><b>Qui sort ?</b> On augmente $x_A$ (avec $e_3 = 0$) :
+<ul><li>$e_1 = 500 - 2x_A \ge 0$, donc $x_A \le 250$ ;</li>
+<li>$e_2 = 100 - x_A \ge 0$, donc $x_A \le 100$ ← la plus petite ;</li>
+<li>$x_B = 300 - e_3$ ne contient pas $x_A$ : aucune limite.</li></ul>
+Le lait s'épuise en premier : <b>$e_2$ sort</b>.</li>
+<li><b>Pivot.</b> Ligne de $e_2$ : $x_A = 100 + 2e_3 - e_2$. On remplace :
+$$e_1 = 500 - 2(100 + 2e_3 - e_2) + e_3 = 300 + 2e_2 - 3e_3$$
+$$z = 1500 + 4(100 + 2e_3 - e_2) - 5e_3 = 1900 - 4e_2 + 3e_3$$</li>
+<li><b>Lecture</b> : $x_A = 100$, $x_B = 300$, $z = 1900$. Coin <b>(100, 300)</b>.</li>
+</ol>
+
+<h3 id="z7">7 · Tour 3, et l'arrêt</h3>
+$$\begin{aligned} x_A &= 100 + 2e_3 - e_2\\ x_B &= 300 - e_3\\ e_1 &= 300 + 2e_2 - 3e_3\\ \hline z &= 1900 - 4e_2 + 3e_3 \end{aligned}$$
+<ol class="demo">
+<li><b>Qui entre ?</b> $+3$ devant $e_3$ : <b>$e_3$ entre</b>.
+<div class="box intu"><span class="t">Que veut dire « augmenter $e_3$ » ?</span>Ne plus utiliser tout le sucre. Une unité de $e_3$, c'est $x_B$ qui baisse de 1 ($x_B = 300 - e_3$) et $x_A$ qui monte de 2 ($x_A = 100 + 2e_3 - e_2$) : on perd 5 € de B et on gagne 2 × 4 = 8 € de A. Bilan : <b>+3 €</b>. Le simplexe a trouvé tout seul qu'il valait mieux échanger du B contre du A.</div></li>
+<li><b>Qui sort ?</b> On augmente $e_3$ (avec $e_2 = 0$) :
+<ul><li>$e_1 = 300 - 3e_3 \ge 0$, donc $e_3 \le 100$ ← la plus petite ;</li>
+<li>$x_B = 300 - e_3 \ge 0$, donc $e_3 \le 300$ ;</li>
+<li>$x_A = 100 + 2e_3$ ne fait qu'augmenter : aucune limite (coefficient positif).</li></ul>
+Les fraises s'épuisent : <b>$e_1$ sort</b>.</li>
+<li><b>Pivot.</b> Ligne de $e_1$ : $e_3 = 100 + \tfrac23 e_2 - \tfrac13 e_1$. On remplace :
+$$x_A = 300 + \tfrac13 e_2 - \tfrac23 e_1 \qquad x_B = 200 - \tfrac23 e_2 + \tfrac13 e_1$$
+$$z = 1900 - 4e_2 + 3\left(100 + \tfrac23 e_2 - \tfrac13 e_1\right) = 2200 - e_1 - 2e_2$$</li>
+<li><b>Lecture</b> : $x_A = 300$, $x_B = 200$, $e_3 = 100$ (il reste 100 de sucre), <b>$z = 2200$</b>. Coin (300, 200).</li>
+</ol>
+<div class="box ret"><span class="t">Pourquoi on s'arrête : $z = 2200 - e_1 - 2e_2$</span>
+Tous les coefficients sont <b>négatifs</b>. Les seules variables qu'on pourrait augmenter ($e_1$ et $e_2$, qui valent 0) feraient <b>baisser</b> $z$ : garder des fraises ou du lait en stock ne rapporte rien et fait produire moins. Aucun coin voisin n'est meilleur : <b>c'est l'optimum</b>.
+<br><span class="petit">Bonus pour la suite : $-1$ et $-2$ disent qu'une unité de fraise vaut 1 € et une unité de lait 2 € pour la laiterie (le sucre, qui reste, vaut 0). Ce sont les <b>coûts marginaux</b>, et le <b>dual</b> calcule exactement ces prix.</span></div>
+
+<h3 id="z8">8 · Le même calcul, rangé en tableau (le format de l'examen)</h3>
+<p>Écrire les dictionnaires est long. Le <b>tableau</b> range les mêmes nombres en grille. Chaque contrainte est écrite « tout à gauche » : $2x_A + x_B + e_1 = 800$.</p>
+<table>
+<tr><th>Dans le tableau</th><th>Ce que c'est</th></tr>
+<tr><td>une ligne</td><td>une contrainte ; son étiquette = sa variable de base</td></tr>
+<tr><td>dernière colonne</td><td>la valeur des variables de base (le coin où l'on est)</td></tr>
+<tr><td>dernière ligne</td><td>ce que rapporte chaque variable (les coefficients de $z$)</td></tr>
+<tr><td>case en bas à droite</td><td>$-z$</td></tr>
+</table>
+<div class="tabs"><div>
+<table class="tab">
+<tr><th></th><th>x<sub>A</sub></th><th>x<sub>B</sub></th><th>e₁</th><th>e₂</th><th>e₃</th><th class="b"></th><td class="op"></td></tr>
+<tr><th>e₁</th><td>2</td><td class="col">1</td><td>1</td><td>0</td><td>0</td><td class="b">800</td><td class="op">800/1 = 800</td></tr>
+<tr><th>e₂</th><td>1</td><td class="col">2</td><td>0</td><td>1</td><td>0</td><td class="b">700</td><td class="op">700/2 = 350</td></tr>
+<tr><th>e₃</th><td>0</td><td class="pv">1</td><td>0</td><td>0</td><td>1</td><td class="b">300</td><td class="op">300/1 = 300 ← min</td></tr>
+<tr class="z"><th>z</th><td>4</td><td class="col">5</td><td>0</td><td>0</td><td>0</td><td class="b">0</td><td class="op"></td></tr>
+</table>
+<p class="leg">Coin (0, 0). Plus grand nombre positif en bas : 5 → colonne $x_B$. Plus petit rapport → ligne $e_3$. Pivot = 1.</p>
+</div><div>
+<table class="tab">
+<tr><th></th><th>x<sub>A</sub></th><th>x<sub>B</sub></th><th>e₁</th><th>e₂</th><th>e₃</th><th class="b"></th><td class="op"></td></tr>
+<tr><th>e₁</th><td class="col">2</td><td>0</td><td>1</td><td>0</td><td>−1</td><td class="b">500</td><td class="op">L₁ − L₃ · 500/2 = 250</td></tr>
+<tr><th>e₂</th><td class="pv">1</td><td>0</td><td>0</td><td>1</td><td>−2</td><td class="b">100</td><td class="op">L₂ − 2L₃ · 100/1 = 100 ← min</td></tr>
+<tr><th>x<sub>B</sub></th><td class="col">0</td><td>1</td><td>0</td><td>0</td><td>1</td><td class="b">300</td><td class="op">(÷1) · 0 : pas de rapport</td></tr>
+<tr class="z"><th>z</th><td class="col">4</td><td>0</td><td>0</td><td>0</td><td>−5</td><td class="b">−1500</td><td class="op">L₄ − 5L₃</td></tr>
+</table>
+<p class="leg">Coin (0, 300), $z = 1500$. 4 > 0 → colonne $x_A$. Plus petit rapport → ligne $e_2$. Pivot = 1.</p>
+</div><div>
+<table class="tab">
+<tr><th></th><th>x<sub>A</sub></th><th>x<sub>B</sub></th><th>e₁</th><th>e₂</th><th>e₃</th><th class="b"></th><td class="op"></td></tr>
+<tr><th>e₁</th><td>0</td><td>0</td><td>1</td><td>−2</td><td class="pv">3</td><td class="b">300</td><td class="op">L₁ − 2L₂ · 300/3 = 100 ← min</td></tr>
+<tr><th>x<sub>A</sub></th><td>1</td><td>0</td><td>0</td><td>1</td><td class="col">−2</td><td class="b">100</td><td class="op">· −2 : pas de rapport</td></tr>
+<tr><th>x<sub>B</sub></th><td>0</td><td>1</td><td>0</td><td>0</td><td class="col">1</td><td class="b">300</td><td class="op">300/1 = 300</td></tr>
+<tr class="z"><th>z</th><td>0</td><td>0</td><td>0</td><td>−4</td><td class="col">3</td><td class="b">−1900</td><td class="op">L₄ − 4L₂</td></tr>
+</table>
+<p class="leg">Coin (100, 300), $z = 1900$. 3 > 0 → colonne $e_3$. Plus petit rapport (sur les nombres positifs) → ligne $e_1$. Pivot = 3.</p>
+</div><div>
+<table class="tab">
+<tr><th></th><th>x<sub>A</sub></th><th>x<sub>B</sub></th><th>e₁</th><th>e₂</th><th>e₃</th><th class="b"></th><td class="op"></td></tr>
+<tr><th>e₃</th><td>0</td><td>0</td><td>1/3</td><td>−2/3</td><td>1</td><td class="b">100</td><td class="op">L₁ ÷ 3</td></tr>
+<tr><th>x<sub>A</sub></th><td>1</td><td>0</td><td>2/3</td><td>−1/3</td><td>0</td><td class="b">300</td><td class="op">L₂ + 2L₁</td></tr>
+<tr><th>x<sub>B</sub></th><td>0</td><td>1</td><td>−1/3</td><td>2/3</td><td>0</td><td class="b">200</td><td class="op">L₃ − L₁</td></tr>
+<tr class="z"><th>z</th><td>0</td><td>0</td><td>−1</td><td>−2</td><td>0</td><td class="b">−2200</td><td class="op">L₄ − 3L₁</td></tr>
+</table>
+<p class="leg">Plus aucun nombre positif en bas : <b>optimal</b>. $x_A = 300$, $x_B = 200$, $e_3 = 100$ ; case $-2200$ ⇒ $z = 2200$.</p>
+</div></div>
+<div class="box intu"><span class="t">Le lien avec le dictionnaire</span>
+Ce sont les mêmes nombres. La dernière ligne est la ligne $z$ du dictionnaire avec les <b>mêmes signes</b> ($-1$, $-2$ ↔ $z = 2200 - e_1 - 2e_2$). Dans les autres lignes, les signes sont <b>inversés</b>, car on a tout passé à gauche : la ligne $x_A$, $x_A + \tfrac23 e_1 - \tfrac13 e_2 = 300$, c'est $x_A = 300 - \tfrac23 e_1 + \tfrac13 e_2$. Dans le tableau, on fait les opérations sur les lignes ($L_1 \leftarrow L_1 - 2L_2$…) au lieu de remplacer à la main. Le résultat est le même.</div>
+<div class="box piege"><span class="t">Ce qu'il faut voir dans le tableau</span>
+<ul>
+<li>Le rapport se calcule <b>seulement</b> quand le nombre de la colonne est <b>strictement positif</b>. Au 3e tableau, la ligne $x_A$ a $-2$ : augmenter $e_3$ fait monter $x_A$, donc elle ne bloque rien (exactement « aucune limite » du tour 3).</li>
+<li>Normaliser = diviser la ligne du pivot par le pivot, pour avoir un 1. Éliminer = faire des 0 au-dessus et en dessous du 1, <b>ligne z comprise</b>.</li>
+<li>La colonne d'une variable de base contient toujours un 1 et des 0. C'est une bonne vérification.</li>
+</ul></div>
+
+<h3 id="z9">9 · La recette, et pourquoi elle marche</h3>
+<table>
+<tr><th>Étape</th><th>Ce qu'on fait</th><th>Pourquoi</th></tr>
+<tr><td>Départ</td><td>ajouter un écart par contrainte ; tableau initial</td><td>l'origine est un coin, et on connaît tout de suite les valeurs (les stocks)</td></tr>
+<tr><td>Arrêt ?</td><td>tous les nombres de la dernière ligne $\le 0$ → fini</td><td>augmenter n'importe quelle variable ferait baisser $z$</td></tr>
+<tr><td>Qui entre</td><td>le plus grand nombre positif de la dernière ligne</td><td>c'est la variable qui rapporte le plus par unité</td></tr>
+<tr><td>Qui sort</td><td>plus petit (dernière colonne ÷ nombre positif de la colonne)</td><td>c'est la ressource épuisée en premier ; aller plus loin sortirait de la région</td></tr>
+<tr><td>Pivot</td><td>diviser la ligne du pivot ; faire des 0 dans la colonne, ligne z comprise</td><td>réécrire le problème vu depuis le nouveau coin</td></tr>
+<tr><td>Lire</td><td>dernière colonne = variables de base ; hors-base = 0 ; $z$ = −(case en bas à droite)</td><td>c'est la photo du coin</td></tr>
+</table>
+<p>Le gain ne baisse jamais d'un coin au suivant, et il n'y a qu'un nombre fini de coins : la méthode finit par s'arrêter sur le meilleur.</p>
+<div class="box piege"><span class="t">Les deux cas spéciaux</span>
+<ul>
+<li><b>Aucun nombre positif dans la colonne qui entre</b> : rien ne bloque, on peut augmenter à l'infini. Le problème est <b>non borné</b> ($z \to +\infty$).</li>
+<li><b>Un stock négatif au départ</b> (contrainte $\ge$, par exemple « produire au moins 7 ») : l'origine n'est pas dans la région, on ne peut pas partir de là. C'est la <b>méthode des deux phases</b> (<a href="fiche.html#m3">fiche, méthode 3</a>).</li>
+</ul></div>
+
+<h3 id="z10">10 · À toi</h3>
+<h4>Questions rapides</h4>
+<ol>
+<li>La dernière ligne d'un tableau est $(0,\ -2,\ 3,\ 0,\ 0 \mid -10)$. Est-ce optimal ? Sinon, quelle colonne entre ? Combien vaut $z$ ?</li>
+<li>La colonne qui entre contient $(2,\ -1,\ 4)$ et la dernière colonne $(6,\ 5,\ 20)$. Quelle ligne sort ?</li>
+<li>Toute la colonne qui entre est $\le 0$. Que conclure ?</li>
+</ol>
+<details><summary>Réponses</summary>
+<ol>
+<li>Pas optimal : il reste un nombre positif (3). La 3e colonne entre. $z = 10$ (la case vaut $-z$).</li>
+<li>Rapports sur les nombres positifs seulement : $6/2 = 3$ et $20/4 = 5$ (on ignore le $-1$). Le plus petit est 3 : la 1re ligne sort.</li>
+<li>Rien ne limite la variable qui entre : le problème est non borné.</li>
+</ol></details>
+
+<h4>Exercice : l'exemple du cours, en tableau</h4>
+$$\max\ z = 5x_1 + 4x_2 + 3x_3 \quad \text{s.c.} \quad 2x_1 + 3x_2 + x_3 \le 5,\quad 4x_1 + x_2 + 2x_3 \le 11,\quad 3x_1 + 4x_2 + 2x_3 \le 8,\quad x \ge 0$$
+<p>Écarts $x_4, x_5, x_6$. Fais le tableau initial, puis les pivots jusqu'à l'optimum. Résultat attendu : $z = 13$.</p>
+<details><summary>Corrigé pas à pas</summary>
+<ol>
+<li>Tableau initial : lignes $(2, 3, 1, 1, 0, 0 \mid 5)$, $(4, 1, 2, 0, 1, 0 \mid 11)$, $(3, 4, 2, 0, 0, 1 \mid 8)$, ligne z $(5, 4, 3, 0, 0, 0 \mid 0)$.</li>
+<li>Entre $x_1$ (5). Rapports $5/2$, $11/4$, $8/3$ → $x_4$ sort, pivot 2. Après pivot, ligne z : $(0, -\tfrac72, \tfrac12, -\tfrac52, 0, 0 \mid -\tfrac{25}{2})$, donc $z = 12{,}5$.</li>
+<li>Entre $x_3$ ($\tfrac12$). Rapports : ligne $x_1$ $\tfrac{5/2}{1/2} = 5$ ; ligne $x_5$ coefficient 0, ignorée ; ligne $x_6$ $\tfrac{1/2}{1/2} = 1$ → $x_6$ sort, pivot $\tfrac12$.</li>
+<li>Ligne z finale : $(0, -3, 0, -1, 0, -1 \mid -13)$. Tout est $\le 0$ : optimal. $x_1 = 2$, $x_3 = 1$, $x_5 = 1$, les autres 0, <b>$z = 13$</b>.</li>
+</ol>
+Les tableaux complets sont dans la <a href="fiche.html#m1">fiche, méthode 1</a>.</details>
+</main>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.body, {
+    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+    ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
+</script>
+</body>
+</html>

@@ -1,868 +1,1148 @@
-/* Monde 4 · Tests d'adéquation — cours 4 : niveaux 1 à 3.
-   Source : session6.ipynb (S6) : 1. présentation des trois tests, 2. influence du nombre de classes, 3. khi-deux
-   d'adéquation (le dé), 4. Kolmogorov–Smirnov (100 tirages 𝒩(0, 1)), 5. Shapiro–Wilk (échantillons normal et
-   exponentiel), 6. synthèse, 7. questions de révision. Page de cours : projet campus, cours/04-tests-adequation.md.
-   Chaque sortie R affichée a été exécutée avec R 4.6.1 et les mêmes set.seed que le notebook : identique au notebook.
-   Écart relevé : avec breaks = 5 et 10, hist() dessine 4 et 8 classes (R arrondit à des bornes rondes) alors que les
-   titres du notebook annoncent 5 et 10 intervalles ; signalé à l'étape « Combien de classes ? » du niveau 1. */
+/* Monde 4 · Le principe d'un test — décider entre deux hypothèses avec un risque mesuré, chaque calcul fait par R.
+   Version 2 de la matière (Dayan, 2026-12-07) : le jeu se suffit à lui-même (aucun renvoi aux supports) et tout passe par R.
+   Modèle suivi : m5-n2 (mondes/monde5.js) : écrans du cours où le code tourne, questions à menus, panneau « Ton script ».
+
+   Source (lecture seule) : APD_S5a_Tests_hypotheses_presentation_generale_SY02, parties 1 à 8 ; l'estimation d'un risque par
+   simulation sous H0 suit APD_S8_Tests_multiples (simulate_global_null, rbinom). Les faits viennent de l'ancienne version
+   (ancien/mondes/monde3.js et monde3-suite.js), revérifiés.
+   Niveaux : m4-n1 (S5a parties 1, 2, 4 : écoles, H0/H1, D1, quatre cas, α, β, puissance, choix de H0) ;
+   m4-n2 (parties 1 et 3 : statistique décisionnelle, région critique, threshold_for_alpha, risque réel) ;
+   m4-n3 (parties 1 et 4 : β, puissance, propriétés des risques, compute_power et sapply) ;
+   m4-n4 (partie 6 : p-valeur unilatérale et bilatérale, D1 si p < α, if ; le t* = 2,4814 de l'exemple t.test, sans t.test) ;
+   m4-n5 (parties 4, 5 et 8 : les cinq temps, HS / HC, familles de tests, exercice « Excès de sel »).
+   « La méthode en 7 étapes » de la v1 est fondue dans les niveaux (surtout m4-n5, les cinq temps).
+
+   Nombres vérifiés avec Rscript 4.6.1 (sorties de _r-verif.js --detail) :
+   écoles : alpha(k) = P(X >= k | p = 0,2) : 24 → 0,1891 ; 25 → 0,1314 ; 26 → 0,0875 ; 27 → 0,0558 ; 28 → 0,0342 ; 29 → 0,0200 ;
+   beta(28) = pbinom(27, 100, 0.3) = 0,2963662, puissance 0,7036338 ; beta(26) = 0,163, beta(29) = 0,377 ;
+   threshold_for_alpha(0.05) = 0,28, (0.10) = 0,26 ; set.seed(1) puis rbinom(10000, 100, 0.2) et (…, 0.3) :
+   mean(X0 >= 28) = 0,0356, mean(X1 < 28) = 0,2928 ; compute_power : 0,3230719 ; 0,4308216 ; 0,7036338 ; 0,9494082 ; 0,9997146 ;
+   p-valeur des écoles P(X >= 25 | H0) = 0,1313532 ; P(X <= 14 | H0) = 0,0804 ; bilatéral : 2 * pt(2.4814, 29, lower.tail = FALSE)
+   = 0,01913 ; t* = -1,9 : 0,0674. Sel : se = 0,1 ; s = qnorm(0.05, 1.80, 0.1) = 1,635515 ; p = pnorm(1.67, 1.80, 0.1) = 0,0968 ;
+   beta = 0,1240152 ; fabricant : s* = 1,684485, p* = 0,0668 ; seuil milieu 1,66 : alpha = beta = 0,0808 ; n = 34 : 0,0526, n = 35 : 0,0476.
+
+   Erreurs des supports (le jeu donne directement le contenu juste) : la cellule du risque beta affiche 0,377 au lieu de 0,296
+   (k <- ceiling(n*s) : 100*0.28 vaut 28,000000000000004 en machine, d'où 29 ; le piège est enseigné en m4-n3 avec round) ;
+   le seuil commun est écrit (m0 − m1)/2 au lieu de (m0 + m1)/2 (m4-n5, piège expliqué).
+
+   Progression (PROGRESSION-R.md) : vecteurs, résumés, calcul, indices, tables, simuler, proba, fonctions : acquis (déjà écrits).
+   hypothèses nouveau en m4-n1 ; seuil nouveau en m4-n2 ; puissance en m4-n3 ; p-valeur en m4-n4 ; test en m4-n5.
+   binomiale en rappel jusqu'à m4-n3 (acquise en m4-n4) ; si et boucles en rappel en m4-n2 (un menu par expression), acquis dès
+   m4-n3 ; sapply en rappel en m4-n3 ; normale et lois (pt) en rappel ; la statistique Z centrée réduite (m5-n1) n'est pas
+   utilisée : en m4-n5 la moyenne est lue directement sous sa loi, pnorm(m_obs, mean = m0, sd = sigma / sqrt(n)). */
 (() => {
 const { D, H } = JEU;
-const VIOLET = '#6d28d9', LILAS = '#a78bfa', ROUGE = '#b42318', VERT = '#157347', BLEU = '#2554c7', GRIS = '#55607a', ENCRE = '#1b2440';
-const vu = (r, k) => r.i > k || (r.i === k && r.repondu);
-const neuf = (r, k) => (r.i === k && r.repondu ? 'new' : '');
-const t = (x, y, s, o = '') => D.txt(x, y, s, o);
-const att = (taille, coul = ENCRE, gras = 700) => `font-size="${taille}" font-weight="${gras}" fill="${coul}"`;
+const BLEU = '#2554c7', VERT = '#157347', ROUGE = '#b42318', ROSE = '#e8836f', JAUNE = '#f59e0b', ENCRE = '#1b2440', GRIS = '#55607a', VIOLET = '#7c3aed';
+const BLEU_C = '#c9d8ff', VERT_C = '#a7dcbf';
+const MONO = D.MONO;
+const HALO = 'stroke="#fff" stroke-width="4" paint-order="stroke" stroke-linejoin="round"';
+const virg = (v, d = 3) => String(Math.round(v * 10 ** d) / 10 ** d).replace('.', ',').replace(/^-/, '−');
+const tx = (x, y, s, { t = 15, c = ENCRE, g = 700, a = '' } = {}) => D.txt(x, y, s, `font-size="${t}" font-weight="${g}" fill="${c}" ${a}`);
+const nb = v => v != null && Number.isFinite(v);
 
-/* --- console R avec des zones cliquables sur des morceaux de ligne : zones = [[ligne, début, fin, clé], …] --- */
-const CW = 8.4; // largeur d'un caractère de la console (14 px, chasse fixe)
-async function consoleR(S, cfg, anim, zones = [], allume = []) {
-  await APD.taper(S, cfg, anim);
-  if (!zones.length) return;
-  const { x = 40, y = 30 } = cfg;
-  S.dessine(`<g>${zones.map(([l, a, b, k]) => { const on = allume.includes(k);
-    return `<g data-k="${k}"><rect class="cadre" x="${(x + 14 + a * CW - 6).toFixed(1)}" y="${y + 50 + l * 21 - 16}" width="${((b - a) * CW + 12).toFixed(1)}" height="22" rx="5" fill="#ffd84d" fill-opacity="${on ? 0.45 : 0.001}" stroke="${on ? '#b45309' : 'none'}" stroke-width="2"/></g>`; }).join('')}</g>`);
-}
-/* étiquette avec un trait vers un point de la scène */
-const etiquette = (x1, y1, x2, y2, s, c = VIOLET) => { const l = x1 + s.replace(/<[^>]+>/g, '').length * 8.2 + 6;
-  return `<g><path d="M${l} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="2"/><circle cx="${x2}" cy="${y2}" r="3.5" fill="${c}"/>${t(x1, y1 + 5, s, `${att(14, c, 800)} text-anchor="start"`)}</g>`; };
-
-/* --- les trois tests du cours, en cartes --- */
-const CARTES = [
-  ['c-khi', 'Khi-deux', ['effectifs par classe :', 'observés contre théoriques'], 'chisq.test'],
-  ['c-ks', 'Kolmogorov–Smirnov', ['fonctions de répartition :', 'empirique contre théorique'], 'ks.test'],
-  ['c-sw', 'Shapiro–Wilk', ['spécifique à', 'la loi normale'], 'shapiro.test']
-];
-function icone(k) {
-  if (k === 'c-khi') return `<path d="M-100 42H100" stroke="${GRIS}" stroke-width="2"/>` + [50, 72, 40, 62, 46].map((h, i) =>
-    `<rect x="${-96 + i * 39}" y="${42 - h}" width="16" height="${h}" fill="${LILAS}" stroke="${VIOLET}" stroke-width="1.5"/><rect x="${-79 + i * 39}" y="-12" width="16" height="54" fill="none" stroke="${GRIS}" stroke-width="1.5" stroke-dasharray="4 3"/>`).join('');
-  if (k === 'c-ks') return `<path d="M-100 42H100" stroke="${GRIS}" stroke-width="2"/><path d="M-98 40C-40 38 -20 -52 98 -56" fill="none" stroke="${BLEU}" stroke-width="3"/><path d="M-98 42H-66V28H-44V6H-24V-14H6V-30H36V-46H66V-56H98" fill="none" stroke="${VIOLET}" stroke-width="2.5"/>`;
-  return `<path d="M-100 42H100" stroke="${GRIS}" stroke-width="2"/><path d="M-98 40C-46 38 -30 -56 0 -56S46 38 98 40Z" fill="#ede9fe" stroke="${VIOLET}" stroke-width="3"/>`;
-}
-function cartes(S, o = {}) {
-  let h = '';
-  CARTES.forEach(([k, titre, lignes, f], j) => {
-    const x = 40 + j * 280, y = 36, on = o.hl === k;
-    h += `<g data-k="${k}">${on ? `<rect x="${x - 7}" y="${y - 7}" width="274" height="342" rx="24" fill="#ffd84d" opacity=".7"/>` : ''}`
-      + `<rect class="cadre" x="${x}" y="${y}" width="260" height="328" rx="18" fill="#fff" stroke="${VIOLET}" stroke-width="2.5"/>`
-      + t(x + 130, y + 40, titre, att(19, VIOLET, 800)) + `<g transform="translate(${x + 130} ${y + 140})">${icone(k)}</g>`
-      + lignes.map((l, i) => t(x + 130, y + 236 + i * 24, l, att(15, ENCRE, i ? 600 : 700))).join('')
-      + (o.r ? t(x + 130, y + 302, f, `font-size="15" font-weight="700" fill="${GRIS}" ${D.MONO}`) : '') + '</g>';
-  });
-  return S.dessine(`<g>${h}</g>`);
+/* encadré de texte dans une scène : lignes = [[texte, couleur?], …] */
+function boite(x, y, w, lignes, { bord = ENCRE, fond = '#fff', t = 15, mono = false } = {}) {
+  const hh = 14 + lignes.length * (t + 9);
+  return `<g><rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="12" fill="${fond}" stroke="${bord}" stroke-width="2.2"/>`
+    + lignes.map(([s, c], i) => tx(x + w / 2, y + (i + 1) * (t + 9), s, { t, c: c || ENCRE, a: mono ? MONO : '' })).join('') + '</g>';
 }
 
-/* =====================================================================
-   Niveau 1 · Le khi-deux d'adéquation — test d'adéquation, trois tests, nombre de classes, H0 sur des classes,
-   effectifs observés et théoriques, statistique E, loi χ² à k − 1 (k − 1 − c) ddl, région critique (qchisq),
-   chisq.test et sa sortie, conditions d'utilisation, règle de Sturges, conclusion, pièges.
-   S6, parties 1 à 3. Le dé : ni = 18 15 17 20 14 16, n = 100, pi = 1/6 ; E = 1,4, ddl = 5, seuil 11,0705,
-   p-valeur 0,9243 (R 4.6.1, identique au notebook).
-   ===================================================================== */
-const NI = [18, 15, 17, 20, 14, 16], NPI = 100 / 6;
-const CONTRIB = NI.map(n => (n - NPI) ** 2 / NPI);                    // géométrie seulement
-const CLAB = ['0,107', '0,167', '0,007', '0,667', '0,427', '0,027'];   // R : (ni - 100/6)^2 / (100/6)
-const PCOUL = ['#c4b5fd', '#a78bfa', '#ddd6fe', '#6d28d9', '#8b5cf6', '#ede9fe'];
-const BX = i => 110 + i * 78;
-
-/* les effectifs du dé : observés (pleins), théoriques (pointillés), écarts (traits) */
-function barres(S, o = {}) {
-  const f = o.fois || 1, base = 330, haut = 240, ymax = 22 * f, Y = v => base - v / ymax * haut;
-  let h = `<path d="M62 ${base}H582" stroke="${GRIS}" stroke-width="2"/><path d="M62 ${base}V${base - haut - 6}" stroke="${GRIS}" stroke-width="2"/>`
-    + [0, 5, 10, 15, 20].map(g => `<path d="M62 ${Y(g * f)}h-6" stroke="${GRIS}" stroke-width="2"/>` + t(52, Y(g * f) + 5, String(g * f), 'font-size="13" fill="#55607a" text-anchor="end"')).join('')
-    + t(68, base - haut - 14, f === 1 ? 'effectif (sur 100 lancers)' : 'effectif (sur 1 000 lancers)', 'font-size="13" font-weight="700" fill="#55607a" text-anchor="start"');
-  NI.forEach((n, i) => {
-    const v = n * f, cx = BX(i), w = o.theo ? 30 : 40, xo = o.theo ? cx - 32 : cx - 20, yo = Y(v), ye = Y(NPI * f);
-    let g = '';
-    if (o.hl === i) g += `<rect x="${cx - 38}" y="${(Math.min(yo, ye) - 30).toFixed(1)}" width="76" height="${(base - Math.min(yo, ye) + 54).toFixed(1)}" rx="12" fill="#ffd84d" opacity=".6"/>`;
-    g += `<rect class="cadre" x="${xo}" y="${yo.toFixed(1)}" width="${w}" height="${(base - yo).toFixed(1)}" rx="3" fill="${LILAS}" stroke="${VIOLET}" stroke-width="2"/>`
-      + t(xo + w / 2, yo - 8, String(v), att(14, VIOLET, 800));
-    if (o.theo) g += `<rect x="${cx + 2}" y="${ye.toFixed(1)}" width="30" height="${(base - ye).toFixed(1)}" rx="3" fill="#fff" fill-opacity=".7" stroke="${GRIS}" stroke-width="2" stroke-dasharray="5 4"/>`;
-    if (o.ecarts) g += `<path d="M${cx} ${yo.toFixed(1)}V${ye.toFixed(1)}" stroke="${n > NPI ? ROUGE : BLEU}" stroke-width="4" stroke-linecap="round"/>`;
-    g += t(cx, base + 22, `face ${i + 1}`, att(14));
-    h += `<g data-k="f${i + 1}">${g}</g>`;
-  });
-  if (o.theo) h += `<rect x="250" y="30" width="16" height="16" rx="2" fill="${LILAS}" stroke="${VIOLET}" stroke-width="1.5"/>` + t(272, 43, 'observé', `${att(14)} text-anchor="start"`)
-    + `<rect x="350" y="30" width="16" height="16" rx="2" fill="#fff" stroke="${GRIS}" stroke-width="1.5" stroke-dasharray="4 3"/>` + t(372, 43, `théorique : ${f === 1 ? '16,67' : '166,67'}`, `${att(14)} text-anchor="start"`);
-  return S.dessine(`<g>${h}</g>`);
-}
-/* la pile des parts (ni − n pi)² / (n pi) qui forment E */
-function pile(S, n = 6, o = {}) {
-  const x = 640, w = 58, base = 330, f = o.fois || 1, k = 150 / f;
-  let h = `<path d="M${x - 10} ${base}H${x + w + 10}" stroke="${GRIS}" stroke-width="2"/>`, y = base;
-  for (let i = 0; i < n; i++) { const hh = CONTRIB[i] * f * k; y -= hh; h += `<rect x="${x}" y="${y.toFixed(1)}" width="${w}" height="${hh.toFixed(1)}" fill="${PCOUL[i]}" stroke="${VIOLET}" stroke-width="1"/>`; }
-  if (n === 6) h += t(x + w / 2, y - 12, f === 1 ? 'E = 1,4' : 'E = 14', att(20, f === 1 ? VIOLET : ROUGE, 800));
-  h += t(x + w / 2, base + 22, 'E', att(15, ENCRE, 800)) + t(800, 92, f === 1 ? 'les parts de E' : 'mêmes proportions,', att(14, GRIS));
-  if (f === 1) h += NI.map((_, i) => `<rect x="728" y="${110 + i * 30}" width="14" height="14" fill="${PCOUL[i]}" stroke="${VIOLET}"/>`
-    + t(748, 122 + i * 30, `face ${i + 1} : ${i < n ? CLAB[i] : '…'}`, `font-size="14" font-weight="${o.hl === i ? 800 : 600}" fill="${ENCRE}" text-anchor="start"`)).join('');
-  else h += t(800, 114, '10 fois plus de lancers :', att(14, GRIS)) + t(800, 150, 'E 10 fois plus grand', att(15, ROUGE, 800));
-  return S.dessine(`<g>${h}</g>`);
-}
-async function pileAnimee(S, anim, o = {}) {
-  if (!anim) return pile(S, 6, o);
-  for (let n = 1; n <= 6; n++) { const g = pile(S, n, o); if (n < 6) { await S.pause(420); g.remove(); } }
-}
-/* le dé de la mission */
-const DE = `<rect x="-52" y="-52" width="104" height="104" rx="18" fill="#fff" stroke="${ENCRE}" stroke-width="4"/>`
-  + [[-24, -24], [24, -24], [-24, 24], [24, 24]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="${VIOLET}"/>`).join('');
-
-/* --- histogrammes de l'échantillon n = 25 (S6, partie 2) : bornes et densités données par hist() dans R --- */
-const HIST = [
-  { k: 5, br: [-2, -1, 0, 1, 2], d: [0.24, 0.4, 0.24, 0.12] },
-  { k: 10, br: [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2], d: [0.24, 0.24, 0.48, 0.32, 0.24, 0.24, 0.16, 0.08] },
-  { k: 20, br: Array.from({ length: 21 }, (_, i) => -2 + i * 0.2), d: [0.4, 0, 0.4, 0.2, 0.2, 0.2, 0.6, 0.4, 0.2, 0.6, 0.2, 0.4, 0, 0.4, 0.2, 0, 0.2, 0.2, 0, 0.2] }
-];
-function histos(S) {
-  let h = '';
-  HIST.forEach((o, j) => {
-    const R = APD.repere({ x: 36 + j * 292, y: 92, w: 250, h: 216, de: -4, a: 4, ymax: 0.62, grad: [-4, -2, 0, 2, 4] });
-    h += R.svg + o.d.map((d, c) => { const x1 = R.X(o.br[c]), x2 = R.X(o.br[c + 1]), y = R.Y(d);
-      return `<rect x="${x1.toFixed(1)}" y="${y.toFixed(1)}" width="${(x2 - x1).toFixed(1)}" height="${(R.base - y).toFixed(1)}" fill="${LILAS}" stroke="${VIOLET}" stroke-width="1.5"/>`; }).join('')
-      + R.courbe(x => APD.loi.dnorm(x), { couleur: ENCRE, ep: 2.5 })
-      + t(R.X(0), 40, `breaks = ${o.k}`, `${att(16, VIOLET, 800)} ${D.MONO}`) + t(R.X(0), 63, `${o.d.length} classes dessinées`, att(14, GRIS));
-  });
-  return S.dessine(`<g>${h}</g>`);
+/* panneau « Ton script » : LIGNES = [[étape, 'ligne'], …] (étape −1 : déjà connu) ; CHAMPS = [[étape, nom, valeur], …] */
+function fabriqueScript(LIGNES, CHAMPS, titre, sous) {
+  return r => {
+    const fait = k => k < 0 || r.i > k || (r.i === k && r.repondu);
+    const lignes = LIGNES.filter(([k]) => fait(k)).map(([, l]) => l);
+    const neuves = LIGNES.filter(([k]) => k >= 0 && r.i === k && r.repondu).length;
+    const ch = CHAMPS.filter(([k]) => fait(k)).map(([k, n, v]) => H.champ(n, v, k >= 0 && r.i === k && r.repondu ? 'new' : ''));
+    return H.code(lignes, neuves ? lignes.length - 1 : -1) + H.env('data', titre, sous, ch.join(''));
+  };
 }
 
-/* --- la loi χ² à 5 ddl, sa région critique, E et la p-valeur --- */
-const chi5 = x => APD.loi.dchisq(x, 5);
-const SEUIL = 11.0705;
-const RC = APD.repere({ x: 70, y: 40, w: 760, h: 250, de: 0, a: 20, ymax: 0.2, grad: [0, 5, 10, 15, 20], titre: 'valeur de E' });
-const RCm = APD.repere({ x: 200, y: 222, w: 500, h: 112, de: 0, a: 20, ymax: 0.2, grad: [0, 5, 10, 15, 20] });
-const RCp = APD.repere({ x: 600, y: 74, w: 270, h: 150, de: 0, a: 20, ymax: 0.2, grad: [0, 10, 20] });
-async function chi(S, o = {}) {
-  const R = o.taille === 'p' ? RCp : o.taille === 'm' ? RCm : RC;
-  const top = o.taille === 'p' ? 74 : o.taille === 'm' ? 222 : 40, hh = o.taille === 'p' ? 150 : o.taille === 'm' ? 112 : 250;
-  let h = R.svg;
-  if (o.zones) h += `<g data-k="nonrc"><rect class="cadre" x="${R.X(0)}" y="${top}" width="${(R.X(SEUIL) - R.X(0)).toFixed(1)}" height="${hh}" fill="${VERT}" fill-opacity=".07" stroke="none"/>${t((R.X(0) + R.X(SEUIL)) / 2, top + 24, 'on conserve H₀', att(15, VERT, 800))}</g>`
-    + `<g data-k="rc"><rect class="cadre" x="${R.X(SEUIL).toFixed(1)}" y="${top}" width="${(R.X(20) - R.X(SEUIL)).toFixed(1)}" height="${hh}" fill="${ROUGE}" fill-opacity=".06" stroke="none"/>${R.aire(chi5, SEUIL, 20, { couleur: ROUGE, opacite: 0.5 })}${t((R.X(SEUIL) + R.X(20)) / 2, top + 24, 'région critique', att(15, ROUGE, 800))}</g>`;
-  if (o.pval) h += R.aire(chi5, 1.4, 20, { couleur: VIOLET, opacite: 0.28 });
-  h += R.courbe(chi5, { couleur: ENCRE, ep: o.taille ? 2.5 : 3 });
-  if (o.loi) h += t(R.X(o.taille ? 9.5 : 7), R.Y(o.taille ? 0.12 : 0.105), 'loi χ² à 5 ddl', att(o.taille ? 14 : 16, ENCRE, 800));
-  if (o.pval) h += t(R.X(o.taille ? 9 : 4.3), R.Y(o.taille ? 0.06 : 0.035), 'p-valeur = 0,9243', att(o.taille ? 13 : 16, VIOLET, 800));
-  if (o.seuil) h += R.marque(SEUIL, { label: o.taille ? '11,07' : 'seuil : 11,07', couleur: ROUGE, haut: hh * (o.taille ? 0.55 : 0.45), taille: o.taille ? 12 : 14 });
-  const gb = S.dessine(`<g>${h}</g>`);
-  if (!o.E) return gb;
-  const m = S.dessine(R.marque(1.4, { label: 'E = 1,4', couleur: VIOLET, haut: hh * 0.84, pointille: false, ep: 3, taille: o.taille ? 12 : 15 }));
-  if (o.anim) { const dx = R.X(0) - R.X(1.4); await S.tween(900, k => m.setAttribute('transform', `translate(${(dx * (1 - k)).toFixed(1)} 0)`)); }
-  return gb;
-}
-
-/* --- cases d'effectifs : les degrés de liberté --- */
-const CADENAS = '<rect x="-8" y="-2" width="16" height="12" rx="2" fill="#55607a"/><path d="M-5 -2v-4a5 5 0 0 1 10 0v4" fill="none" stroke="#55607a" stroke-width="2.5"/>';
-function cases(S, o) {
-  const n = o.vals.length, w = 80, gap = 14, x0 = 450 - (n * w + (n - 1) * gap) / 2, y = o.y ?? 50;
-  let h = '';
-  o.vals.forEach((v, i) => {
-    const b = o.bloque?.[i], x = x0 + i * (w + gap);
-    h += `<rect x="${x}" y="${y}" width="${w}" height="62" rx="12" fill="${b ? '#f1f5f9' : '#ede9fe'}" stroke="${b ? GRIS : VIOLET}" stroke-width="2.5" ${b ? 'stroke-dasharray="6 4"' : ''}/>`
-      + t(x + w / 2, y + 39, v, att(18, b ? GRIS : VIOLET, 800))
-      + (b ? `<g transform="translate(${x + w - 13} ${y + 13})">${CADENAS}</g>` + b.map((l, j) => t(x + w / 2, y + 84 + j * 16, l, att(12.5, GRIS))).join('') : '');
-  });
-  h += t(450, y + (o.bilanY ?? 140), o.bilan, att(18, ENCRE, 800));
-  return S.dessine(`<g>${h}</g>`);
-}
-
-/* --- les conditions d'utilisation --- */
-const CHECK = `<circle r="13" fill="${VERT}"/><path d="M-6 0l4 5 8-10" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`;
-function conditions(S, regroupe) {
-  const L = [['L\'effectif total est supérieur à 50', 'n = 100', true], ['Les effectifs théoriques n·pᵢ sont supérieurs à 5', '16,67 pour chaque face', true],
-    ['Sinon : regrouper des classes voisines', 'inutile pour le dé', false], ['Nombre de classes : règle de Sturges', 'k ≈ log₂(n) + 1', false]];
-  let h = `<rect x="50" y="22" width="800" height="${regroupe ? 250 : 300}" rx="18" fill="#fff" stroke="#d6deee" stroke-width="2"/>` + t(450, 56, 'Le dé remplit-il les conditions du khi-deux ?', att(18, VIOLET, 800));
-  L.forEach(([c, v, ok], i) => {
-    const y = 100 + i * 46;
-    h += (ok ? `<g transform="translate(90 ${y - 5})">${CHECK}</g>` : `<circle cx="90" cy="${y - 5}" r="6" fill="${GRIS}"/>`)
-      + t(116, y, c, `${att(16)} text-anchor="start"`) + t(820, y, v, `font-size="15" font-weight="700" fill="${ok ? VERT : GRIS}" text-anchor="end"`);
-  });
-  if (regroupe) {
-    const boite = (x, w, s, c, f) => `<rect x="${x}" y="300" width="${w}" height="52" rx="10" fill="${f}" stroke="${c}" stroke-width="2.5"/>` + t(x + w / 2, 331, s, att(14, c, 800));
-    h += boite(120, 150, 'classe rare : n·pᵢ &lt; 5', ROUGE, '#fdebea') + boite(286, 120, 'classe voisine', VIOLET, '#ede9fe')
-      + D.fleche(430, 326, 520, 326, { couleur: ENCRE }) + boite(540, 230, 'une seule classe : n·pᵢ &gt; 5', VERT, '#e3f6ec');
+/* ---------- loi binomiale du nombre X d'écoles concernées sur 100 (barres, pour DESSINER ; les nombres viennent de R) ---------- */
+const RB = APD.repere({ x: 60, y: 62, w: 780, h: 250, de: 5.5, a: 42.5, ymax: 0.11, grad: [10, 15, 20, 25, 30, 35, 40], titre: 'X : écoles concernées sur 100' });
+const LB = 780 / 37 * 0.82;
+const B = (j, p) => APD.loi.dbinom(j, 100, p);
+/* une série de barres, avec l'axe (sauf place 2) ; coul(j) → couleur ou [couleur, clé data-k] ; place : 0 pleine largeur, 1 moitié gauche, 2 moitié droite */
+function serie(p, coul, place = 0) {
+  const lw = place ? LB / 2 - 0.5 : LB, grp = {};
+  for (let j = 6; j <= 42; j++) {
+    const c = [].concat(coul(j)), x0 = RB.X(j) - LB / 2 + (place === 2 ? LB / 2 + 0.5 : 0), y0 = RB.Y(B(j, p));
+    (grp[c[1] || ''] ??= []).push(`<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${lw.toFixed(1)}" height="${(RB.base - y0).toFixed(1)}" fill="${c[0]}"/>`);
   }
-  return S.dessine(`<g>${h}</g>`);
+  return (place === 2 ? '' : RB.svg) + Object.entries(grp).map(([k, l]) => k ? `<g data-k="${k}">${l.join('')}</g>` : l.join('')).join('');
+}
+/* trait du seuil entre k − 1 et k */
+const traitSeuil = (k, label, c = ENCRE) => { const x = RB.X(k - 0.5); return `<path d="M${x.toFixed(1)} ${RB.base}V${RB.base - 268}" stroke="${c}" stroke-width="2.5" stroke-dasharray="7 5"/>` + tx(x, RB.base - 276, label, { t: 15, c }); };
+const marqueObs = (v, label, p = 0.2) => { const x = RB.X(v), y = RB.Y(B(v, p)) - 10; return `<path d="M${x.toFixed(1)} ${y}l-8 -14h16z" fill="${ENCRE}"/>` + tx(x, y - 20, label, { t: 14, a: HALO }); };
+const nomLoi = (p, c, j) => tx(RB.X(j), RB.Y(B(j, p)) - 12, `p = ${virg(p, 1)} : B(100 ; ${virg(p, 1)})`, { t: 14, c, a: HALO });
+/* =====================================================================
+   m4-n1 · Deux hypothèses, deux erreurs. Source : S5a, partie 1 (écoles : n = 100, p̂ = 0,25, H0 : p = 0,2, H1 : p = 0,3,
+   règle p̂ ≥ s ; code : n <- 100, p0 <- 0.2, p1 <- 0.3), partie 2 (H0, H1, D1, D̄1, tableau des quatre cas, α = P(D1 | H0),
+   β = P(D̄1 | H1), puissance, α fixé a priori), partie 4 (choix de H0).
+   Code : uniquement celui de la source (Dayan, 2026-12-08). La règle, α et β n'y ont pas de code à ce stade : ils sont
+   enseignés sur la scène et vérifiés par des QCM ; les valeurs exactes (seuil 28 : α = 0,0342, β = 0,2964, 1 − β = 0,7036 ;
+   seuil 26 : α = 0,0875, β = 0,1631) viennent de R (pbinom) et sont calculées par le joueur aux niveaux 2 et 3.
+   ===================================================================== */
+const PRELUDE1 = 'n <- 100\np0 <- 0.2\np1 <- 0.3';
+const EX1 = { a28: 0.0342, a26: 0.0875, b28: 0.2964, d28: 0.7036 };
+
+/* les 100 écoles de l'échantillon, dont 25 concernées (tirage fixe, pour que la scène soit toujours la même) */
+const CONCERNEES = (() => { const s = new Set(); let a = 7; while (s.size < 25) { a = (a * 21 + 11) % 100; s.add(a); } return s; })();
+const ECOLE = (c, fond) => `<path d="M-13 1L0 -10L13 1V12H-13Z" fill="${fond}" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"/><rect x="-3" y="4" width="6" height="8" fill="${c}" opacity=".55"/>`;
+async function ecoles(S, anim) {
+  let h = '';
+  for (let i = 0; i < 100; i++) h += `<g data-i="${i}" transform="translate(${74 + (i % 10) * 38} ${46 + Math.floor(i / 10) * 33})">${ECOLE('#7c89a8', '#fff')}</g>`;
+  const g = S.dessine(`<g>${h}</g>`);
+  const colorer = i => { g.querySelector(`[data-i="${i}"]`).innerHTML = ECOLE(BLEU, '#bfd3ff'); };
+  if (!anim) { CONCERNEES.forEach(colorer); return; }
+  for (const i of [...CONCERNEES].sort((a, b) => a - b)) { await S.pause(50); colorer(i); }
+}
+const resumeEcoles = () => `<g>${tx(665, 92, 'Échantillon : n = 100 écoles', { t: 19, g: 800 })}
+  <g transform="translate(560 140)">${ECOLE(BLEU, '#bfd3ff')}</g>${tx(584, 146, 'concernées : x_obs = 25', { t: 18, a: 'text-anchor="start"' })}
+  <g transform="translate(560 182)">${ECOLE('#7c89a8', '#fff')}</g>${tx(584, 188, 'non concernées : 75', { t: 18, c: GRIS, a: 'text-anchor="start"' })}
+  <rect x="500" y="232" width="330" height="70" rx="16" fill="#e9f0ff" stroke="${BLEU}" stroke-width="2.5"/>${tx(665, 276, 'p̂ = 25 / 100 = 0,25', { t: 21, c: BLEU, g: 800 })}
+  ${tx(665, 336, 'p, la vraie proportion : inconnue', { t: 16, c: GRIS })}</g>`;
+
+/* l'axe des proportions, avec les deux hypothèses */
+const RP = APD.repere({ x: 70, y: 70, w: 760, h: 200, de: 0.1, a: 0.4, ymax: 1, grad: [[0.1, '0,1'], [0.15, '0,15'], [0.2, '0,2'], [0.25, '0,25'], [0.3, '0,3'], [0.35, '0,35'], [0.4, '0,4']], titre: 'proportion p' });
+const drapeau = (v, t, c, k) => { const x = RP.X(v), b = RP.base; return `<g data-k="${k}"><path d="M${x} ${b}V${b - 168}" stroke="${c}" stroke-width="3"/><path d="M${x} ${b - 168}h112l-12 15 12 15h-112z" fill="${c}"/>${tx(x + 50, b - 147, t, { t: 15, c: '#fff', g: 800 })}</g>`; };
+function axeHyp(S, hyp) {
+  const x = RP.X(0.25), b = RP.base;
+  return S.dessine(`<g>${RP.svg}${hyp ? drapeau(0.2, 'H₀ : p = 0,2', VERT, 'h0') + drapeau(0.3, 'H₁ : p = 0,3', BLEU, 'h1') : drapeau(0.2, 'p = 0,2 ?', GRIS, 'h0') + drapeau(0.3, 'p = 0,3 ?', GRIS, 'h1')}`
+    + `<path d="M${x} ${b - 4}l-11 -20h22z" fill="${ENCRE}"/>${tx(x, b - 32, 'p̂ = 0,25', { t: 16, g: 800 })}</g>`);
 }
 
-/* --- console du khi-deux : la ligne 7 porte X-squared, df, p-value --- */
-const CONS_CHI = ['> ni <- c(18, 15, 17, 20, 14, 16)', '> pi <- rep(1/6, 6)', '> chisq.test(x = ni, p = pi)', '',
-  '    Chi-squared test for given probabilities', '', 'data:  ni', 'X-squared = 1.4, df = 5, p-value = 0.9243'];
-const Z_CHI = [[7, 0, 15, 'z-stat'], [7, 17, 23, 'z-df'], [7, 25, 41, 'z-p']];
-
-function dossier1(r) {
-  let d = H.champ('Expérience', 'un dé lancé n = 100 fois') + H.champ('Effectifs observés n<sub>i</sub>', '18 15 17 20 14 16');
-  if (vu(r, 4)) d += H.champ('Effectif théorique n p<sub>i</sub>', '100 × 1/6 = 16,67', neuf(r, 4));
-  let te = '';
-  if (vu(r, 3)) te += H.champ('H₀', 'p<sub>i</sub> = 1/6 pour chaque face', neuf(r, 3)) + H.champ('H₁', 'le dé n\'obéit pas à ce modèle', neuf(r, 3));
-  if (vu(r, 5)) te += H.champ('Statistique', 'E = 1,4', neuf(r, 5));
-  if (vu(r, 7)) te += H.champ('Loi de E sous H₀', 'χ² à 5 ddl', neuf(r, 7));
-  if (vu(r, 9)) te += H.champ('Seuil (α = 5 %)', 'qchisq(0.95, 5) = 11,07', neuf(r, 9)) + H.champ('Décision', '1,4 &lt; 11,07 : H₀ conservée', neuf(r, 9));
-  if (vu(r, 10)) te += H.champ('p-valeur', '0,9243', neuf(r, 10));
-  let c = '';
-  if (vu(r, 12)) c += H.champ('n &gt; 50', '100 : oui', neuf(r, 12)) + H.champ('n p<sub>i</sub> &gt; 5', '16,67 : oui', neuf(r, 12));
-  return H.env('data', 'Les données', 'ce qu\'on observe', d)
-    + (te ? H.env('paquet', 'Le test', 'khi-deux d\'adéquation', te) : '')
-    + (c ? H.env('trame', 'Les conditions', 'à vérifier', c) : '')
-    + (r.i < 3 ? H.vide('Les hypothèses et les calculs s\'ajouteront ici.') : '');
+/* l'axe des X (nombre d'écoles), la région « choisir H1 » X ≥ k et une enquête observée */
+function axeX(o = {}) {
+  const X = v => 90 + (v - 10) / 30 * 720, y = 250, k = o.k ?? 28;
+  let h = `<rect x="${X(k - 0.5)}" y="${y - 150}" width="${X(40) - X(k - 0.5)}" height="150" fill="${BLEU}" opacity=".12"/>`
+    + `<rect x="${X(10)}" y="${y - 150}" width="${X(k - 0.5) - X(10)}" height="150" fill="${VERT}" opacity=".07"/>`
+    + tx((X(k - 0.5) + X(40)) / 2, y - 160, 'D₁ : choisir H₁', { t: 16, c: BLEU, g: 800 }) + tx((X(10) + X(k - 0.5)) / 2, y - 160, 'D̄₁ : conserver H₀', { t: 16, c: VERT, g: 800 })
+    + `<path d="M70 ${y}H830" stroke="${GRIS}" stroke-width="2.5"/>`;
+  for (let v = 10; v <= 40; v += 2) h += `<path d="M${X(v)} ${y}v8" stroke="${GRIS}" stroke-width="2"/>` + (v % 4 === 0 || v === 10 || v === 26 || v === 30 ? tx(X(v), y + 28, v, { t: 14, g: 500, c: '#33415f' }) : '');
+  h += `<path d="M${X(k - 0.5)} ${y}V${y - 150}" stroke="${ENCRE}" stroke-width="3" stroke-dasharray="7 5"/>` + tx(X(k - 0.5), y + 52, `seuil : X ≥ ${k}`, { t: 15 })
+    + tx(450, y + 92, 'X : écoles concernées sur 100', { t: 14, c: GRIS });
+  if (nb(o.x)) {
+    const choix = o.x >= k, c = choix ? BLEU : VERT;
+    h += `<circle cx="${X(o.x)}" cy="${y - 40}" r="13" fill="${c}"/>` + tx(X(o.x), y - 35, o.x, { t: 13, c: '#fff', g: 800 })
+      + tx(X(o.x), y - 66, `x_obs = ${o.x} : ${choix ? 'TRUE' : 'FALSE'}`, { t: 15, c, g: 800, a: HALO });
+  }
+  return h;
 }
+
+/* le tableau des quatre cas : vérité (lignes) × décision (colonnes) ; data-k c00 … c11 */
+const CASES = {
+  c00: ['Erreur de 1re espèce', 'α = P(D₁ | H₀)', 'err'], c01: ['Bonne décision', '1 − α', 'ok'],
+  c10: ['Bonne décision', 'puissance 1 − β = P(D₁ | H₁)', 'ok'], c11: ['Erreur de 2de espèce', 'β = P(D̄₁ | H₁)', 'err']
+};
+const TOUT = ['c00', 'c01', 'c10', 'c11'];
+function tableau(o = {}) {
+  const TX = [260, 560], TY = [100, 230], TW = 300, TH = 130, rev = o.rev || [], halo = o.halo || [];
+  let h = `<rect x="40" y="30" width="820" height="330" rx="18" fill="#fff" stroke="#d6deee" stroke-width="2"/>`
+    + tx(150, 62, 'vérité ↓  décision →', { t: 14, c: GRIS }) + tx(410, 72, 'D₁ : choisir H₁', { t: 18, c: BLEU, g: 800 }) + tx(710, 72, 'D̄₁ : conserver H₀', { t: 18, c: VERT, g: 800 })
+    + tx(150, 172, 'H₀ vraie', { t: 19, g: 800 }) + tx(150, 302, 'H₁ vraie', { t: 19, g: 800 });
+  if (o.col != null) h += `<rect x="${TX[o.col] + 4}" y="36" width="${TW - 8}" height="318" rx="14" fill="#ffd84d" opacity=".3"/>`;
+  [0, 1].forEach(li => [0, 1].forEach(co => {
+    const k = `c${li}${co}`, [titre, formule, type] = CASES[k], x = TX[co] + 10, y = TY[li] + 8, w = TW - 20, hh = TH - 16, vu = rev.includes(k), err = type === 'err';
+    h += `<g data-k="${k}">${halo.includes(k) ? `<rect x="${x - 6}" y="${y - 6}" width="${w + 12}" height="${hh + 12}" rx="18" fill="#ffd84d" opacity=".75"/>` : ''}`
+      + `<rect class="cadre" x="${x}" y="${y}" width="${w}" height="${hh}" rx="14" fill="${vu ? (err ? '#fdebea' : '#e3f6ec') : '#f4f7fc'}" stroke="${vu ? (err ? ROUGE : VERT) : '#c3cde0'}" stroke-width="2.5"/>`
+      + (vu ? tx(x + w / 2, y + 40, titre, { t: 18, c: err ? ROUGE : VERT, g: 800 }) + tx(x + w / 2, y + 70, formule, { t: 15 })
+          + (o.val?.[k] ? tx(x + w / 2, y + 98, o.val[k], { t: 16, g: 800, a: MONO }) : '')
+        : tx(x + w / 2, y + 66, '?', { t: 30, c: '#9aa6bd', g: 800 })) + '</g>';
+  }));
+  return h;
+}
+
+/* la loi du nombre X d'écoles concernées : sous H0 (risque α en rouge) ou sous H1 (β en orange, puissance en bleu) */
+function enquetes(monde, k, val) {
+  if (monde === 0) {
+    return serie(0.2, j => j >= k ? ROUGE : VERT_C) + traitSeuil(k, `règle : X ≥ ${k}`) + nomLoi(0.2, VERT, 20)
+      + boite(612, 70, 250, [['si H₀ est vraie'], [nb(val) ? `P(X ≥ ${k}) = ${virg(val, 3)}` : `P(X ≥ ${k}) = ?`, ROUGE]], { t: 14 });
+  }
+  return serie(0.3, j => j >= k ? BLEU : ROSE) + traitSeuil(k, `règle : X ≥ ${k}`) + nomLoi(0.3, BLEU, 30)
+    + tx(RB.X(21), RB.base - 60, 'manquée : β', { t: 15, c: '#c2410c', g: 800 }) + tx(RB.X(36.5), RB.base - 60, 'détectée : 1 − β', { t: 15, c: BLEU, g: 800 })
+    + boite(40, 70, 250, [['si H₁ est vraie'], [nb(val?.[0]) ? `β = ${virg(val[0], 3)}` : 'β = ?', '#c2410c'], [nb(val?.[1]) ? `1 − β = ${virg(val[1], 3)}` : '1 − β = ?', BLEU]], { t: 14 });
+}
+
+const SCRIPT1 = [[1, '# Les hypothèses'], [1, 'n <- 100'], [1, 'p0 <- 0.2'], [1, 'p1 <- 0.3']];
+const CHAMPS1 = [[-1, 'Échantillon', '100 écoles, 25 concernées : p̂ = 0,25'], [1, 'H₀ / H₁', 'p = 0,2 / p = 0,3'], [2, 'Règle', 'X ≥ 28 : D₁ ; sinon D̄₁'],
+  [4, 'α (seuil 28)', '0,034'], [5, 'β, puissance', '0,296 ; 0,704'], [7, 'Décision', '25 &lt; 28 : D̄₁']];
 
 JEU.niveau('m4-n1', {
-  panneauTitre: 'Le dossier',
-  description: 'Les effectifs d\'un dé lancé 100 fois, observés contre théoriques, puis la loi du khi-deux et sa région critique',
-  astuce: 'Lis « Le cours » avant de répondre. Le dossier, à droite, garde ce que tu as établi. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier1,
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRELUDE1 },
+  description: 'Les 100 écoles de l\'enquête, les deux hypothèses, la règle de décision, le tableau des quatre cas, puis les risques lus sur la loi du nombre d\'écoles concernées',
+  astuce: 'Agis sur la scène (boutons, cases du tableau), puis réponds. À droite, ton script se construit.',
+  panneau: fabriqueScript(SCRIPT1, CHAMPS1, 'Le test', 'H₀ : p = 0,2 · H₁ : p = 0,3'),
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Un joueur soupçonne un <b>dé</b> d'être truqué. On le lance <b>100 fois</b> et l'on compte les sorties de chaque face : 18, 15, 17, 20, 14 et 16.
-        <p>Avec un dé équilibré, les six faces sortiraient à peu près autant de fois chacune. Les écarts observés sont-ils dus au <b>hasard</b>, ou le dé est-il truqué ?</p>
-        <p>Ta mission : trancher avec un <b>test d'adéquation</b> (goodness-of-fit test), le test du <b>khi-deux</b>, d'abord à la main, puis avec R.</p>`,
+      texte: `Une enquête porte sur des <b>écoles</b> : chacune est « concernée » ou non (par exemple, équipée d'ordinateurs). Dans toute la population, une proportion <b>p</b> d'écoles est concernée, mais personne ne la connaît.
+        <p>On tire <b>100 écoles</b> au hasard : <b>25</b> sont concernées (en bleu). La proportion observée est p̂ = 25 / 100 = 0,25 (« p chapeau » : le chapeau signale une valeur calculée sur l'échantillon, pas la vraie valeur).</p>
+        <p>Deux affirmations s'opposent : <b>p = 0,2</b> et <b>p = 0,3</b>. Ta mission : <b>décider</b> entre les deux à partir de ces 100 écoles, et <b>savoir quel risque de te tromper tu prends</b>. C'est le principe de tout <b>test d'hypothèses</b>.</p>`,
+      scene: (S, r) => { S.dessine(resumeEcoles()); return ecoles(S, r.anim); } },
+
+    { titre: 'Les deux hypothèses',
+      cours: [
+        { texte: H.def('Hypothèse nulle H₀ :', 'l\'hypothèse de <b>référence</b>, conservée <b>par défaut</b>.')
+            + H.def('Hypothèse alternative H₁ :', 'celle qu\'on ne choisit que si l\'échantillon <b>contredit H₀ assez nettement</b>.')
+            + '<p>Elles sont <b>incompatibles</b> (pas vraies ensemble), mais pas forcément <b>complémentaires</b> : p pourrait valoir 0,25. Si l\'on connaissait p, le nombre X d\'écoles concernées sur 100 suivrait une loi binomiale : regarde les deux.</p>',
+          faire: 'Compare les deux valeurs de p.', action: { bascule: ['p = 0,2', 'p = 0,3'] },
+          apres: '<p>Même avec p = 0,2, une enquête ne donne pas toujours 20 : X <b>fluctue</b>, et 25 reste possible. Trouver 25 ne suffit donc pas, à lui seul, à rejeter p = 0,2. Il faudra mesurer le risque.</p>',
+          scene: (S, c) => {
+            const p = c.choix === 1 ? 0.3 : 0.2;
+            S.dessine(`<g>${serie(p, () => p === 0.3 ? BLEU_C : VERT_C)}${nomLoi(p, p === 0.3 ? BLEU : VERT, p === 0.3 ? 30 : 20)}${marqueObs(25, 'x_obs = 25', p)}`
+              + boite(612, 70, 250, [['les enquêtes possibles'], [`si p = ${virg(p, 1)}`, p === 0.3 ? BLEU : VERT]], { t: 14 }) + '</g>');
+          } },
+        { texte: '<p>Laquelle mettre en H₀ ? Les situations fréquentes :</p><ul><li>une hypothèse à laquelle on <b>tient particulièrement</b> ;</li><li>une hypothèse de <b>prudence</b> ;</li><li>une hypothèse <b>solidement établie</b> ;</li><li>la plus <b>simple</b> à formuler.</li></ul><p>Et toujours <b>avant</b> de regarder les données. Dans R, on écrit la taille de l\'échantillon et les deux valeurs :</p>',
+          faire: 'Exécute.', action: { r: 'n <- 100\np0 <- 0.2\np1 <- 0.3', valeurs: ['p0', 'p1'] },
+          apres: '<p>p0 pour H₀, p1 pour H₁ : ces noms reviendront dans tout le monde.</p>',
+          scene: (S) => axeHyp(S, false) }
+      ],
+      q: { p: 'Dans l\'enquête, on ne veut abandonner « p = 0,2 » que si les 100 écoles la contredisent nettement. Quelle est H₀ ? (tu peux cliquer sur un drapeau)', o: [
+        ['p = 0,2', true, 'C\'est la valeur gardée par défaut, qu\'on n\'abandonne que sur une contradiction nette. H₁ : p = 0,3. Dans ton script : p0 <- 0.2 et p1 <- 0.3.', 'h0'],
+        ['p = 0,3', false, 'p = 0,3 est l\'alternative : on ne la choisit que si les données y poussent nettement.', 'h1'],
+        ['p̂ = 0,25', false, 'Une hypothèse porte sur la vraie proportion p, inconnue. p̂ = 0,25 est l\'observation : c\'est elle qui servira à trancher.']] },
+      scene: (S, r) => axeHyp(S, r.repondu) },
+
+    { titre: 'La règle de décision',
+      cours: [
+        { texte: '<p>Une <b>grande</b> valeur de p̂ va dans le sens de H₁ (0,3 &gt; 0,2). On fixe donc une règle :</p>'
+            + APD.f('choisir H<sub>1</sub> si p̂ ≥ s')
+            + '<p>s est le <b>seuil</b>. En nombre d\'écoles, avec k = 100 × s : choisir H₁ si X ≥ k. On note <b>D₁</b> la décision « choisir H₁ » et <b>D̄₁</b> (« D₁ barre ») la décision « conserver H₀ ». Le niveau 2 calculera le seuil ; pour un risque de 5 %, on trouvera <b>k = 28</b> (s = 0,28).</p>',
+          faire: 'Place l\'enquête : 25, 28 ou 31 écoles.', action: { bascule: ['25', '28', '31'] },
+          apres: c => `<p>${[25, 28, 31][c.choix] >= 28 ? 'X ≥ 28 : D₁, on choisit H₁.' : 'X &lt; 28 : D̄₁, on conserve H₀.'} ${c.choix === 1 ? 'Avec exactement 28 écoles, la règle « ≥ » choisit déjà H₁.' : ''}</p>`,
+          scene: (S, c) => S.dessine(`<g>${axeX({ x: c.choix == null ? null : [25, 28, 31][c.choix] })}</g>`) }
+      ],
+      q: { p: 'Une autre enquête trouve <b>29</b> écoles concernées. Avec la règle X ≥ 28, quelle décision ?', o: [
+        ['D₁ : on choisit H₁ (p = 0,3)', true, '29 ≥ 28 : l\'enquête tombe dans la région où l\'on choisit H₁.'],
+        ['D̄₁ : on conserve H₀ (p = 0,2)', false, 'On conserve H₀ seulement si X &lt; 28. Ici X = 29.'],
+        ['On ne peut pas décider sans connaître p', false, 'C\'est tout l\'intérêt de la règle : elle décide à partir de l\'échantillon seul, avec un risque d\'erreur mesuré.']] },
+      scene: (S, r) => S.dessine(`<g>${axeX({ x: r.repondu ? 29 : null })}</g>`) },
+
+    { titre: 'Bonnes et mauvaises décisions',
+      cours: [
+        { texte: '<p>La vérité (H₀ ou H₁) est inconnue ; la décision (D₁ ou D̄₁) est la nôtre. Deux vérités, deux décisions : <b>quatre cas</b>, deux bons et deux erreurs.</p>',
+          faire: 'Clique les quatre cases du tableau.', action: { clic: TOUT },
+          apres: c => ({
+            c00: '<p>H₀ vraie, et on choisit H₁ : on rejette une hypothèse vraie. <b>Erreur de première espèce</b>.</p>',
+            c01: '<p>H₀ vraie, et on la conserve : <b>bonne décision</b>.</p>',
+            c10: '<p>H₁ vraie, et on la choisit : <b>bonne décision</b>. On a détecté H₁.</p>',
+            c11: '<p>H₁ vraie, mais on conserve H₀ : on manque H₁. <b>Erreur de seconde espèce</b>.</p>'
+          }[c.dernier] || '<p>Deux erreurs : rejeter H₀ à tort (première espèce), conserver H₀ à tort (seconde espèce).</p>'),
+          scene: (S, c) => S.dessine(`<g>${tableau({ rev: [...(c.vus || [])], halo: c.dernier ? [c.dernier] : [] })}</g>`) }
+      ],
+      q: { p: 'Dans la réalité, p vaut 0,3, mais la règle conserve p = 0,2. Quelle case ? (tu peux cliquer dans le tableau)', o: [
+        ['Erreur de seconde espèce', true, 'Ligne « H₁ vraie », colonne D̄₁ : on a conservé H₀ alors que H₁ était vraie. On a manqué H₁.', 'c11'],
+        ['Erreur de première espèce', false, 'La première espèce, c\'est rejeter H₀ alors qu\'elle est vraie (ligne du haut, colonne D₁). Ici H₀ est fausse et on l\'a conservée.', 'c00'],
+        ['Bonne décision', false, 'Conserver H₀ n\'est une bonne décision que si H₀ est vraie. Ici p = 0,3 : H₁ est vraie.', 'c01']] },
+      scene: (S, r) => S.dessine(`<g>${tableau({ rev: TOUT, halo: r.repondu ? ['c11'] : [] })}</g>`) },
+
+    { titre: 'Le risque α',
+      cours: [
+        { texte: H.def('Risque de première espèce α :', 'la probabilité de choisir H₁ alors que H₀ est vraie.') + APD.f('α = P(D<sub>1</sub> | H<sub>0</sub>)')
+            + '<p>Une probabilité <b>conditionnelle</b> : on se place dans le monde où H₀ est vraie (barres vertes, p = 0,2), et on additionne les barres où la règle choisit H₁.</p>',
+          faire: 'Compare les seuils 28 et 26.', action: { bascule: ['seuil 28', 'seuil 26'] },
+          apres: '<p>Seuil 28 : α = 0,034 ; seuil 26 : α = 0,0875. Un seuil plus bas rejette H₀ à tort plus souvent.</p>'
+            + '<p>α est <b>fixé à l\'avance</b>, avant de voir les données (souvent 5 % ou 10 %) ; on l\'appelle aussi le <b>seuil de significativité</b>. Le niveau 2 en déduira le seuil k avec R.</p>',
+          scene: (S, c) => { const k = c.choix === 1 ? 26 : 28; S.dessine(`<g>${enquetes(0, k, c.choix == null ? null : k === 26 ? EX1.a26 : EX1.a28)}</g>`); } }
+      ],
+      q: { colonne: true, p: 'Pour la règle X ≥ 28, quelles barres additionne-t-on pour obtenir α ?', o: [
+        ['Les barres de la loi sous H₀ (p = 0,2), à partir de 28', true, 'α = P(X ≥ 28 | H₀) : le monde où H₀ est vraie, et la décision D₁. R donnera 0,034.'],
+        ['Les barres de la loi sous H₁ (p = 0,3), à partir de 28', false, 'C\'est P(D₁ | H₁) : choisir H₁ quand elle est vraie. C\'est la puissance, pas α.'],
+        ['Les barres de la loi sous H₀, en dessous de 28', false, 'Sous H₀, X &lt; 28 donne D̄₁ : la bonne décision. Leur somme vaut 1 − α.']] },
+      scene: (S, r) => S.dessine(`<g>${enquetes(0, 28, r.repondu ? EX1.a28 : null)}</g>`) },
+
+    { titre: 'Le risque β et la puissance',
+      cours: [
+        { texte: H.def('Risque de seconde espèce β :', 'la probabilité de conserver H₀ alors que H₁ est vraie.') + APD.f('β = P(D̄<sub>1</sub> | H<sub>1</sub>)')
+            + H.def('Puissance :', 'la probabilité de choisir H₁ quand elle est vraie, c\'est-à-dire de la <b>détecter</b>.') + APD.f('1 − β = P(D<sub>1</sub> | H<sub>1</sub>)')
+            + '<p>Dans le monde où H₁ est vraie (p = 0,3), soit on la détecte, soit on la manque : les deux font 1.</p>',
+          faire: 'Montre les deux parts.', action: { bascule: ['manquée', 'détectée'] },
+          apres: '<p>Si p vaut vraiment 0,3, la règle X ≥ 28 manque H₁ avec une probabilité β = 0,296 et la détecte avec 1 − β = 0,704 : β est bien plus grand que α.</p>',
+          scene: (S, c) => S.dessine(`<g>${enquetes(1, 28, c.fait ? [EX1.b28, EX1.d28] : [c.choix === 0 ? EX1.b28 : null, c.choix === 1 ? EX1.d28 : null])}</g>`) }
+      ],
+      q: { p: 'Avec une autre règle, X ≥ 26, on trouve β = 0,163. Que vaut la puissance ?', o: [
+        ['0,837', true, 'La puissance complète β à 1 : 1 − 0,163 = 0,837.'],
+        ['0,163', false, '0,163 est β, le risque de manquer H₁. La puissance est l\'autre part : 1 − β.'],
+        ['0,9125', false, '0,9125 = 1 − α pour le seuil 26 : la probabilité de conserver H₀ quand elle est vraie, pas la puissance.']] },
+      scene: (S, r) => S.dessine(`<g>${enquetes(1, 26, r.repondu ? [0.1631, 0.8369] : null)}</g>`) },
+
+    { titre: 'Qui fixe quoi ?',
+      cours: [
+        { texte: '<p>Les deux risques ne se traitent pas de la même façon.</p>',
+          faire: 'Regarde les deux risques.', action: { bascule: ['α : fixé avant', 'β : évalué après'] },
+          apres: ['<p><b>α est fixé a priori</b>, avant de voir les données (5 % ou 10 %) ; on en déduit le seuil (niveau 2). On <b>protège H₀</b> : on ne l\'abandonne qu\'avec un risque d\'erreur choisi soi-même.</p>',
+            '<p><b>β est évalué ensuite</b>, une fois la règle fixée, pour savoir ce qu\'elle détecte : c\'est la puissance (niveau 3).</p>'],
+          scene: (S, c) => S.dessine(`<g>${tableau({ rev: TOUT, halo: c.choix === 1 ? ['c11'] : c.choix === 0 ? ['c00'] : [] })}</g>`) }
+      ],
+      q: { p: 'Dans quel ordre mène-t-on un test ?', colonne: true, o: [
+        ['On fixe α, on en déduit le seuil, on évalue β, puis on regarde l\'échantillon', true, 'Tout est décidé avant de regarder p̂ : α d\'abord, le seuil ensuite (niveau 2), β pour savoir ce que la règle détecte (niveau 3), et l\'observation en dernier.'],
+        ['On regarde p̂, puis on choisit α', false, 'Choisir α (donc le seuil) après avoir vu p̂ permettrait d\'obtenir la conclusion voulue : le risque ne voudrait plus rien dire.'],
+        ['On fixe β, puis on évalue α', false, 'C\'est l\'inverse : α est fixé a priori, β est évalué ensuite.']] },
+      scene: (S) => S.dessine(`<g>${tableau({ rev: TOUT, val: { c00: 'fixé avant', c11: 'évalué après' } })}</g>`) },
+
+    { titre: 'Notre décision',
+      cours: [
+        { texte: '<p>Retour à l\'enquête : 25 écoles concernées, règle X ≥ 28. 25 &lt; 28 : la décision est D̄₁, on <b>conserve H₀</b>.</p>',
+          faire: 'Applique la décision au tableau.', action: { bouton: 'Appliquer la décision' },
+          apres: '<p>Une fois la décision prise, une seule colonne du tableau compte : on a conservé H₀, donc la seule erreur possible est de <b>seconde espèce</b>, de risque β ≈ 0,3.</p>',
+          async scene(S, c) {
+            const g = S.dessine(`<g>${tableau({ rev: TOUT, col: c.anim || c.fait ? 1 : null, val: { c11: 'β = 0,296' } })}</g>`);
+            if (c.anim) await S.apparait(g, 500);
+          } },
+        { texte: H.def('Conserver H₀', 'veut dire : l\'échantillon ne la contredit pas assez nettement, au risque α choisi. Cela <b>ne prouve pas</b> que H₀ est vraie.')
+            + '<p>Avec β ≈ 0,3, même si p valait 0,3, la règle conserverait H₀ presque une fois sur trois.</p>',
+          scene: (S) => S.dessine(`<g>${tableau({ rev: TOUT, col: 1, halo: ['c11'], val: { c11: 'β = 0,296' } })}</g>`) }
+      ],
+      q: { p: 'Comment rédiger la conclusion de l\'enquête ?', colonne: true, o: [
+        ['Au risque 5 %, l\'échantillon ne permet pas de rejeter p = 0,2 ; si p vaut 0,3, cette décision se trompe avec un risque β ≈ 0,3', true, 'On dit ce que les données permettent, et le risque de la décision prise (seconde espèce), sans prétendre avoir démontré H₀.'],
+        ['Nous avons prouvé que p = 0,2', false, 'Conserver H₀ ne la prouve pas : même avec p = 0,3, la règle conserverait H₀ presque une fois sur trois.'],
+        ['On a pu commettre une erreur de première espèce, de risque α', false, 'α concerne la colonne D₁, où l\'on rejette H₀. Nous l\'avons conservée : l\'erreur possible est de seconde espèce.']] },
       async scene(S, r) {
-        S.dessine(`<g transform="translate(770 150)">${DE}</g>` + t(770, 250, '× 100 lancers', att(20, ENCRE, 800)));
-        const g = barres(S);
-        if (r.anim) await S.apparait(g, 600);
-      } },
-
-    { titre: 'Trois tests, trois distances', source: 'S6 · partie 1',
-      texte: 'Avant le dé, un mot sur la famille de tests que tu vas apprendre dans ce monde.',
-      lecon: H.def('Test d\'adéquation :', 'un test dont l\'hypothèse nulle H₀ dit « les données suivent telle loi ». La décision repose sur une <b>distance</b> entre ce qu\'on observe et ce que la loi prévoit.')
-        + '<p>Le cours en présente trois :</p>'
-        + H.table(['Test', 'Ce qu\'il compare'], [['<b>khi-deux</b> (χ²)', 'la distribution empirique (les effectifs par classe) et la distribution théorique'],
-          ['<b>Kolmogorov–Smirnov</b>', 'la fonction de répartition empirique et la fonction de répartition théorique'], ['<b>Shapiro–Wilk</b>', 'il est spécifique à la loi normale']])
-        + '<p>Le khi-deux s\'applique aux variables discrètes ou continues ; il sert aussi à tester l\'indépendance de deux variables (cours 6).</p>',
-      q: { p: 'Pour le dé, on a des effectifs par face. Quel test convient ? (tu peux cliquer sur une carte)', o: [
-        ['Le khi-deux', true, 'Il compare des effectifs observés, classe par classe (ici, face par face), aux effectifs que prévoit la loi testée.', 'c-khi'],
-        ['Kolmogorov–Smirnov', false, 'Ce test compare des fonctions de répartition, dans le cas continu (niveau 2). Le dé donne des effectifs par face : c\'est le khi-deux.', 'c-ks'],
-        ['Shapiro–Wilk', false, 'Shapiro–Wilk ne teste qu\'une loi : la loi normale (niveau 3). Ici, la loi testée est « les six faces ont la même probabilité ».', 'c-sw']] },
-      scene(S, r) { cartes(S, { hl: r.repondu ? 'c-khi' : null }); } },
-
-    { titre: 'Combien de classes ?', source: 'S6 · partie 2',
-      texte: 'Pour des données continues, il faut d\'abord les ranger dans des <b>classes</b> (des intervalles) : c\'est l\'<b>histogramme</b>.',
-      lecon: '<p>Le notebook tire n = 25 valeurs d\'une loi normale 𝒩(0, 1) et trace leur histogramme en demandant 5, 10 puis 20 classes, sous la densité théorique :</p>'
-        + APD.r(['set.seed(30)', 'x <- rnorm(25)', 'for (k in c(5, 10, 20)) {', '  hist(x, breaks = k, probability = TRUE, xlim = c(-4, 4))', '  curve(dnorm(x), add = TRUE, lwd = 2)', '}'])
-        + '<ul><li><b>trop peu</b> de classes masquent une partie de la structure des données ;</li><li><b>trop</b> de classes donnent un dessin très irrégulier pour un petit échantillon ;</li>'
-        + '<li>le choix des classes peut donc <b>influencer un test</b> fondé sur des effectifs regroupés, en particulier le khi-deux.</li></ul>'
-        + '<p class="sous">Remarque sur le notebook : <code>breaks</code> n\'est qu\'une indication. R choisit des bornes rondes et dessine ici 4, 8 et 20 classes, alors que les titres annoncent 5, 10 et 20.</p>',
-      q: { p: 'Pourquoi ce choix compte-t-il pour un test ?', colonne: true, o: [
-        ['Le même échantillon peut sembler conforme avec un découpage et pas avec un autre : un test sur des effectifs regroupés en dépend', true, 'C\'est le piège du khi-deux : les effectifs par classe, donc la statistique, changent avec le découpage. L\'œil ne suffit pas, et le test lui-même dépend des classes choisies.'],
-        ['Il ne compte pas : les données sont les mêmes', false, 'Les données sont les mêmes, mais les effectifs par classe changent avec le découpage : compare les trois dessins. Un test qui travaille sur ces effectifs en dépend.'],
-        ['Plus il y a de classes, plus le test est fiable', false, 'Avec 20 classes pour 25 valeurs, le dessin devient très irrégulier : des classes vides, d\'autres à 3 valeurs. Trop de classes ne rend rien plus fiable.']] },
-      scene(S) { histos(S); } },
-
-    { titre: 'Les hypothèses du khi-deux', source: 'S6 · partie 3',
-      texte: 'Le cadre général d\'abord, le dé ensuite.',
-      lecon: '<p>On a un échantillon de <b>n</b> observations indépendantes et de même loi (i.i.d.) d\'une variable X, réparties dans <b>k classes</b> C<sub>1</sub>, …, C<sub>k</sub>. '
-        + 'On note <b>p<sub>i</sub></b> la probabilité qu\'une observation tombe dans la classe C<sub>i</sub> si la loi testée est la bonne.</p>'
-        + APD.f('H<sub>0</sub> : P(X ∈ C<sub>i</sub> | H<sub>0</sub>) = p<sub>i</sub>, pour chaque classe i')
-        + '<p><b>H₁</b> : X n\'obéit pas au modèle testé.</p><p>Pour le dé, les classes sont les <b>6 faces</b> (k = 6), et « dé équilibré » veut dire que les six faces ont la même probabilité.</p>',
-      q: { p: 'Pour le dé, que vaut p<sub>i</sub> sous H₀ ?', o: [
-        ['1/6 pour chacune des six faces', true, 'Six faces équiprobables : chacune a la probabilité 1/6, et les six font bien 1. Le notebook l\'écrit <code>pi &lt;- rep(1/6, 6)</code> : le vecteur (1/6, 1/6, 1/6, 1/6, 1/6, 1/6).'],
-        ['18/100 pour la face 1, 15/100 pour la face 2…', false, 'Ce sont les fréquences observées. Sous H₀, p<sub>i</sub> vient de la loi testée, pas des données.'],
-        ['1/100 pour chaque face', false, '100 est le nombre de lancers, pas le nombre de faces. Les six probabilités doivent faire 1 : 6 × 1/6 = 1.']] },
-      scene(S, r) {
-        barres(S);
-        let h = `<rect x="618" y="60" width="250" height="230" rx="16" fill="#fff" stroke="${VIOLET}" stroke-width="2"/>` + t(743, 92, 'la loi testée (H₀)', att(16, VIOLET, 800))
-          + `<path d="M640 250H846" stroke="${GRIS}" stroke-width="2"/>`;
-        for (let i = 0; i < 6; i++) h += `<rect x="${646 + i * 33}" y="160" width="24" height="90" fill="#ede9fe" stroke="${VIOLET}" stroke-width="2"/>` + t(658 + i * 33, 270, String(i + 1), att(13));
-        h += t(743, 145, r.repondu ? 'chaque face : 1/6' : 'chaque face : ?', att(17, ENCRE, 800));
-        S.dessine(`<g>${h}</g>`);
-      } },
-
-    { titre: 'Effectifs observés et théoriques', source: 'S6 · partie 3',
-      texte: 'Pour comparer la loi aux données, on compare des <b>effectifs</b> : des nombres d\'observations.',
-      lecon: H.def('Effectif observé n<sub>i</sub> :', 'le nombre d\'observations tombées dans la classe C<sub>i</sub>. Pour le dé : 18, 15, 17, 20, 14, 16.')
-        + H.def('Effectif théorique n p<sub>i</sub> :', 'le nombre d\'observations <b>attendu</b> dans la classe C<sub>i</sub> si H₀ est vraie : n fois la probabilité de la classe.')
-        + APD.f('effectif théorique = n × p<sub>i</sub>'),
-      q: { p: 'Pour le dé (n = 100, p<sub>i</sub> = 1/6), que vaut l\'effectif théorique de chaque face ?', saisie: {
-        verifier: APD.nombre(100 / 6, 0.006, 'Multiplie le nombre de lancers par la probabilité d\'une face.'), aide: 'un nombre, par exemple 12,5', essai: '16,67',
-        ex: '100 × 1/6 = 16,67 : si le dé est équilibré, on attend environ 16,67 sorties par face (barres en pointillés). Les effectifs observés tournent autour, de 14 à 20.' } },
-      async scene(S, r) {
-        const g = barres(S, { theo: r.repondu });
-        if (r.repondu && r.anim) await S.apparait(g, 500);
-      } },
-
-    { titre: 'La statistique E', source: 'S6 · partie 3',
-      texte: 'Il reste à résumer les six écarts en <b>un seul nombre</b> : la <b>statistique du test</b>.',
-      lecon: APD.f(`E = Σ<sub>i=1</sub><sup>k</sup> ${APD.frac('(n<sub>i</sub> − n p<sub>i</sub>)²', 'n p<sub>i</sub>')}`)
-        + '<p>Pour chaque classe : l\'écart entre l\'effectif observé et l\'effectif théorique, <b>mis au carré</b>, puis <b>divisé par l\'effectif théorique</b> '
-        + '(un écart de 5 est énorme si l\'on attendait 6, négligeable si l\'on attendait 600). Puis on additionne les k parts.</p>'
-        + '<p>E vaut 0 quand tout colle, et <b>grandit avec le désaccord</b>.</p>',
-      q: { p: 'Sur la scène, les traits rouges et bleus sont les écarts n<sub>i</sub> − n p<sub>i</sub>. Quelle face pèse le plus dans E ? (tu peux cliquer sur sa barre)', o: [
-        ['La face 4', true, 'Son écart est le plus grand : 20 − 16,67 = 3,33. Toutes les faces ont le même effectif théorique, donc le plus grand écart donne la plus grande part : 3,33² / 16,67 = 0,667, presque la moitié de E.', 'f4'],
-        ['La face 5', false, 'Son écart, 14 − 16,67 = −2,67, compte beaucoup : le carré efface le signe, et sa part vaut 0,427. Mais la face 4 s\'écarte davantage (3,33), donc pèse plus.', 'f5'],
-        ['La face 1', false, 'La face 1 est sortie 18 fois : écart 1,33, part 0,107. La face 4 s\'écarte bien plus (20 contre 16,67).', 'f1']] },
-      async scene(S, r) {
-        barres(S, { theo: true, ecarts: true, hl: r.repondu ? 3 : null });
-        if (!r.repondu) { S.dessine(t(700, 200, 'E = ?', att(26, VIOLET, 800))); return; }
-        await pileAnimee(S, r.anim, { hl: 3 });
-      } },
-
-    { titre: 'Calculer E avec R', source: 'S6 · partie 3',
-      texte: 'La formule se tape telle quelle en R.',
-      lecon: APD.r(['ni <- c(18, 15, 17, 20, 14, 16)', 'pi <- rep(1/6, 6)', 'n <- sum(ni)', 'effectifs_theoriques <- n * pi',
-        'E <- sum((ni - effectifs_theoriques)^2 / effectifs_theoriques)', 'E'], ['[1] 1.4'])
-        + '<p>Le calcul se fait sur les <b>vecteurs</b> (cours 1) : <code>ni - effectifs_theoriques</code> donne les six écarts d\'un coup, <code>^2</code> les met au carré, <code>sum</code> additionne les six parts. Elles sont empilées sur la scène : E = 1,4.</p>',
-      q: { p: 'Pourquoi met-on les écarts au carré ?', colonne: true, o: [
-        ['Pour que les écarts positifs et négatifs ne se compensent pas', true, 'La somme des écarts bruts vaut toujours 0 : les effectifs observés totalisent n = 100, les effectifs théoriques aussi (6 × 100/6 = 100). Au carré, chaque écart compte, quel que soit son signe.'],
-        ['Pour que E soit plus grand, donc le test plus sévère', false, 'Le carré ne sert pas à grossir E : il fait compter un écart négatif autant qu\'un écart positif. Sans lui, la somme des écarts vaudrait toujours 0.'],
-        ['Parce que R l\'exige', false, 'R calcule ce qu\'on lui demande. Le carré vient de la formule de E : il empêche les écarts positifs et négatifs de s\'annuler.']] },
-      scene(S) { barres(S, { theo: true, ecarts: true }); pile(S); } },
-
-    { titre: 'La loi de E sous H₀', source: 'S6 · partie 3',
-      texte: 'Pour savoir si E = 1,4 est « grand », il faut savoir comment E se comporte quand H₀ est vraie.',
-      lecon: '<p>Lorsque les probabilités p<sub>i</sub> sont <b>entièrement spécifiées</b> par H₀ (données, pas estimées) :</p>'
-        + APD.f('E ∼ χ²<sub>k−1</sub> sous H<sub>0</sub>')
-        + '<p>C\'est la <b>loi du khi-deux</b> à k − 1 <b>degrés de liberté</b> (ddl ; en R, <code>df</code>) : une loi de probabilité sur les nombres positifs, que R connaît. '
-        + 'Pourquoi k − 1 ? Les k effectifs ne sont pas libres : leur somme vaut n. Dès qu\'on en connaît k − 1, le dernier est imposé (sur la scène : 100 − 84 = 16).</p>',
-      q: { p: 'Pour le dé, combien de degrés de liberté a la loi de E ?', saisie: {
-        verifier: APD.nombre(5, 0, 'k − 1, où k est le nombre de classes, ici le nombre de faces.'), aide: 'un nombre entier', essai: '5',
-        ex: 'k = 6 faces, donc k − 1 = 5 : sous H₀, E suit la loi χ² à 5 degrés de liberté, dessinée sous les cases.' } },
-      async scene(S, r) {
-        cases(S, { vals: ['18', '15', '17', '20', '14', '16'], bloque: { 5: ['imposé :', '100 − 84'] }, bilan: r.repondu ? '5 effectifs libres : 5 degrés de liberté' : '? effectifs libres', bilanY: 152 });
+        S.dessine(`<g>${tableau({ rev: TOUT, col: 1, val: { c11: 'β = 0,296' } })}</g>`);
         if (!r.repondu) return;
-        const g = await chi(S, { taille: 'm', loi: true });
-        if (r.anim) await S.apparait(g, 500);
-      } },
-
-    { titre: 'Quand on estime des paramètres', source: 'S6 · partie 3',
-      texte: 'Parfois, H₀ ne donne pas toute la loi : on estime certains de ses <b>paramètres</b> sur les données.',
-      lecon: '<p>Si <b>c</b> paramètres du modèle sont estimés à partir des données, le nombre de degrés de liberté devient :</p>'
-        + APD.f('ddl = k − 1 − c')
-        + '<p>Chaque paramètre estimé enlève une liberté de plus : on a déjà ajusté le modèle aux données. Exemple : tester une loi normale dont on a estimé la <b>moyenne</b> et l\'<b>écart-type</b> sur les données, avec 8 classes.</p>',
-      q: { p: 'Dans cet exemple (8 classes, moyenne et écart-type estimés), combien de degrés de liberté ?', saisie: {
-        verifier: APD.nombre(5, 0, 'k − 1 − c : 8 classes, et compte les paramètres estimés.'), aide: 'un nombre entier', essai: '5',
-        ex: '8 − 1 − 2 = 5 : une liberté en moins pour la somme des effectifs, deux pour les deux paramètres estimés.' } },
-      scene(S, r) {
-        cases(S, { y: 90, vals: ['C₁', 'C₂', 'C₃', 'C₄', 'C₅', 'C₆', 'C₇', 'C₈'], bloque: { 5: ['somme', '= n'], 6: ['moyenne', 'estimée'], 7: ['écart-type', 'estimé'] },
-          bilan: r.repondu ? '8 − 1 − 2 = 5 degrés de liberté' : '8 classes : combien de degrés de liberté ?', bilanY: 170 });
-      } },
-
-    { titre: 'La région critique', source: 'S6 · partie 3',
-      texte: 'Grand E veut dire grand désaccord : on ne rejette H₀ que pour les <b>grandes</b> valeurs de E. La région critique est <b>à droite</b>.',
-      lecon: '<p>Au niveau α, on rejette H₀ lorsque</p>' + APD.f('E &gt; χ²<sub>k−1 ; 1−α</sub>')
-        + '<p>χ²<sub>k−1 ; 1−α</sub> est le <b>quantile</b> d\'ordre 1 − α de la loi χ²<sub>k−1</sub> : la valeur que E ne dépasse qu\'avec la probabilité α quand H₀ est vraie. En R, c\'est <code>qchisq</code> :</p>'
-        + APD.r(['qchisq(0.95, df = length(ni) - 1)'], ['[1] 11.0705'])
-        + '<p><code>length(ni) - 1</code> = 6 − 1 = 5 degrés de liberté ; 0.95 = 1 − α pour α = 5 %.</p>',
-      q: { p: 'Au risque α = 5 %, E = 1,4 tombe-t-il dans la région critique ? (tu peux cliquer sur la courbe)', colonne: true, o: [
-        ['Non : 1,4 &lt; 11,07, E est dans la zone où l\'on conserve H₀', true, 'E = 1,4 est très loin à gauche du seuil 11,07. Le désaccord entre le dé et la loi « six faces équiprobables » est petit : on conserve H₀.', 'nonrc'],
-        ['Oui : on rejette H₀, le dé est truqué', false, 'Il faudrait E &gt; 11,07, dans la zone rouge à droite. E = 1,4 en est très loin.', 'rc'],
-        ['On ne peut pas savoir sans connaître la vraie loi du dé', false, 'La règle n\'a besoin que de E et du seuil calculé sous H₀ : 1,4 &lt; 11,07, on conserve H₀. C\'est tout l\'intérêt de connaître la loi de E sous H₀.']] },
-      async scene(S, r) {
-        await chi(S, { zones: true, seuil: true, E: true, loi: true });
-        if (!r.repondu) return;
-        const g = S.dessine(APD.tampon(450, 108, 'H₀ CONSERVÉE', VERT));
-        if (r.anim) await S.apparait(g, 400);
-      } },
-
-    { titre: 'La p-valeur avec chisq.test', source: 'S6 · partie 3',
-      texte: 'R fait tout le test en une ligne, et donne la <b>p-valeur</b> au lieu du seuil.',
-      lecon: APD.r(['ni <- c(18, 15, 17, 20, 14, 16)', 'pi <- rep(1/6, 6)', 'chisq.test(x = ni, p = pi)'],
-        ['\tChi-squared test for given probabilities', '', 'data:  ni', 'X-squared = 1.4, df = 5, p-value = 0.9243'])
-        + '<ul><li><code>x</code> : les effectifs observés ; <code>p</code> : les probabilités théoriques p<sub>i</sub>, données avec leur nom.</li>'
-        + '<li><code>X-squared</code> : la statistique E ; <code>df</code> : les degrés de liberté ; <code>p-value</code> : la p-valeur.</li></ul>'
-        + '<p>Ici, la p-valeur est la probabilité, sous H₀, d\'obtenir un E au moins aussi grand que 1,4 : l\'aire à droite de 1,4 sous la courbe χ²<sub>5</sub>. On rejette H₀ si elle est inférieure à α (monde 3).</p>',
-      q: { p: 'Où lis-tu la p-valeur, et que décides-tu au risque 5 % ? (tu peux cliquer dans la console)', colonne: true, o: [
-        ['p-value = 0.9243 : supérieure à 0,05, on conserve H₀', true, '0,9243 &gt; 0,05 : avec un dé équilibré, un E au moins aussi grand que 1,4 arrive 92 fois sur 100. Même décision qu\'avec le seuil 11,07 : les deux règles sont équivalentes.', 'z-p'],
-        ['X-squared = 1.4 : comme 1,4 &gt; 0,05, on rejette H₀', false, 'X-squared est la statistique E, pas une p-valeur : on la compare au seuil 11,07, pas à α. La p-valeur est la dernière valeur de la ligne.', 'z-stat'],
-        ['df = 5 : comme 5 &gt; 0,05, on conserve H₀', false, 'df est le nombre de degrés de liberté de la loi χ² : il ne se compare à rien. La p-valeur est 0,9243.', 'z-df']] },
-      async scene(S, r) {
-        await consoleR(S, { x: 20, y: 20, w: 556, lignes: CONS_CHI }, r.repondu && r.anim, Z_CHI, r.repondu ? ['z-p'] : []);
-        await chi(S, { taille: 'p', pval: true, E: true });
-      } },
-
-    { titre: 'À toi de taper', source: 'S6 · partie 3',
-      texte: 'À l\'examen, c\'est toi qui écris l\'appel. Les vecteurs <code>ni</code> et <code>pi</code> sont déjà dans la console.',
-      lecon: '<p>La forme du test du khi-deux d\'adéquation :</p>' + APD.r(['chisq.test(x = <effectifs observés>, p = <probabilités théoriques>)'])
-        + '<p>Écris <code>p</code> avec son nom, comme le notebook : <code>p = pi</code>.</p>',
-      q: { p: 'Tape l\'appel R qui teste si le dé est équilibré.', saisie: {
-        verifier: APD.codeR(['chisq.test(x = ni, p = pi)', 'chisq.test(ni, p = pi)', 'chisq.test(x = ni, p = rep(1/6, 6))', 'chisq.test(ni, p = rep(1/6, 6))'],
-          'chisq.test, avec les effectifs observés ni, puis l\'argument nommé p = pi.'),
-        aide: 'chisq.test(…)', essai: 'chisq.test(x = ni, p = pi)',
-        ex: '<code>chisq.test(x = ni, p = pi)</code> : R répond X-squared = 1.4, df = 5, p-value = 0.9243.' } },
-      async scene(S, r) {
-        if (!r.repondu) { APD.taper(S, { x: 40, y: 40, w: 600, lignes: [CONS_CHI[0], CONS_CHI[1], '> '] }, false); return; }
-        await APD.taper(S, { x: 40, y: 40, w: 600, lignes: CONS_CHI }, r.anim);
-      } },
-
-    { titre: 'Les conditions d\'utilisation', source: 'S6 · partie 3',
-      texte: 'La loi χ² de E n\'est fiable que sous certaines conditions.',
-      lecon: '<ul><li>l\'effectif total doit être <b>supérieur à 50</b> ;</li><li>les effectifs théoriques n p<sub>i</sub> doivent être <b>supérieurs à 5</b> ;</li>'
-        + '<li>si nécessaire, on <b>regroupe des classes voisines</b> ;</li><li>le choix des classes influence le résultat du test.</li></ul>'
-        + '<p>Pour choisir le nombre de classes, une règle possible est la <b>règle de Sturges</b> :</p>' + APD.f('k ≈ log<sub>2</sub>(n) + 1')
-        + '<p>Le dé remplit les deux premières : n = 100 &gt; 50 et 16,67 &gt; 5.</p>',
-      q: { p: 'Dans un autre exemple, une classe a un effectif théorique inférieur à 5. Que fait-on ?', colonne: true, o: [
-        ['On la regroupe avec une classe voisine', true, 'C\'est la règle du cours : en fusionnant deux classes voisines, leurs effectifs théoriques s\'additionnent et peuvent repasser au-dessus de 5. Il y a alors une classe de moins, donc un degré de liberté de moins.'],
-        ['On la supprime, avec ses observations', false, 'Supprimer des observations fausse le test : l\'effectif total ne vaut plus n. Le cours dit de regrouper des classes voisines.'],
-        ['Rien : le khi-deux s\'applique quand même', false, 'Le cours demande des effectifs théoriques supérieurs à 5 ; sinon, on regroupe des classes voisines.']] },
-      async scene(S, r) {
-        const g = conditions(S, r.repondu);
-        if (r.repondu && r.anim) await S.apparait(g, 400);
-      } },
-
-    { titre: 'La conclusion', source: 'S6 · partie 3',
-      texte: 'Toutes les pièces sont là : H₀, E, sa loi, la p-valeur, les conditions.',
-      lecon: '<p>Une conclusion de test se rédige en trois temps : la <b>décision</b>, le <b>risque</b>, et ce qu\'elle veut dire <b>dans le problème</b>. '
-        + 'Et, comme au monde 3, <b>conserver H₀ ne la prouve pas</b> : on a seulement échoué à la contredire.</p><p>Pour le dé : ' + APD.verdict(false) + '</p>',
-      q: { p: 'Quelle conclusion écrire ?', colonne: true, o: [
-        ['Au risque 5 %, on ne rejette pas H₀ (p = 0,92) : rien n\'indique que le dé soit truqué', true, 'C\'est la bonne formulation : la décision, le risque et le sens concret, sans prétendre avoir démontré que le dé est équilibré.'],
-        ['Le dé est équilibré : c\'est prouvé', false, 'Conserver H₀ ne la prouve pas : on a seulement échoué à la contredire, avec un risque de seconde espèce β que l\'on ne connaît pas.'],
-        ['Le dé est truqué avec une probabilité de 92 %', false, 'La p-valeur n\'est pas la probabilité que le dé soit truqué : c\'est la probabilité, sous H₀, d\'un écart au moins aussi grand que celui observé.']] },
-      async scene(S, r) {
-        await chi(S, { pval: true, E: true, seuil: true, loi: true });
-        if (!r.repondu) return;
-        const g = S.dessine(APD.tampon(450, 108, 'H₀ CONSERVÉE', VERT));
-        if (r.anim) await S.apparait(g, 400);
-      } },
-
-    { titre: 'Deux pièges', source: 'S6 · partie 3',
-      texte: 'Deux erreurs fréquentes avec ce test.',
-      lecon: '<p><b>1. Des effectifs, jamais des pourcentages.</b> E dépend du nombre d\'observations : les mêmes proportions avec dix fois plus de lancers donnent un E dix fois plus grand.</p>'
-        + APD.r(['chisq.test(x = 10 * ni, p = pi)'], ['X-squared = 14, df = 5, p-value = 0.01561'])
-        + '<p><b>2. <code>pi</code> écrase π.</b> Dans le notebook, <code>pi</code> est le vecteur des probabilités : il remplace la constante π de R pour le reste de la session.</p>',
-      q: { p: 'Avec 1 000 lancers et exactement les mêmes proportions (180, 150, 170, 200, 140, 160), que devient la conclusion au risque 5 % ?', colonne: true, o: [
-        ['On rejette H₀ : E = 14 et p = 0,0156 &lt; 0,05', true, 'Les proportions n\'ont pas changé, mais sur 1 000 lancers, des écarts de même proportion sont bien moins plausibles sous le seul hasard. C\'est pourquoi on donne toujours les effectifs à chisq.test.'],
-        ['La même : les proportions sont identiques', false, 'E travaille sur les effectifs : avec 10 fois plus de lancers, il est 10 fois plus grand (14 au lieu de 1,4), et la p-valeur tombe à 0,0156.'],
-        ['On ne peut pas faire le test avec 1 000 lancers', false, 'Rien ne l\'interdit : les conditions (n &gt; 50, effectifs théoriques &gt; 5) sont encore mieux remplies. Simplement, E vaut 14 et l\'on rejette H₀.']] },
-      async scene(S, r) {
-        barres(S, { theo: true, ecarts: true, fois: 10 });
-        if (!r.repondu) { S.dessine(t(700, 200, 'E = ?', att(26, ROUGE, 800))); return; }
-        await pileAnimee(S, r.anim, { fois: 10 });
+        const t = S.dessine(APD.tampon(710, 375, '≠ H₀ PROUVÉE', ROUGE));
+        if (r.anim) await S.apparait(t, 400);
       } },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu as mené ton premier test d\'adéquation, de la formule à R.'
-        + H.cle('le <b>khi-deux d\'adéquation</b> compare des <b>effectifs observés</b> n<sub>i</sub> aux <b>effectifs théoriques</b> n p<sub>i</sub> : E = Σ (n<sub>i</sub> − n p<sub>i</sub>)² / (n p<sub>i</sub>), '
-          + 'qui suit sous H₀ une loi <b>χ² à k − 1 ddl</b> (k − 1 − c si c paramètres sont estimés). On rejette H₀ si E dépasse <code>qchisq(1 - α, ddl)</code>, '
-          + 'ou si la p-valeur de <code>chisq.test(x = ni, p = pi)</code> est inférieure à α. Conditions : n &gt; 50, effectifs théoriques &gt; 5, sinon regrouper des classes voisines.'),
-      scene(S) { barres(S, { theo: true, ecarts: true }); pile(S); S.dessine(APD.tampon(790, 335, 'H₀ CONSERVÉE', VERT)); } }
+      texte: 'Tu sais poser un test, sa règle de décision, et dire quel risque prend ta décision.'
+        + H.cle('un test choisit entre <b>H₀</b> (la référence, conservée par défaut ; <code>p0 &lt;- 0.2</code>) et <b>H₁</b> (<code>p1 &lt;- 0.3</code>), avec une règle « choisir H₁ si X ≥ k » (D₁ ; sinon D̄₁). '
+          + 'Deux erreurs : <b>α = P(D₁ | H₀)</b>, fixé à l\'avance, et <b>β = P(D̄₁ | H₁)</b>, évalué ensuite ; la <b>puissance</b> vaut 1 − β. '
+          + 'Seuil 28 : α = 0,034, β = 0,296, 1 − β = 0,704. Conserver H₀ ne prouve pas H₀.'),
+      scene: (S) => S.dessine(`<g>${tableau({ rev: TOUT, val: { c00: 'α = 0,034', c11: 'β = 0,296', c10: '0,704' } })}</g>`) }
   ]
 });
 
 /* =====================================================================
-   Niveau 2 · Kolmogorov–Smirnov — fonction de répartition F0 (pnorm), observations ordonnées, fonction de répartition
-   empirique (escalier, marches de 1/n), ecdf, H0 : F = F0, statistique Dn = sup |F̂n − F0|, pas de classes,
-   décision par la p-valeur, ks.test et sa sortie, loi entièrement spécifiée.
-   S6, partie 4. set.seed(30) ; x <- rnorm(100) ; ks.test(x, "pnorm", mean = 0, sd = 1) : D = 0.090577,
-   p-value = 0.3848. Écart maximal à x(41) = −0,4693 : F̂ = 0,41, F0 = 0,3194 (R 4.6.1).
+   m4-n2 · Le seuil, calculé par R. Source : S5a, partie 1 (code : n, p0, p1, threshold_for_alpha, s_005, s_010 ;
+   0,28 pour 5 %, 0,26 pour 10 % ; décision 0,25 < 0,28 et < 0,26), partie 3 (statistique décisionnelle, région critique ;
+   code : set.seed(123), x <- rnorm(20, mean=0.4, sd=1), t_obs <- mean(x) : 0,5416238).
+   Code : uniquement celui de la source. Les risques d'un seuil (alpha(k) = P(X >= k | H0) : 24 → 0,1891 ; 25 → 0,1314 ;
+   26 → 0,0875 ; 27 → 0,0558 ; 28 → 0,0342 ; 29 → 0,0200 ; 30 → 0,0112, calculés avec pbinom dans R) n'ont pas de ligne
+   à eux dans la source : ils sont montrés sur la scène ; le joueur les calcule dans la fonction threshold_for_alpha.
+   Pièges : threshold_for_alpha(5) = 0 ; (0.90) = 0,16 ; boucle n:0 → 1 ; >= alpha → 0 ; sans lower.tail → 0.
    ===================================================================== */
-const X100 = [-2.9344, -2.0336, -1.834, -1.8194, -1.7252, -1.7137, -1.6689, -1.6395, -1.5113, -1.4212, -1.4093, -1.3837, -1.2932, -1.2885, -1.2427, -1.0964, -1.066,
-  -1.0233, -0.9956, -0.9194, -0.9155, -0.9121, -0.8664, -0.849, -0.7608, -0.7406, -0.7304, -0.7252, -0.6715, -0.6699, -0.6678, -0.6326, -0.6255, -0.6197, -0.5662, -0.5342,
-  -0.5249, -0.5216, -0.5116, -0.48, -0.4693, -0.4289, -0.3477, -0.3176, -0.2905, -0.2218, -0.1972, -0.1583, -0.1522, -0.0852, -0.0593, -0.0422, -0.0256, -0.0196, 0.1002,
-  0.1105, 0.1232, 0.1759, 0.2119, 0.216, 0.2204, 0.2319, 0.2613, 0.2685, 0.2696, 0.2745, 0.3483, 0.3544, 0.3872, 0.3992, 0.4006, 0.4505, 0.5016, 0.5315, 0.5644, 0.5727,
-  0.6149, 0.7158, 0.7269, 0.7544, 0.7999, 0.8463, 0.8515, 0.8802, 0.9741, 1.1054, 1.1148, 1.134, 1.1696, 1.2735, 1.4906, 1.5721, 1.5766, 1.6578, 1.7697, 1.8245, 2.0109,
-  2.1697, 2.2187, 2.5984]; // set.seed(30) ; sort(rnorm(100)), arrondi à 4 décimales
-const RK = APD.repere({ x: 90, y: 46, w: 730, h: 260, de: -3.2, a: 3.2, ymax: 1, grad: [-3, -2, -1, 0, 1, 2, 3], titre: 'x' });
-const Fn = x => X100.filter(v => v <= x).length / 100;
-/* les trois écarts marqués : [clé, x, F̂n, F0] (F0 calculée par R : pnorm) */
-const ECARTS = [['dmax', -0.4693, 0.41, 0.3194], ['d0', -0.0196, 0.54, 0.4922], ['d2', 1.5721, 0.91, 0.942]];
-function escalier(nb = 100) {
-  let d = `M${RK.X(-3.2).toFixed(1)} ${RK.Y(0).toFixed(1)}`;
-  for (let i = 0; i < nb; i++) d += `H${RK.X(X100[i]).toFixed(1)}V${RK.Y((i + 1) / 100).toFixed(1)}`;
-  return d + `H${(nb === 100 ? RK.X(3.2) : RK.X(X100[nb])).toFixed(1)}`;
-}
-function axeF() {
-  return RK.svg + `<path d="M${RK.X(-3.2)} ${RK.base}V${RK.Y(1) - 14}" stroke="${GRIS}" stroke-width="2"/>`
-    + [[0, '0'], [0.5, '0,5'], [1, '1']].map(([v, s]) => `<path d="M${RK.X(-3.2)} ${RK.Y(v)}h-7" stroke="${GRIS}" stroke-width="2"/>` + t(RK.X(-3.2) - 12, RK.Y(v) + 5, s, 'font-size="13" fill="#33415f" text-anchor="end"')).join('')
-    + `<path d="M${RK.X(-3.2)} ${RK.Y(1)}H${RK.X(3.2)}" stroke="#c3cde0" stroke-width="1.5" stroke-dasharray="5 5"/>` + t(RK.X(-3.2) + 8, RK.Y(1) - 18, 'F(x)', `${att(14, GRIS, 800)} text-anchor="start"`);
-}
-async function ks(S, o = {}) {
-  if (o.seul) return ecartsKS(S, o);
-  let h = axeF();
-  if (o.rug !== false) h += X100.map(v => `<path d="M${RK.X(v).toFixed(1)} ${RK.base}v-9" stroke="${VIOLET}" stroke-width="1.5" opacity=".75"/>`).join('');
-  if (o.f0) h += RK.courbe(APD.loi.pnorm, { couleur: BLEU, ep: 3 }) + t(RK.X(2.15), RK.Y(0.86), 'F₀ = pnorm', att(15, BLEU, 800));
-  const base = S.dessine(`<g>${h}</g>`);
-  if (o.animRug) await S.apparait(base, 700);
-  if (o.esc) {
-    const p = S.dessine(`<path d="${escalier(o.animEsc ? 0 : 100)}" fill="none" stroke="${VIOLET}" stroke-width="2.5" stroke-linejoin="round"/>`);
-    S.dessine(t(RK.X(-1.1), RK.Y(0.5), 'F̂₁₀₀', att(16, VIOLET, 800)));
-    if (o.animEsc) await S.tween(1600, k => p.setAttribute('d', escalier(Math.round(k * 100))));
-  }
-  if (o.ecarts) ecartsKS(S, o);
-}
-function ecartsKS(S, o) {
-  let e = '';
-  ECARTS.forEach(([k, x, fn, f0]) => {
-    const X = RK.X(x), on = o.allume === k, c = on ? ROUGE : '#b45309';
-    e += `<g data-k="${k}"><circle class="cadre" cx="${X.toFixed(1)}" cy="${((RK.Y(fn) + RK.Y(f0)) / 2).toFixed(1)}" r="18" fill="${on ? '#ffd84d' : '#fff'}" fill-opacity="${on ? 0.6 : 0.001}" stroke="${on ? ROUGE : '#b45309'}" stroke-width="2" stroke-dasharray="${on ? 'none' : '4 3'}"/>`
-      + `<path d="M${X.toFixed(1)} ${RK.Y(fn).toFixed(1)}V${RK.Y(f0).toFixed(1)}" stroke="${c}" stroke-width="${on ? 6 : 4}" stroke-linecap="round"/></g>`;
-  });
-  if (o.allume === 'dmax') { e += etiquette(RK.X(-2.9), RK.Y(0.62), RK.X(-0.4693) - 18, RK.Y(0.365), 'D = 0,0906', ROUGE); loupe(S); }
-  return S.dessine(`<g>${e}</g>`);
-}
-/* la loupe : l'écart maximal agrandi (valeurs de R : F̂(−0,4693) = 0,41 ; pnorm(−0,4693) = 0,3194) */
-function loupe(S) {
-  const bx = 565, by = 128, bw = 300, bh = 160, x0 = -0.75, x1 = -0.2, f0 = 0.22, f1 = 0.5;
-  const LX = v => bx + (v - x0) / (x1 - x0) * bw, LY = f => by + bh - (f - f0) / (f1 - f0) * bh;
-  let d = `M${LX(x0).toFixed(1)} ${LY(Fn(x0)).toFixed(1)}`, c = '';
-  X100.forEach((v, i) => { if (v > x0 && v <= x1) d += `H${LX(v).toFixed(1)}V${LY((i + 1) / 100).toFixed(1)}`; });
-  d += `H${LX(x1).toFixed(1)}`;
-  for (let k = 0; k <= 60; k++) { const v = x0 + (x1 - x0) * k / 60; c += `${k ? 'L' : 'M'}${LX(v).toFixed(1)} ${LY(APD.loi.pnorm(v)).toFixed(1)}`; }
-  const gx = LX(-0.4693), ya = LY(0.41), yb = LY(0.3194);
-  return S.dessine(`<g><path d="M${RK.X(x0)} ${RK.Y(f1)}H${RK.X(x1)}V${RK.Y(f0)}H${RK.X(x0)}Z" fill="none" stroke="${GRIS}" stroke-width="1.5" stroke-dasharray="4 3"/>`
-    + `<path d="M${RK.X(x1)} ${RK.Y(f1)}L${bx} ${by}M${RK.X(x1)} ${RK.Y(f0)}L${bx} ${by + bh}" stroke="#c3cde0" stroke-width="1.5"/>`
-    + `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="10" fill="#fff" stroke="${GRIS}" stroke-width="2"/>`
-    + `<path d="${c}" fill="none" stroke="${BLEU}" stroke-width="3"/><path d="${d}" fill="none" stroke="${VIOLET}" stroke-width="3"/>`
-    + `<path d="M${gx.toFixed(1)} ${ya.toFixed(1)}V${yb.toFixed(1)}" stroke="${ROUGE}" stroke-width="6" stroke-linecap="round"/>`
-    + t(bx + 10, by + 20, 'loupe', `${att(13, GRIS, 800)} text-anchor="start"`)
-    + t(gx - 10, ya - 8, 'F̂₁₀₀ = 0,41', `${att(14, VIOLET, 800)} text-anchor="end"`)
-    + t(gx + 10, yb + 20, 'F₀ = 0,32', `${att(14, BLEU, 800)} text-anchor="start"`)
-    + t(gx + 12, (ya + yb) / 2 + 5, 'D = 0,0906', `${att(15, ROUGE, 800)} text-anchor="start"`) + '</g>');
-}
-/* le balayage : un curseur parcourt l'axe et montre l'écart, le plus grand reste allumé */
-async function balayage(S) {
-  const curseur = S.dessine(`<path d="M0 ${RK.Y(1) - 6}V${RK.base}" stroke="${GRIS}" stroke-width="1.5" stroke-dasharray="4 4"/>`);
-  const seg = S.dessine(`<path d="M0 0" stroke="${ROUGE}" stroke-width="5" stroke-linecap="round"/>`);
-  await S.tween(2200, k => {
-    const x = -3.2 + 6.4 * k, X = RK.X(x).toFixed(1);
-    curseur.setAttribute('d', `M${X} ${RK.Y(1) - 6}V${RK.base}`);
-    seg.setAttribute('d', `M${X} ${RK.Y(Fn(x)).toFixed(1)}V${RK.Y(APD.loi.pnorm(x)).toFixed(1)}`);
-  });
-  curseur.remove(); seg.remove();
-}
-const CONS_KS = ['> set.seed(30)', '> x <- rnorm(100, mean = 0, sd = 1)', '> ks.test(x, "pnorm", mean = 0, sd = 1)', '',
-  '    Asymptotic one-sample Kolmogorov-Smirnov test', '', 'data:  x', 'D = 0.090577, p-value = 0.3848', 'alternative hypothesis: two-sided'];
-const Z_KS = [[7, 0, 12, 'z-d'], [7, 14, 30, 'z-p'], [8, 24, 33, 'z-alt']];
+const TFA = 'threshold_for_alpha <- function(alpha, n=100, p0=0.2) {\n  for (k in 0:n) {\n    if (pbinom(k - 1, size=n, prob=p0, lower.tail=FALSE) <= alpha) {\n      return(k/n)\n    }\n  }\n  return(1)\n}';
+const PRELUDE2 = 'n <- 100\np0 <- 0.2\np1 <- 0.3\n' + TFA;
+const ALPHAK = { 24: 0.1891, 25: 0.1314, 26: 0.0875, 27: 0.0558, 28: 0.0342, 29: 0.0200, 30: 0.0112 };
 
-function dossier2(r) {
-  let d = H.champ('Échantillon', 'n = 100 valeurs') + H.champ('En R', 'set.seed(30) ; rnorm(100)');
-  if (vu(r, 2)) d += H.champ('Marche de F̂<sub>n</sub>', '1/n = 0,01', neuf(r, 2));
-  let te = '';
-  if (vu(r, 1)) te += H.champ('Loi testée F₀', '𝒩(0, 1) : pnorm', neuf(r, 1));
-  if (vu(r, 4)) te += H.champ('H₀', 'F = F₀', neuf(r, 4)) + H.champ('H₁', 'F ≠ F₀', neuf(r, 4));
-  if (vu(r, 5)) te += H.champ('Statistique', 'D = 0,0906 (vers x = −0,47)', neuf(r, 5));
-  if (vu(r, 8)) te += H.champ('p-valeur', '0,3848', neuf(r, 8));
-  if (vu(r, 10)) te += H.champ('Décision (α = 5 %)', 'adéquation non rejetée', neuf(r, 10));
-  return H.env('data', 'Les données', 'ce qu\'on observe', d)
-    + (te ? H.env('paquet', 'Le test', 'Kolmogorov–Smirnov', te) : '')
-    + (r.i < 1 ? H.vide('La loi testée et le test s\'ajouteront ici.') : '');
+/* les 20 valeurs de rnorm(20, mean = 0.4, sd = 1) après set.seed(123), arrondies pour le dessin */
+const X20 = [-0.16, 0.17, 1.959, 0.471, 0.529, 2.115, 0.861, -0.865, -0.287, -0.046, 1.624, 0.76, 0.801, 0.511, -0.156, 2.187, 0.898, -1.567, 1.101, -0.073];
+function nuage20(moy) {
+  const R = APD.repere({ x: 60, y: 120, w: 780, h: 160, de: -2.5, a: 3, ymax: 1, grad: [-2, -1, 0, 1, 2, 3], titre: 'les 20 valeurs de x' });
+  const pile = {};
+  let h = R.svg + tx(450, 70, 'un échantillon de 20 nombres…', { t: 16 });
+  X20.forEach(v => { const b = Math.round(v * 4); pile[b] = (pile[b] || 0) + 1; h += `<circle cx="${R.X(v).toFixed(1)}" cy="${R.base - 10 - (pile[b] - 1) * 17}" r="7.5" fill="${BLEU_C}" stroke="${BLEU}" stroke-width="2"/>`; });
+  if (nb(moy)) h += R.marque(moy, { label: `…résumé par un seul : t_obs = ${virg(moy, 4)}`, couleur: ROUGE, haut: 130, pointille: false, ep: 3.5 });
+  return h;
+}
+/* deux axes alignés : la proportion p̂ et le nombre X ; la région critique en bleu */
+function deuxAxes(cas) {
+  const X = v => 90 + (v - 10) / 30 * 720;
+  let h = `<path d="M70 150H830M70 290H830" stroke="${GRIS}" stroke-width="2.5"/>`
+    + tx(70, 112, 'statistique p̂ (proportion)', { t: 16, a: 'text-anchor="start"', c: cas === 1 ? GRIS : ENCRE }) + tx(70, 252, 'statistique X (nombre d\'écoles)', { t: 16, a: 'text-anchor="start"', c: cas === 0 ? GRIS : ENCRE });
+  for (let v = 10; v <= 40; v += 5) h += `<path d="M${X(v)} 150v8M${X(v)} 290v8" stroke="${GRIS}" stroke-width="2"/>` + tx(X(v), 178, `0,${v}`, { t: 14, g: 500, c: '#33415f' }) + tx(X(v), 318, v, { t: 14, g: 500, c: '#33415f' });
+  h += `<rect x="${X(28)}" y="138" width="${X(40) - X(28)}" height="12" fill="${BLEU}" opacity="${cas === 1 ? 0.2 : 0.5}"/><rect x="${X(28)}" y="278" width="${X(40) - X(28)}" height="12" fill="${BLEU}" opacity="${cas === 0 ? 0.2 : 0.5}"/>`
+    + `<path d="M${X(28)} 130V300" stroke="${BLEU}" stroke-width="3" stroke-dasharray="7 5"/>`
+    + tx(X(34), 128, 'I_W : p̂ ≥ 0,28', { t: 15, c: BLEU, g: 800 }) + tx(X(34), 268, 'I_W : X ≥ 28', { t: 15, c: BLEU, g: 800 })
+    + tx(X(19), 128, 'on conserve H₀', { t: 15, c: VERT }) + tx(X(19), 268, 'on conserve H₀', { t: 15, c: VERT })
+    + tx(450, 360, 'même règle, deux écritures : X = 100 × p̂ et k = 100 × s', { t: 15, c: GRIS });
+  return h;
+}
+/* le risque d'un seuil k : barres sous H0, région X ≥ k en rouge ; exclu : barre barrée */
+function risqueSeuil(k, val, o = {}) {
+  let h = serie(0.2, j => j >= k ? ROUGE : VERT_C) + traitSeuil(k, o.label || `région critique : X ≥ ${k}`) + nomLoi(0.2, VERT, 20);
+  if (o.exclu != null) { const x = RB.X(o.exclu), y = RB.Y(B(o.exclu, 0.2)); h += `<path d="M${x - 11} ${y - 6}L${x + 11} ${RB.base - 4}M${x + 11} ${y - 6}L${x - 11} ${RB.base - 4}" stroke="${ENCRE}" stroke-width="3"/>` + tx(x - 14, y - 14, `${o.exclu} : exclu`, { t: 14, a: `text-anchor="end" ${HALO}` }); }
+  return h + boite(612, 70, 250, [[o.titre || `α(${k}) = P(X ≥ ${k} | H₀)`], [nb(val) ? `= ${virg(val, 4)}` : '= ?', ROUGE]], { t: 14 });
+}
+/* tableau des risques α(k) ; lim : limite ; hl : ligne retenue ; montre : valeurs affichées */
+function tableK(o = {}) {
+  const cols = [110, 250, 450, 640, 790], lim = o.lim ?? 0.05;
+  let h = `<rect x="30" y="16" width="840" height="368" rx="18" fill="#fff" stroke="#d6deee" stroke-width="2"/>`
+    + ['seuil k', 's = k / 100', 'α(k) = P(X ≥ k | H₀)', 'α(k) ≤ 0,05 ?', 'α(k) ≤ 0,10 ?'].map((e, j) => tx(cols[j], 50, e, { t: 15, c: GRIS })).join('');
+  [24, 25, 26, 27, 28, 29, 30].forEach((k, i) => {
+    const y = 64 + i * 44, hl = o.hl === k, a = ALPHAK[k];
+    const cell = (v, ok, j) => tx(cols[j], y + 26, v, { t: 16, c: ok == null ? ENCRE : ok ? VERT : ROUGE, g: 700 });
+    h += `<g data-k="k${k}"><rect class="cadre" x="44" y="${y}" width="812" height="38" rx="10" fill="${hl ? '#e3f6ec' : i % 2 ? '#f7f9fd' : '#fff'}" stroke="${hl ? VERT : '#e3e8f2'}" stroke-width="${hl ? 3 : 1.5}"/>`
+      + cell(k, null, 0) + cell(`0,${k}`, null, 1)
+      + (o.montre ? cell(virg(a, 4), null, 2) + cell(a <= 0.05 ? 'oui' : 'non', a <= 0.05, 3) + cell(a <= 0.1 ? 'oui' : 'non', a <= 0.1, 4) : cell('?', null, 2)) + '</g>';
+  });
+  return h;
+}
+
+const SCRIPT2 = [
+  [-1, '# Les hypothèses (déjà connu)'], [-1, 'n <- 100'], [-1, 'p0 <- 0.2'], [-1, 'p1 <- 0.3'],
+  [1, '# 1. Une statistique décisionnelle'], [1, 'set.seed(123)'], [1, 'x <- rnorm(20, mean=0.4, sd=1)'], [1, 't_obs <- mean(x)'],
+  [4, '# 2. Le plus petit seuil s = k/n tel que P(X >= k | H0) <= alpha'], ...TFA.split('\n').map(l => [4, l]), [4, 's_005 <- threshold_for_alpha(0.05, n, p0)'],
+  [6, '# 3. Pour alpha = 10 %'], [6, 's_010 <- threshold_for_alpha(0.10, n, p0)']
+];
+const CHAMPS2 = [[-1, 'H₀, observé', 'p = 0,2 ; p̂ = 0,25'], [1, 'Région critique', 'X ≥ k (p̂ ≥ s)'], [2, 'α(26)', '0,0875'], [3, 'k* pour 5 %, 10 %', '28 ; 26'],
+  [4, 's_005', '0,28'], [5, 'Risque réel (k = 28)', '0,0342'], [6, 's_010 ; décision', '0,26 ; 0,25 sous les deux seuils : H₀ conservée']];
+
+/* parcours de la boucle : k de 24 à 28, on s'arrête au premier risque ≤ 0,05 */
+async function balayage(S, anim) {
+  if (!anim) { S.dessine(`<g>${tableK({ montre: true, hl: 28 })}</g>`); return; }
+  const g = S.dessine(`<g>${tableK({ montre: false })}</g>`);
+  for (const k of [24, 25, 26, 27, 28]) { await S.pause(650); g.innerHTML = tableK({ montre: true, hl: k }); }
 }
 
 JEU.niveau('m4-n2', {
-  panneauTitre: 'Le dossier',
-  description: 'Cent valeurs sur un axe, la fonction de répartition théorique (courbe) et la fonction de répartition empirique (escalier), et leur écart maximal',
-  astuce: 'Courbe bleue : F₀, la loi testée. Escalier violet : les données. Lis « Le cours » avant de répondre. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier2,
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRELUDE2 },
+  description: 'La loi binomiale du nombre d\'écoles concernées si H0 est vraie, en barres, avec la région critique X ≥ k et son risque, puis le tableau des risques et la boucle qui trouve le seuil',
+  astuce: 'Barres vertes : les valeurs de X si H₀ est vraie ; en rouge, la région critique, où l\'on choisit H₁. Choisis le code dans les menus : il tourne pour de vrai.',
+  panneau: fabriqueScript(SCRIPT2, CHAMPS2, 'Le test', 'H₀ : p = 0,2 · H₁ : p = 0,3 · règle X ≥ k'),
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Le notebook tire <b>100 valeurs</b> au hasard dans une loi normale 𝒩(0, 1), avec <code>set.seed(30)</code>. Chaque trait violet, sur l'axe, est une valeur.
-        <p>Ces 100 valeurs sont-elles compatibles avec la loi 𝒩(0, 1) ? Le khi-deux obligerait à les ranger dans des classes, et tu as vu que le résultat dépendrait du découpage.</p>
-        <p>Ta mission : un test <b>sans classes</b>, le test de <b>Kolmogorov–Smirnov</b>, qui compare deux <b>fonctions de répartition</b>. En R : <code>ks.test</code>.</p>`,
-      scene: (S, r) => ks(S, { animRug: r.anim }) },
-
-    { titre: 'La fonction de répartition', source: 'S6 · partie 4',
-      texte: 'Le test repose sur un objet que tu as croisé au cours 1 avec <code>pnorm</code>.',
-      lecon: H.def('Fonction de répartition F(x) :', 'la probabilité que la variable soit inférieure ou égale à x : F(x) = P(X ≤ x). Elle monte de 0 à 1.')
-        + '<p>Pour la loi testée, on la note <b>F<sub>0</sub></b>. Pour la loi 𝒩(0, 1), F<sub>0</sub> est la fonction <code>pnorm</code> de R : c\'est la courbe bleue.</p>',
-      q: { p: 'Que vaut F<sub>0</sub>(0) pour la loi 𝒩(0, 1) ?', saisie: {
-        verifier: APD.nombre(0.5, 0.001, 'La loi 𝒩(0, 1) est symétrique autour de 0 : quelle part de la probabilité est à gauche de 0 ?'), aide: 'un nombre, par exemple 0,25', essai: '0,5',
-        ex: '<code>pnorm(0)</code> vaut 0,5 : la moitié des valeurs d\'une loi 𝒩(0, 1) sont inférieures ou égales à 0.' } },
-      scene(S, r) {
-        ks(S, { f0: true });
-        if (r.repondu) S.dessine(etiquette(RK.X(-2.6), RK.Y(0.72), RK.X(0), RK.Y(0.5), 'F₀(0) = 0,5', BLEU));
+      texte: `Au niveau 1, la règle « choisir H₁ si X ≥ 28 » était donnée toute faite. D'où vient ce 28 ?
+        <p>Ta mission : <b>calculer le seuil avec R</b>. On veut le plus petit seuil dont le risque α (rejeter H₀ à tort) reste sous la limite choisie : 5 %, puis 10 %. Tu écriras la fonction <code>threshold_for_alpha</code>, qui cherche ce seuil avec une <b>boucle</b>, puis tu décideras pour les 25 écoles.</p>
+        <p>Les barres montrent ce que donneraient 100 écoles si H₀ (p = 0,2) était vraie : c'est l'outil qui fixe le seuil.</p>`,
+      async scene(S, r) {
+        const g = S.dessine(`<g>${serie(0.2, () => VERT_C)}${nomLoi(0.2, VERT, 20)}${marqueObs(25, 'x_obs = 25')}${boite(612, 70, 250, [['règle : H₁ si X ≥ k'], ['k = ?', ROUGE]], { t: 15 })}</g>`);
+        if (r.anim) await S.apparait(g, 600);
       } },
 
-    { titre: 'La fonction de répartition empirique', source: 'S6 · partie 4',
-      texte: 'Côté données, on construit la même chose, mais avec l\'échantillon.',
-      lecon: '<p>On range les observations par ordre croissant :</p>' + APD.f('x<sub>(1)</sub> ≤ x<sub>(2)</sub> ≤ … ≤ x<sub>(n)</sub>')
-        + H.def('Fonction de répartition empirique F̂<sub>n</sub>(x) :', 'la <b>proportion d\'observations</b> inférieures ou égales à x.')
-        + '<p>C\'est une fonction <b>en escalier</b> : elle vaut 0 à gauche de x<sub>(1)</sub>, puis monte d\'une marche à chaque observation, jusqu\'à 1 après x<sub>(n)</sub>.</p>',
-      q: { p: 'Avec n = 100 observations, quelle est la hauteur d\'une marche ?', saisie: {
-        verifier: APD.nombre(0.01, 0, 'À chaque observation franchie, la proportion gagne une observation sur n.'), aide: 'un nombre', essai: '0,01',
-        ex: '1/100 = 0,01 : à chaque observation franchie, la proportion d\'observations ≤ x gagne 1 sur 100. Après les 100 marches, l\'escalier atteint 1.' } },
-      scene: (S, r) => ks(S, { f0: true, esc: r.repondu, animEsc: r.repondu && r.anim }) },
+    { titre: 'Résumer, puis découper',
+      cours: [
+        { texte: '<p>L\'échantillon complet, ce sont n nombres : un point de ℝⁿ, impossible à dessiner. On le résume par <b>un seul nombre</b>, la <b>statistique décisionnelle</b> t(X), et c\'est sur elle qu\'on décide. Pour les écoles : X (ou p̂ = X / n). Pour un échantillon de mesures, souvent la moyenne :</p>',
+          faire: 'Exécute.', action: { r: 'set.seed(123)\nx <- rnorm(20, mean=0.4, sd=1)\nt_obs <- mean(x)\nt_obs', valeurs: ['t_obs'] },
+          apres: '<p>20 nombres résumés par un seul : t_obs = 0,5416. C\'est ce nombre qu\'on comparerait à la région critique.</p>',
+          scene: (S, c) => S.dessine(`<g>${nuage20(c.fait ? (c.R.t_obs ?? 0.5416238) : null)}</g>`) },
+        { texte: H.def('Région critique :', 'l\'ensemble des valeurs de la statistique qui font <b>choisir H₁</b> ; notée W pour l\'échantillon, I<sub>W</sub> pour la statistique.')
+            + APD.f('D<sub>1</sub> si t(X) ∈ I<sub>W</sub>') + APD.f('α = P(t(X) ∈ I<sub>W</sub> | H<sub>0</sub>)') + APD.f('β = P(t(X) ∉ I<sub>W</sub> | H<sub>1</sub>)'),
+          faire: 'Compare les deux écritures.', action: { bascule: ['avec p̂', 'avec X'] },
+          apres: ['<p>Sur la proportion : I<sub>W</sub> = { p̂ ≥ 0,28 }.</p>', '<p>Sur le nombre d\'écoles : I<sub>W</sub> = { X ≥ 28 }. C\'est la même région : X = 100 × p̂.</p>'],
+          scene: (S, c) => S.dessine(`<g>${deuxAxes(c.choix)}</g>`) }
+      ],
+      q: { p: 'Avec la règle « choisir H₁ si p̂ ≥ 0,26 », quelle est la région critique, en nombre d\'écoles sur 100 ?', o: [
+        ['X ≥ 26', true, '26 écoles sur 100, c\'est une proportion de 0,26 : k = 100 × 0,26 = 26.'],
+        ['X ≥ 0,26', false, 'X compte des écoles : un entier entre 0 et 100. Le seuil en écoles est k = 100 × s = 26.'],
+        ['X &lt; 26', false, 'Ce sont les valeurs où l\'on conserve H₀ (W̄). La région critique contient celles qui font choisir H₁.']] },
+      scene: (S) => S.dessine(`<g>${deuxAxes(null)}</g>`) },
 
-    { titre: 'Les deux fonctions en R', source: 'S6 · partie 4',
-      texte: 'R trace l\'escalier et la courbe en deux lignes.',
-      lecon: APD.r(['plot(ecdf(x))', 'curve(pnorm(x), add = TRUE)'])
-        + '<ul><li><code>ecdf(x)</code> (empirical cumulative distribution function) : la fonction de répartition <b>empirique</b> de x, l\'escalier ; <code>plot</code> la dessine.</li>'
-        + '<li><code>curve(pnorm(x), add = TRUE)</code> : ajoute la courbe de F<sub>0</sub> sur le même dessin.</li></ul>',
-      q: { p: 'Dans ce code, quelle ligne dessine l\'escalier ?', o: [
-        ['plot(ecdf(x))', true, '<code>ecdf(x)</code> calcule la fonction de répartition empirique des 100 valeurs, et <code>plot</code> la dessine : l\'escalier violet.'],
-        ['curve(pnorm(x), add = TRUE)', false, 'Cette ligne ajoute la courbe lisse de F₀ = pnorm, la loi 𝒩(0, 1) : c\'est la courbe bleue, pas l\'escalier.'],
-        ['Aucune : R ne trace pas d\'escalier', false, '<code>ecdf</code> existe justement pour cela : <code>plot(ecdf(x))</code> trace l\'escalier de la fonction de répartition empirique.']] },
-      scene: S => ks(S, { f0: true, esc: true }) },
+    { titre: 'Le risque d\'un seuil',
+      cours: [
+        { texte: '<p>Si H₀ est vraie, X suit la loi binomiale B(100 ; 0,2) : ce sont les barres. Avec le seuil k, on choisit H₁ à tort pour <b>chaque</b> valeur à partir de k. Le risque du seuil est la somme de ces barres :</p>'
+            + APD.f('α(k) = P(X ≥ k | H<sub>0</sub>)'),
+          faire: 'Essaie les seuils 27, 28 et 29.', action: { bascule: ['k = 27', 'k = 28', 'k = 29'] },
+          apres: '<p>27 : 0,0558 ; 28 : 0,0342 ; 29 : 0,0200. Monter le seuil retire des barres : <b>α(k) diminue quand k augmente</b>.</p>',
+          scene: (S, c) => { const k = [27, 28, 29][c.choix ?? 0]; S.dessine(`<g>${risqueSeuil(k, c.choix == null ? null : ALPHAK[k])}</g>`); } },
+        { texte: '<p>Dans R, ce risque s\'écrit <code>pbinom(k - 1, size=n, prob=p0, lower.tail=FALSE)</code>. Rappel : <code>pbinom(q, size, prob)</code> donne P(X ≤ q) ; avec <code>lower.tail=FALSE</code>, l\'aire à droite, P(X &gt; q), <b>strictement</b> au-dessus de q. X est un entier : « X &gt; k − 1 », c\'est « X ≥ k ».</p>',
+          faire: 'Compare q = k − 1 et q = k, pour k = 28.', action: { bascule: ['q = 27 (k − 1)', 'q = 28 (k)'] },
+          apres: ['<p>P(X &gt; 27) = P(X ≥ 28) = 0,0342 : le risque du seuil 28.</p>', '<p>P(X &gt; 28) = P(X ≥ 29) = 0,0200 : un cran trop haut, la barre 28 est oubliée.</p>'],
+          scene: (S, c) => { const q = c.choix === 1 ? 28 : 27; S.dessine(`<g>${risqueSeuil(q + 1, c.choix == null ? null : ALPHAK[q + 1], { exclu: q, label: `X &gt; ${q}, c'est X ≥ ${q + 1}`, titre: `pbinom(${q}, …, lower.tail=FALSE)` })}</g>`); } }
+      ],
+      q: { colonne: true, p: 'Le risque du seuil k s\'écrit <code>pbinom(k - 1, size=n, prob=p0, lower.tail=FALSE)</code>. Que donnerait <code>pbinom(k, size=n, prob=p0, lower.tail=FALSE)</code> pour k = 26 ?', o: [
+        ['P(X ≥ 27) = 0,0558 : la barre 26 est oubliée', true, 'lower.tail=FALSE donne P(X &gt; q) : avec q = 26, c\'est X ≥ 27. Le bon risque du seuil 26 est 0,0875.'],
+        ['P(X ≥ 26) = 0,0875, le même résultat', false, 'P(X &gt; 26) ne contient pas X = 26 : c\'est pour cela qu\'on écrit k − 1.'],
+        ['P(X ≤ 26), la probabilité de conserver H₀', false, 'Avec lower.tail=FALSE, pbinom donne l\'aire à droite, pas à gauche.']] },
+      scene: (S, r) => S.dessine(`<g>${risqueSeuil(27, r.repondu ? ALPHAK[27] : null, { exclu: 26, label: 'X &gt; 26, c\'est X ≥ 27', titre: 'pbinom(26, …, lower.tail=FALSE)' })}</g>`) },
 
-    { titre: 'Les hypothèses', source: 'S6 · partie 4',
-      texte: 'Le test s\'applique ici au <b>cas continu</b>.',
-      lecon: APD.f('H<sub>0</sub> : F(x | H<sub>0</sub>) = F<sub>0</sub>(x)') + APD.f('H<sub>1</sub> : F(x) ≠ F<sub>0</sub>(x)')
-        + '<p>F est la vraie fonction de répartition des données, inconnue. Si H₀ est vraie, l\'escalier doit rester <b>proche</b> de la courbe F₀.</p>',
-      q: { p: 'Dans l\'exemple, que dit H₀ ?', colonne: true, o: [
-        ['Les données suivent la loi 𝒩(0, 1) : leur fonction de répartition est pnorm', true, 'H₀ fixe toute la loi : normale, de moyenne 0 et d\'écart-type 1. F₀ est alors pnorm.'],
-        ['L\'escalier et la courbe sont exactement confondus', false, 'Même sous H₀, un escalier de 100 marches ne colle jamais parfaitement à une courbe lisse. H₀ porte sur la vraie loi F des données, pas sur l\'escalier.'],
-        ['Les données ne suivent pas la loi 𝒩(0, 1)', false, 'C\'est H₁. H₀ est l\'hypothèse de référence : les données suivent la loi testée.']] },
-      scene: S => ks(S, { f0: true, esc: true }) },
+    { titre: 'Le plus petit seuil qui passe',
+      cours: [
+        { texte: '<p>On veut α(k) ≤ α, la limite fixée à l\'avance. Voici les risques de plusieurs seuils, calculés par R :</p>',
+          faire: 'Affiche les risques.', action: { bouton: 'Calculer les risques' },
+          apres: '<p>Parmi les seuils qui passent sous la limite, on prend le <b>plus petit</b> : c\'est lui qui garde la meilleure chance de détecter H₁.</p>'
+            + APD.f('k* = min { k : α(k) ≤ α }')
+            + '<p>Pour α = 5 % : α(27) = 0,0558 dépasse, α(28) = 0,0342 passe. k* = 28, d\'où s = 0,28.</p>',
+          async scene(S, c) { const g = S.dessine(`<g>${tableK({ montre: c.anim || c.fait, hl: c.anim || c.fait ? 28 : null })}</g>`); if (c.anim) await S.apparait(g, 500); } }
+      ],
+      q: { p: 'Pour <b>α = 10 %</b>, quel est le seuil k* ? (tu peux cliquer dans le tableau)', o: [
+        ['k* = 26', true, 'α(25) = 0,1314 dépasse 0,10 ; α(26) = 0,0875 passe dessous. k* = 26, s = 0,26.', 'k26'],
+        ['k* = 25', false, 'α(25) = 0,1314 est plus grand que 0,10 : ce seuil rejetterait H₀ à tort plus de 10 fois sur 100.', 'k25'],
+        ['k* = 28', false, '28 passe aussi, mais 26 est plus petit : il détecte mieux H₁. On prend le premier seuil qui passe.', 'k28']] },
+      scene: (S, r) => S.dessine(`<g>${tableK({ montre: true, hl: r.repondu ? 26 : null })}</g>`) },
 
-    { titre: 'La statistique Dₙ', source: 'S6 · partie 4',
-      texte: 'Il faut un nombre qui mesure l\'écart entre l\'escalier et la courbe.',
-      lecon: '<p>La statistique est l\'<b>écart maximal</b> entre les deux fonctions :</p>' + APD.f('D<sub>n</sub> = sup<sub>x</sub> | F̂<sub>n</sub>(x) − F<sub>0</sub>(x) |')
-        + '<p>« sup » se lit « la plus grande valeur atteinte » quand x parcourt tout l\'axe. Sur la scène : le plus grand <b>écart vertical</b> entre l\'escalier et la courbe, que l\'escalier soit au-dessus ou en dessous.</p>',
-      q: { p: 'Trois écarts sont marqués en orange. Lequel est D<sub>100</sub> ? (tu peux cliquer dessus)', o: [
-        ['Celui vers x = −0,47', true, 'C\'est le plus grand : à x = −0,47, l\'escalier vaut 0,41 (41 observations sur 100) et la courbe 0,32. Cet écart de 0,0906 est le maximum : D<sub>100</sub> = 0,0906.', 'dmax'],
-        ['Celui vers x = 0', false, 'Il vaut environ 0,05 (0,54 contre 0,49) : c\'est un écart, pas le plus grand. D<sub>n</sub> est le maximum de tous les écarts.', 'd0'],
-        ['Celui vers x = 1,57', false, 'Ici l\'escalier passe sous la courbe, d\'environ 0,03 (0,91 contre 0,94). La valeur absolue compte les deux sens, mais cet écart reste plus petit que celui de x = −0,47.', 'd2']] },
+    { titre: 'La boucle qui cherche',
+      cours: [
+        { texte: '<p>Pour trouver ce premier k, R essaie k = 0, 1, 2, … <b>dans l\'ordre</b> et regarde si le risque passe sous α. Rappel : <code>for (k in 0:n)</code> répète pour chaque k ; dans une fonction, <code>return()</code> rend une valeur et <b>arrête tout</b>, boucle comprise. Si aucun k ne passe, la fonction rend 1.</p>',
+          faire: 'Lance la recherche pour α = 5 %.', action: { bouton: 'Lancer la boucle' },
+          apres: '<p>24, 25, 26, 27 : risque au-dessus de 0,05. 28 : 0,0342 ≤ 0,05, la fonction s\'arrête et rend k/n = 0,28.</p>',
+          scene: (S, c) => balayage(S, c.anim) }
+      ],
+      q: { p: 'Complète la fonction qui rend le seuil s pour un risque alpha, puis appelle-la pour <b>α = 5 %</b>.', r: {
+        depart: 'threshold_for_alpha <- function(alpha, n=100, p0=0.2) {\n  ___ {\n    if (___) {\n      return(___)\n    }\n  }\n  return(1)\n}\ns_005 <- threshold_for_alpha(0.05, n, p0)\ns_005',
+        choix: [
+          ['for (k in 0:n)', ['for (k in n:0)', 'La boucle descendrait de 100 à 0 : le premier k qui passe serait 100, le plus grand. R rend 1.'], ['for (k in 0:alpha)', '0:alpha vaut 0:0.05, c\'est-à-dire seulement 0 : un seul essai, qui ne passe pas. R rend 1.']],
+          ['pbinom(k - 1, size=n, prob=p0, lower.tail=FALSE) <= alpha',
+            ['pbinom(k - 1, size=n, prob=p0, lower.tail=FALSE) >= alpha', 'On cherche un risque au plus égal à α. Avec >=, k = 0 passe tout de suite (risque 1) : R rend 0.'],
+            ['pbinom(k - 1, size=n, prob=p0) <= alpha', 'Sans lower.tail=FALSE, c\'est P(X ≤ k − 1), l\'aire à gauche : elle vaut 0 pour k = 0, R rend 0.']],
+          ['k/n', ['k', 'La fonction doit rendre le seuil en proportion, s = 0,28, pas 28 écoles.'], ['alpha', 'On veut le seuil, pas le risque : R rendrait 0,05.']]
+        ],
+        indices: ['Essayer k de 0 à n dans l\'ordre ; rendre le premier dont le risque P(X ≥ k | H₀) est au plus α.', 'Le risque de k s\'écrit avec k − 1 et lower.tail=FALSE ; le seuil se rend en proportion.'],
+        valeurs: ['s_005'],
+        ex: 's_005 = 0,28 : le seuil du niveau 1, retrouvé par R.' } },
+      scene: (S, r) => S.dessine(`<g>${nb(r.R.s_005) && r.R.s_005 >= 0.1 && r.R.s_005 <= 0.4 ? risqueSeuil(Math.round(r.R.s_005 * 100), ALPHAK[Math.round(r.R.s_005 * 100)] ?? null, { label: `s = ${virg(r.R.s_005, 2)}` }) : tableK({ montre: true, hl: r.repondu ? 28 : null })}</g>`) },
+
+    { titre: 'Le risque réel',
+      cours: [
+        { texte: '<p>On a visé α = 5 % et trouvé k = 28. Quel risque prend-on vraiment ?</p>',
+          faire: 'Affiche le risque du seuil 28.', action: { bouton: 'Afficher' },
+          apres: '<p>Le risque réel est <b>0,034</b>, pas 0,05. La loi binomiale est <b>discrète</b> : α(k) saute d\'une valeur à l\'autre (0,0558 pour 27, 0,0342 pour 28) et ne tombe jamais pile sur 5 %. On prend le premier seuil qui passe sous la limite.</p>',
+          async scene(S, c) { const g = S.dessine(`<g>${risqueSeuil(28, c.anim || c.fait ? ALPHAK[28] : null, { titre: 'risque réel du seuil 28' })}</g>`); if (c.anim) await S.apparait(g, 400); } }
+      ],
+      q: { p: 'Avec la règle X ≥ 28, quelle est la probabilité de rejeter H₀ alors qu\'elle est vraie ?', o: [
+        ['0,034', true, 'C\'est α(28), calculé par R : 0,03415. Il est sous la limite de 5 %, sans l\'atteindre.'],
+        ['0,05 exactement', false, '0,05 est la limite qu\'on s\'est fixée. Le vrai risque du seuil choisi est α(28) = 0,034 : la loi discrète ne permet pas d\'obtenir exactement 5 %.'],
+        ['0,0558', false, '0,0558 est le risque du seuil 27, écarté parce qu\'il dépasse 5 %.']] },
+      scene: (S) => S.dessine(`<g>${risqueSeuil(28, ALPHAK[28], { titre: 'risque réel du seuil 28' })}</g>`) },
+
+    { titre: 'Décider',
+      cours: [
+        { texte: '<p>Les seuils sont calculés avant de regarder l\'échantillon. La fonction <code>threshold_for_alpha</code> est déjà dans ton script.</p>',
+          faire: 'Exécute.', action: { r: 's_005 <- threshold_for_alpha(0.05, n, p0)\ns_005', valeurs: ['s_005'] },
+          apres: '<p>s = 0,28 pour α = 5 %. Seulement maintenant, on regarde l\'échantillon : p̂ = 0,25 &lt; 0,28, on <b>conserve H₀</b>.</p>',
+          scene: (S) => S.dessine(`<g>${serie(0.2, j => j >= 28 ? ROUGE : VERT_C)}${traitSeuil(28, 's = 0,28')}${marqueObs(25, 'x_obs = 25 : p̂ = 0,25')}</g>`) }
+      ],
+      q: { p: 'Calcule le seuil pour <b>α = 10 %</b>.', r: {
+        depart: '# threshold_for_alpha est définie plus haut dans ton script\ns_010 <- threshold_for_alpha(___, n, p0)\ns_010',
+        choix: [
+          ['0.10', ['10', 'Un risque s\'écrit en proportion : 10 % = 0.10. Avec 10, k = 0 passe déjà (risque 1 ≤ 10) : s = 0, on rejetterait toujours.'], ['0.90', '0,90 = 1 − α. Avec 0.90, la boucle s\'arrête à k = 16 : s = 0,16, on rejetterait H₀ presque toujours.']]
+        ],
+        indices: ['α = 10 % s\'écrit 0.10.'],
+        valeurs: ['s_010'],
+        ex: 's_010 = 0,26. p̂ = 0,25 est sous 0,28 et sous 0,26 : à 5 % comme à 10 %, on conserve H₀.' } },
       async scene(S, r) {
-        if (!r.repondu) return ks(S, { f0: true, esc: true, ecarts: true });
-        if (!r.anim) return ks(S, { f0: true, esc: true, ecarts: true, allume: 'dmax' });
-        await ks(S, { f0: true, esc: true });
-        await balayage(S);
-        ks(S, { seul: true, ecarts: true, allume: 'dmax' });
-      } },
-
-    { titre: 'Pas de classes', source: 'S6 · partie 4',
-      texte: 'C\'est ce qui distingue ce test du khi-deux.',
-      lecon: '<p>Contrairement au khi-deux, il n\'est <b>pas nécessaire de regrouper</b> les observations en classes : on compare directement F̂<sub>n</sub> à F<sub>0</sub>. Le résultat ne dépend donc d\'aucun découpage.</p>'
-        + H.table(['', 'khi-deux', 'Kolmogorov–Smirnov'], [['compare', 'des effectifs par classe', 'des fonctions de répartition'], ['classes', 'oui : le résultat en dépend', 'non'], ['données', 'discrètes ou regroupées', 'continues']]),
-      q: { p: 'Pour les 100 valeurs continues, quel avantage a Kolmogorov–Smirnov sur le khi-deux ?', colonne: true, o: [
-        ['Son résultat ne dépend d\'aucun choix de classes', true, 'Il utilise chaque valeur telle quelle, à sa place dans l\'escalier. Le khi-deux, lui, dépend du découpage (niveau 1, histogrammes à 4, 8 et 20 classes).'],
-        ['Il n\'a pas besoin d\'hypothèse H₀', false, 'Il en a une : F = F₀. Tout test oppose H₀ et H₁.'],
-        ['Il rejette H₀ plus souvent', false, 'Le cours ne dit rien de tel. Son avantage est de se passer des classes, donc de ne pas dépendre d\'un découpage.']] },
-      scene: S => ks(S, { f0: true, esc: true }) },
-
-    { titre: 'Grand écart, petite p-valeur', source: 'S6 · partie 4',
-      texte: 'Comment décider à partir de D<sub>n</sub> ?',
-      lecon: '<p>D<sub>n</sub> vaut 0 si l\'escalier colle à la courbe, et grandit avec le désaccord : on rejette H₀ pour les <b>grandes</b> valeurs de D<sub>n</sub>. '
-        + 'R connaît la loi de D<sub>n</sub> sous H₀ et en déduit la <b>p-valeur</b> : la probabilité, si H₀ est vraie, d\'obtenir un écart maximal au moins aussi grand que celui observé.</p>'
-        + APD.f('p-valeur &lt; α ⟹ on rejette H<sub>0</sub>'),
-      q: { p: 'Si H₀ est fausse, à quoi faut-il s\'attendre ?', colonne: true, o: [
-        ['Un grand écart D<sub>n</sub>, donc une petite p-valeur', true, 'Si les données ne suivent pas F₀, l\'escalier s\'éloigne de la courbe quelque part : D<sub>n</sub> grandit et la p-valeur diminue.'],
-        ['Un D<sub>n</sub> proche de 0', false, 'D<sub>n</sub> proche de 0 veut dire que l\'escalier colle à F₀ : c\'est ce qu\'on attend quand H₀ est vraie.'],
-        ['Une p-valeur proche de 1', false, 'Une p-valeur proche de 1 signale un écart tout à fait ordinaire sous H₀ : elle ne plaide pas contre H₀.']] },
-      scene: S => ks(S, { f0: true, esc: true, ecarts: true, allume: 'dmax' }) },
-
-    { titre: 'Le test avec ks.test', source: 'S6 · partie 4',
-      texte: 'Voici l\'appel du notebook et sa sortie.',
-      lecon: APD.r(['set.seed(30)', 'x <- rnorm(100, mean = 0, sd = 1)', 'ks.test(x, "pnorm", mean = 0, sd = 1)'],
-        ['\tAsymptotic one-sample Kolmogorov-Smirnov test', '', 'data:  x', 'D = 0.090577, p-value = 0.3848', 'alternative hypothesis: two-sided'])
-        + '<ul><li><code>x</code> : les données ; <code>"pnorm"</code> : le <b>nom</b> de la fonction de répartition théorique, entre guillemets ; <code>mean = 0, sd = 1</code> : ses paramètres.</li>'
-        + '<li><code>D</code> : la statistique D<sub>n</sub> ; <code>p-value</code> : la p-valeur ; <code>two-sided</code> : H₁ est F ≠ F₀.</li></ul>',
-      q: { p: 'Que vaut la statistique du test, et que mesure-t-elle ? (tu peux cliquer dans la console)', colonne: true, o: [
-        ['D = 0.090577 : l\'écart maximal entre l\'escalier et la courbe', true, 'C\'est l\'écart vu sur la scène, vers x = −0,47 : 0,41 − 0,32 ≈ 0,09.', 'z-d'],
-        ['p-value = 0.3848 : c\'est l\'écart maximal', false, '0,3848 est la p-valeur, pas l\'écart. L\'écart maximal se lit après « D = ».', 'z-p'],
-        ['two-sided : l\'écart des deux côtés', false, '« two-sided » rappelle seulement que H₁ est F ≠ F₀. La statistique est D = 0.090577.', 'z-alt']] },
-      scene: (S, r) => consoleR(S, { x: 60, y: 40, w: 640, lignes: CONS_KS }, r.repondu && r.anim, Z_KS, r.repondu ? ['z-d'] : []) },
-
-    { titre: 'À toi de taper', source: 'S6 · partie 4',
-      texte: 'À toi d\'écrire l\'appel. Le vecteur <code>x</code> est déjà dans la console.',
-      lecon: '<p>La forme de l\'appel :</p>' + APD.r(['ks.test(<données>, "<fonction de répartition>", <ses paramètres>)'])
-        + '<p>La loi testée doit être <b>entièrement spécifiée</b> : ici, moyenne 0 et écart-type 1.</p>',
-      q: { p: 'Tape l\'appel R qui teste si x suit la loi 𝒩(0, 1).', saisie: {
-        verifier: APD.codeR(['ks.test(x, "pnorm", mean = 0, sd = 1)', 'ks.test(x, "pnorm", 0, 1)', 'ks.test(x, pnorm, mean = 0, sd = 1)'],
-          'ks.test(x, "pnorm", …), puis la moyenne et l\'écart-type : mean = 0, sd = 1.'),
-        aide: 'ks.test(…)', essai: 'ks.test(x, "pnorm", mean = 0, sd = 1)',
-        ex: '<code>ks.test(x, "pnorm", mean = 0, sd = 1)</code> : R répond D = 0.090577, p-value = 0.3848.' } },
-      async scene(S, r) {
-        if (!r.repondu) { APD.taper(S, { x: 60, y: 40, w: 640, lignes: [CONS_KS[0], CONS_KS[1], '> '] }, false); return; }
-        await APD.taper(S, { x: 60, y: 40, w: 640, lignes: CONS_KS }, r.anim);
-      } },
-
-    { titre: 'La conclusion', source: 'S6 · partie 4',
-      texte: 'La p-valeur vaut 0,3848.',
-      lecon: '<p>Même raisonnement qu\'au niveau 1 : on compare la p-valeur à α, puis on rédige, sans oublier que <b>conserver H₀ ne la prouve pas</b>.</p>',
-      q: { p: 'Au risque 5 %, quelle conclusion ?', colonne: true, o: [
-        ['0,3848 &gt; 0,05 : on ne rejette pas l\'adéquation des données à la loi 𝒩(0, 1)', true, 'L\'écart maximal de 0,09 est ordinaire sous H₀ : rien ne permet de dire que les données ne suivent pas 𝒩(0, 1). Ce n\'est pas une preuve qu\'elles la suivent.'],
-        ['0,3848 &gt; 0,05 : les données suivent la loi 𝒩(0, 1), c\'est démontré', false, 'La décision est la bonne, pas la phrase : conserver H₀ ne la démontre pas, on a seulement échoué à la contredire.'],
-        ['D = 0,0906 &gt; 0,05 : on rejette H₀', false, 'D est la statistique, pas une p-valeur : on ne la compare pas à α. La p-valeur, 0,3848, est supérieure à 0,05 : on ne rejette pas H₀.']] },
-      async scene(S, r) {
-        await ks(S, { f0: true, esc: true, ecarts: true, allume: 'dmax' });
+        const k = Math.round((r.R.s_010 ?? 0.26) * 100);
+        S.dessine(`<g>${serie(0.2, j => j >= k ? ROUGE : VERT_C)}${k >= 6 && k <= 42 ? traitSeuil(k, `s = ${virg(k / 100, 2)}`) : ''}${marqueObs(25, 'p̂ = 0,25')}</g>`);
         if (!r.repondu) return;
-        const g = S.dessine(APD.tampon(640, 250, 'H₀ CONSERVÉE', VERT));
-        if (r.anim) await S.apparait(g, 400);
+        const t = S.dessine(APD.tampon(700, 190, 'H₀ CONSERVÉE', VERT));
+        if (r.anim) await S.apparait(t, 400);
       } },
-
-    { titre: 'Le piège : une loi entièrement spécifiée', source: 'S6 · partie 4',
-      texte: 'Dernier point, propre à ce test.',
-      lecon: '<p>Pour Kolmogorov–Smirnov, H₀ doit donner <b>toute</b> la loi : ici, la moyenne 0 et l\'écart-type 1 sont <b>donnés</b> par l\'énoncé, pas estimés sur les données. '
-        + 'C\'est pour cela que l\'appel les écrit en toutes lettres : <code>mean = 0, sd = 1</code>.</p>',
-      q: { p: 'D\'après le cours, que faut-il pour appliquer ks.test ?', colonne: true, o: [
-        ['Une loi entièrement spécifiée dans H₀, paramètres compris', true, 'H₀ : F = F₀, avec F₀ connue en entier. Ici, 𝒩(0, 1) : la loi normale, la moyenne 0 et l\'écart-type 1.'],
-        ['Seulement le nom de la loi : les paramètres se déduisent des données', false, 'Le cours demande une loi entièrement spécifiée : les paramètres sont donnés dans H₀, pas tirés des données.'],
-        ['Des données rangées en classes', false, 'Justement non : Kolmogorov–Smirnov se passe des classes. Il lui faut en revanche une loi F₀ entièrement spécifiée.']] },
-      scene: S => ks(S, { f0: true, esc: true }) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu sais tester une loi continue sans découper les données.'
-        + H.cle('le test de <b>Kolmogorov–Smirnov</b> compare la <b>fonction de répartition empirique</b> F̂<sub>n</sub> (l\'escalier, <code>ecdf</code>) à la fonction de répartition théorique F<sub>0</sub>, dans le cas continu et <b>sans classes</b>. '
-          + 'Statistique : D<sub>n</sub> = sup | F̂<sub>n</sub> − F<sub>0</sub> |, l\'écart maximal ; on rejette H₀ quand D<sub>n</sub> est grand, c\'est-à-dire quand la p-valeur est inférieure à α. '
-          + 'En R : <code>ks.test(x, "pnorm", mean = 0, sd = 1)</code>, avec une loi entièrement spécifiée.'),
-      scene: S => ks(S, { f0: true, esc: true, ecarts: true, allume: 'dmax' }) }
+      texte: 'Tu sais d\'où vient le seuil 0,28, et tu sais le faire calculer par R.'
+        + H.cle('le seuil se calcule avec la <b>loi de la statistique sous H₀</b>. Risque du seuil k : <code>pbinom(k - 1, size=n, prob=p0, lower.tail=FALSE)</code> = P(X ≥ k | H₀) '
+          + '(k − 1, car lower.tail=FALSE donne P(X &gt; q) ; prob = p0, la valeur de H₀). On prend le <b>plus petit k</b> tel que ce risque ≤ α : <code>threshold_for_alpha</code>, '
+          + 'boucle <code>for (k in 0:n)</code> et <code>return(k/n)</code> ; <code>s_005 &lt;- threshold_for_alpha(0.05, n, p0)</code> = 0,28, <code>s_010</code> = 0,26. Le risque réel (0,034) reste sous α : la loi est discrète. '
+          + 'p̂ = 0,25 est sous les deux seuils : on conserve H₀.'),
+      scene: (S) => S.dessine(`<g>${serie(0.2, j => j >= 28 ? ROUGE : VERT_C)}${traitSeuil(28, 's = 0,28')}${marqueObs(25, 'p̂ = 0,25')}${APD.tampon(700, 190, 'H₀ CONSERVÉE', VERT)}</g>`) }
   ]
 });
 
 /* =====================================================================
-   Niveau 3 · Shapiro–Wilk — test spécifique à la loi normale, H0 / H1, bonne puissance pour les petits
-   échantillons (n > 30), le meilleur des trois pour la normalité, shapiro.test et sa sortie (W, p-value),
-   règle au niveau 5 %, ne pas rejeter n'est pas démontrer, synthèse des trois tests.
-   S6, parties 5 et 6. set.seed(30) : x_normal <- rnorm(40) : W = 0.98887, p-value = 0.958 ;
-   set.seed(30) : x_exp <- rexp(40) : W = 0.89165, p-value = 0.001102 (R 4.6.1, identique au notebook).
-   Le notebook ne détaille pas le calcul de W : on décide avec la p-valeur.
+   m4-n3 · La puissance. Source : S5a, partie 1 (code : s <- 0.28 ; k <- ceiling(n*s) ; alpha_exact, beta_exact, 1 - beta_exact),
+   partie 2 (beta, puissance), partie 4 (remarques sur les risques ; ajuster alpha ou n ; code : compute_power et
+   t(sapply(c(25, 50, 100, 200, 500), compute_power))).
+   Code : uniquement celui de la source, avec son ceiling : 100*0.28 vaut 28.000000000000004 en machine, ceiling donne 29,
+   et la cellule affiche alpha_exact = 0,02002021, beta_exact = 0,3767782, 1 - beta_exact = 0,6232218 (risques du seuil 29) ;
+   pour le seuil 0,28 (k = 28), beta = 0,2963662 (texte de la source : 0,296). Le piège est montré sur cette ligne (étape 3).
+   R : k = 26 / 28 / 29 / 30 : alpha 0,0875 / 0,0342 / 0,0200 / 0,0112, beta 0,1631 / 0,2964 / 0,3768 / 0,4623 ;
+   compute_power : 0,3230719 ; 0,4308216 ; 0,7036338 ; 0,9494082 ; 0,9997146 (seuils 0,36 ; 0,32 ; 0,28 ; 0,25 ; 0,232) ;
+   pièges (n = 200) : kcrit → 0,930 ; kcrit/n → 1 ; p0 → 0,049 ; alpha → ~0 ; lower.tail=TRUE → 0,051 ; pbinom(k, …) → 0,245
+   et 0,964 ; p1 dans la boucle → 0,36 et 0,040. Pièges de beta_exact : k → 0,4623 ; k + 1 → 0,5491 ; p0 → 0,9800.
    ===================================================================== */
-const XN = [-2.934, -1.834, -1.819, -1.725, -1.511, -1.421, -1.409, -1.289, -1.243, -1.096, -1.023, -0.912, -0.761, -0.67, -0.668, -0.534, -0.525, -0.522, -0.348, -0.158,
-  -0.059, -0.042, -0.02, 0.111, 0.216, 0.22, 0.232, 0.269, 0.275, 0.531, 0.615, 0.727, 0.754, 0.8, 0.88, 1.273, 1.491, 1.77, 1.825, 2.17]; // set.seed(30) ; sort(rnorm(40))
-const XE = [0.029, 0.055, 0.088, 0.095, 0.132, 0.155, 0.155, 0.183, 0.216, 0.219, 0.461, 0.533, 0.661, 0.699, 0.702, 0.792, 0.792, 0.799, 0.819, 0.832, 0.855, 0.871,
-  0.88, 0.883, 0.901, 0.902, 1.013, 1.123, 1.282, 1.334, 1.346, 1.515, 1.567, 1.725, 2.125, 2.322, 2.349, 2.66, 2.839, 2.874]; // set.seed(30) ; sort(rexp(40))
-const ECH = {
-  n: { xs: XN, de: -3, a: 2.5, pas: 0.5, grad: [-3, -2, -1, 0, 1, 2], nom: 'x_normal', loi: 'tiré de rnorm(40)', w: 'W = 0.98887', p: 'p-value = 0.958' },
-  e: { xs: XE, de: 0, a: 3, pas: 0.25, grad: [0, 1, 2, 3], nom: 'x_exp', loi: 'tiré de rexp(40)', w: 'W = 0.89165', p: 'p-value = 0.001102' }
-};
-/* un échantillon en points empilés par intervalle (pour voir sa forme) */
-function points(S, cle, b, o = {}) {
-  const e = ECH[cle], X = v => b.x + (v - e.de) / (e.a - e.de) * b.w, piles = {};
-  let h = `<path d="M${b.x - 8} ${b.y}H${b.x + b.w + 8}" stroke="${GRIS}" stroke-width="2"/>`
-    + e.grad.map(g => `<path d="M${X(g)} ${b.y}v6" stroke="${GRIS}" stroke-width="2"/>` + t(X(g), b.y + 22, String(g).replace('.', ',').replace('-', '−'), 'font-size="13" fill="#33415f"')).join('');
-  e.xs.forEach(v => {
-    const c = Math.min(Math.floor((v - e.de) / e.pas), Math.round((e.a - e.de) / e.pas) - 1), n = piles[c] = (piles[c] || 0) + 1;
-    h += `<circle cx="${(X(e.de + (c + 0.5) * e.pas)).toFixed(1)}" cy="${b.y - 9 - (n - 1) * (b.r ? b.r * 2.3 : 13)}" r="${b.r || 5.5}" fill="${b.couleur || LILAS}" stroke="${VIOLET}" stroke-width="1.2"/>`;
-  });
-  h += t(b.x + b.w / 2, b.titreY ?? b.y - 150, `${e.nom}`, `${att(17, VIOLET, 800)} ${D.MONO}`) + t(b.x + b.w / 2, (b.titreY ?? b.y - 150) + 20, `n = 40, ${e.loi}`, att(13, GRIS));
-  if (o.res) h += t(b.x + b.w / 2, b.y + 48, `${e.w} · ${e.p}`, `font-size="14" font-weight="700" fill="${ENCRE}" ${D.MONO}`);
-  return S.dessine(`<g>${h}</g>`);
-}
-/* la jauge des p-valeurs : zone de rejet (p < 0,05) et zone de non-rejet ; o.label : texte de la p-valeur */
-function jauge(S, p, o = {}) {
-  const x0 = 90, x1 = 830, y = o.y ?? 330, X = v => x0 + v * (x1 - x0);
-  let h = t(450, y - 82, o.titre || '', att(15, ENCRE, 800))
-    + `<g data-k="zr"><rect class="cadre" x="${X(0)}" y="${y - 36}" width="${(X(0.05) - X(0)).toFixed(1)}" height="36" fill="${ROUGE}" fill-opacity=".8" stroke="none"/></g>`
-    + `<g data-k="zc"><rect class="cadre" x="${X(0.05).toFixed(1)}" y="${y - 36}" width="${(X(1) - X(0.05)).toFixed(1)}" height="36" fill="${VERT}" fill-opacity=".16" stroke="none"/>${t((X(0.05) + X(1)) / 2, y - 13, 'p ≥ 0,05 : on ne rejette pas H₀', att(14, VERT, 800))}</g>`
-    + t(X(0), y + 46, '↑ p &lt; 0,05 : rejet de H₀', `${att(13, ROUGE, 800)} text-anchor="start"`)
-    + [[0, '0'], [0.05, '0,05'], [0.5, '0,5'], [1, '1']].map(([v, s]) => `<path d="M${X(v)} ${y}v6" stroke="${GRIS}" stroke-width="2"/>` + t(X(v) + (v === 0.05 ? 10 : 0), y + 22, s, 'font-size="13" fill="#33415f"')).join('');
-  if (p != null) h += `<g transform="translate(${X(p).toFixed(1)} ${y - 38})"><path d="M0 0l-9 -16h18z" fill="${ENCRE}"/></g>` + t(Math.min(Math.max(X(p), 140), 780), y - 62, o.label, att(15, ENCRE, 800));
-  return S.dessine(`<g>${h}</g>`);
-}
-const CONS_SWN = ['> set.seed(30)', '> x_normal <- rnorm(40)', '> shapiro.test(x_normal)', '', '    Shapiro-Wilk normality test', '', 'data:  x_normal', 'W = 0.98887, p-value = 0.958'];
-const CONS_SWE = ['> set.seed(30)', '> x_exp <- rexp(40)', '> shapiro.test(x_exp)', '', '    Shapiro-Wilk normality test', '', 'data:  x_exp', 'W = 0.89165, p-value = 0.001102'];
-const Z_SW = [[7, 0, 11, 'z-w'], [7, 13, 28, 'z-p'], [6, 0, 15, 'z-data']];
+const CP = 'compute_power <- function(n, p0=0.2, p1=0.3, alpha=0.05) {\n  kcrit <- NA\n  for (k in 0:n) {\n    a <- pbinom(k - 1, n, p0, lower.tail=FALSE)\n    if (a <= alpha) {\n      kcrit <- k\n      break\n    }\n  }\n  power <- pbinom(kcrit - 1, n, p1, lower.tail=FALSE)\n  c(n=n, seuil=kcrit/n, puissance=power)\n}';
+const PRELUDE3 = 'n <- 100\np0 <- 0.2\np1 <- 0.3\n' + CP;
+const AB3 = { 26: [0.0875, 0.1631], 28: [0.0342, 0.2964], 29: [0.0200, 0.3768], 30: [0.0112, 0.4623] };
+const PUIS3 = [[25, 0.3230719], [50, 0.4308216], [100, 0.7036338], [200, 0.9494082], [500, 0.9997146]];
 
-function dossier3(r) {
-  let n = H.champ('Échantillon', 'n = 40, rnorm(40)');
-  if (vu(r, 3)) n += H.champ('Sortie', 'W = 0,98887 ; p = 0,958', neuf(r, 3));
-  if (vu(r, 4)) n += H.champ('Décision (α = 5 %)', 'normalité non rejetée', neuf(r, 4));
-  let e = H.champ('Échantillon', 'n = 40, rexp(40)');
-  if (vu(r, 5)) e += H.champ('Sortie', 'W = 0,89165 ; p = 0,0011', neuf(r, 5));
-  if (vu(r, 6)) e += H.champ('Décision (α = 5 %)', 'normalité rejetée', neuf(r, 6));
-  const te = vu(r, 1) ? H.champ('H₀', 'X suit une loi normale', neuf(r, 1)) + H.champ('H₁', 'X ne suit pas une loi normale', neuf(r, 1)) : '';
-  return (te ? H.env('paquet', 'Le test', 'Shapiro–Wilk', te) : H.vide('Les hypothèses s\'ajouteront ici.'))
-    + H.env('data', 'x_normal', 'set.seed(30)', n) + H.env('trame', 'x_exp', 'set.seed(30)', e);
+/* les deux lois côte à côte : sous H0 (vert, α en rouge) et sous H1 (bleu, β en orange) */
+function deuxLois(k, o = {}) {
+  return serie(0.2, j => j >= k ? ROUGE : VERT_C, 1) + serie(0.3, j => j < k ? ROSE : BLEU, 2) + traitSeuil(k, `seuil k = ${k}`)
+    + nomLoi(0.2, VERT, 20) + nomLoi(0.3, BLEU, 30)
+    + boite(40, 70, 220, [['si H₀ est vraie'], [nb(o.a) ? `α = ${virg(o.a, 3)}` : 'α = ?', ROUGE]], { t: 14 })
+    + boite(680, 120, 190, [['si H₁ est vraie'], [nb(o.b) ? `β = ${virg(o.b, 3)}` : 'β = ?', '#c2410c'], ...(o.p ? [[nb(o.b) ? `1 − β = ${virg(1 - o.b, 3)}` : '1 − β = ?', BLEU]] : [])], { t: 14 });
 }
+/* puissance selon n : vals = [[n, puissance | null], …] ; hl : n mis en avant ; cible : trait horizontal */
+function grapheN(vals, hl, o = {}) {
+  const y0 = 330, HH = 240;
+  let h = tx(450, 40, o.titre || 'puissance 1 − β selon le nombre n d\'écoles (α = 5 %)', { t: 16 }) + `<path d="M110 ${y0}H830" stroke="${GRIS}" stroke-width="2"/>`;
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => { h += `<path d="M104 ${y0 - v * HH}H830" stroke="#e3e8f2" stroke-width="1.5"/>` + tx(96, y0 - v * HH + 5, virg(v, 2), { t: 13, g: 500, c: GRIS, a: 'text-anchor="end"' }); });
+  if (nb(o.cible)) h += `<path d="M110 ${y0 - o.cible * HH}H830" stroke="${JAUNE}" stroke-width="2.5" stroke-dasharray="8 5"/>` + tx(826, y0 - o.cible * HH - 8, `objectif ${virg(o.cible, 2)}`, { t: 14, c: '#b45309', a: 'text-anchor="end"' });
+  vals.forEach(([n, p], i) => {
+    const x = 180 + i * 140, on = hl === n;
+    h += tx(x, y0 + 26, `n = ${n}`, { t: 15, c: on ? ENCRE : GRIS });
+    h += nb(p) ? `<rect x="${x - 40}" y="${(y0 - p * HH).toFixed(1)}" width="80" height="${(p * HH).toFixed(1)}" rx="6" fill="${on ? BLEU : BLEU_C}"/>` + tx(x, y0 - p * HH - 10, virg(p, 3), { t: 15, c: BLEU, a: HALO })
+      : tx(x, y0 - 20, '?', { t: 20, c: GRIS });
+  });
+  return h;
+}
+/* 100 × 0,28 en machine : ceiling donne 29 ; le seuil voulu est 28 */
+function arrondi(k) {
+  const bloc = (x, l1, l2, c, on) => `<g opacity="${k == null || on ? 1 : 0.35}"><path d="M450 164L${x} 238" stroke="${c}" stroke-width="3"/>`
+    + boite(x - 140, 240, 280, [[l1, c], [l2, c]], { t: 15, bord: c }) + '</g>';
+  return tx(450, 56, 's <- 0.28 ; k <- ceiling(n*s)', { t: 16, a: MONO })
+    + boite(270, 100, 360, [['n*s en machine : 28,000000000000004', ROUGE], ['(0,28 ne tombe pas juste en binaire)', GRIS]], { t: 15 })
+    + bloc(240, 'ceiling(n*s) = 29', 'β = P(X ≤ 28 | H₁) = 0,377', ROUGE, k === 29) + bloc(660, 'seuil voulu : k = 28', 'β = P(X ≤ 27 | H₁) = 0,296', VERT, k === 28);
+}
+
+const SCRIPT3 = [
+  [-1, '# Le test (déjà connu)'], [-1, 'n <- 100'], [-1, 'p0 <- 0.2'], [-1, 'p1 <- 0.3'],
+  [1, '# 1. Les risques d\'un seuil fixé à 0.28'], [1, 's <- 0.28'], [1, 'k <- ceiling(n*s)'], [1, 'alpha_exact <- pbinom(k - 1, size=n, prob=p0, lower.tail=FALSE)'], [1, 'beta_exact  <- pbinom(k - 1, size=n, prob=p1)'], [1, '1 - beta_exact'],
+  [4, '# 2. Effet de n sur la puissance'], ...CP.split('\n').map(l => [4, l]),
+  [5, 't(sapply(c(25, 50, 100, 200, 500), compute_power))']
+];
+const CHAMPS3 = [[-1, 'Seuil', 's = 0,28 (k = 28, α réel 0,034)'], [1, 'Sortie de R', 'α = 0,020 ; β = 0,377 ; 1 − β = 0,623'], [2, 'ceiling(n*s)', '29 ! Pour k = 28 : β = 0,296'],
+  [3, 'k = 26 / 28 / 29', 'β = 0,163 / 0,296 / 0,377'], [4, 'compute_power(200)', 'puissance 0,949'], [5, 'n = 25 → 500', 'puissance 0,323 → 0,9997'], [6, 'Plus de puissance', 'augmenter n (α reste fixé)']];
 
 JEU.niveau('m4-n3', {
-  panneauTitre: 'Le dossier',
-  description: 'Deux échantillons de 40 valeurs en points empilés, la console R et une jauge de p-valeur avec la zone de rejet',
-  astuce: 'Chaque point est une valeur, empilée dans son intervalle. Lis « Le cours » avant de répondre. Flèches ← → pour avancer ou reculer.',
-  panneau: dossier3,
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRELUDE3 },
+  description: 'Les deux lois binomiales du nombre d\'écoles concernées, si H0 est vraie (vert, risque α en rouge) et si H1 est vraie (bleu, risque β en orange), séparées par le seuil ; puis un graphique en barres de la puissance selon le nombre d\'écoles',
+  astuce: 'Barres vertes : si H₀ est vraie ; barres bleues : si H₁ est vraie. Le seuil coupe les deux : à droite en rouge, α ; à gauche en orange, β.',
+  panneau: fabriqueScript(SCRIPT3, CHAMPS3, 'Le test', 'H₀ : p = 0,2 · H₁ : p = 0,3 · α = 5 %'),
   etapes: [
     { titre: 'La mission', anim: true,
-      texte: `Les tests du cours 5 (sur des moyennes et des variances) supposent des données <b>gaussiennes</b>, c'est-à-dire de loi normale. Avant de les appliquer, il faut vérifier que la loi normale est plausible.
-        <p>Le notebook fabrique deux échantillons de <b>40 valeurs</b>, avec la même graine 30 : <code>x_normal</code>, tiré d'une loi normale, et <code>x_exp</code>, tiré d'une loi exponentielle. Chaque point est une valeur.</p>
-        <p>Ta mission : décider, pour chacun, si la normalité est plausible, avec le test de <b>Shapiro–Wilk</b> (<code>shapiro.test</code>).</p>`,
+      texte: `Avec 25 écoles concernées sur 100, le test a <b>conservé H₀</b> : 0,25 &lt; 0,28. Conserver H₀ n'est pas la prouver : si H₁ (p = 0,3) était vraie, le test a pu la manquer. Ce risque est <b>β</b>, et il faut le calculer dès qu'on conserve H₀.
+        <p>Ta mission : <b>calculer β et la puissance 1 − β avec <code>pbinom</code></b>, déjouer un piège d'arrondi, voir comment α et β bougent ensemble, puis mesurer l'effet du nombre d'écoles interrogées avec la fonction <code>compute_power</code> et <code>sapply</code>.</p>`,
       async scene(S, r) {
-        const a = points(S, 'n', { x: 60, y: 300, w: 360, titreY: 70 }), b = points(S, 'e', { x: 490, y: 300, w: 360, titreY: 70 });
-        if (r.anim) { await S.apparait(a, 500); await S.apparait(b, 500); }
+        const g = S.dessine(`<g>${deuxLois(28, { p: true })}${marqueObs(25, 'x_obs = 25', 0.3)}</g>`);
+        if (r.anim) await S.apparait(g, 600);
       } },
 
-    { titre: 'Un test pour la loi normale', source: 'S6 · partie 5',
-      texte: 'Les deux premiers tests du monde marchent pour n\'importe quelle loi. Le troisième est fait pour une seule.',
-      lecon: H.def('Test de Shapiro–Wilk :', 'un test d\'adéquation <b>spécifique à la loi normale</b>.')
-        + APD.f('H<sub>0</sub> : X suit une loi normale') + APD.f('H<sub>1</sub> : X ne suit pas une loi normale')
-        + '<p>H₀ ne fixe ni la moyenne ni l\'écart-type : seulement la loi normale.</p>',
-      q: { p: 'Que signifie « rejeter H₀ » dans ce test ?', colonne: true, o: [
-        ['Les données ne sont pas compatibles avec une loi normale', true, 'Rejeter H₀, c\'est choisir H₁ : X ne suit pas une loi normale. Les tests gaussiens du cours 5 ne seraient alors pas justifiés.'],
-        ['Les données suivent une loi normale', false, 'C\'est ce que dit H₀. Rejeter H₀, c\'est l\'inverse : choisir H₁, « X ne suit pas une loi normale ».'],
-        ['La moyenne des données n\'est pas 0', false, 'H₀ ne parle pas de moyenne : seulement de la loi normale, quelle que soit sa moyenne.']] },
-      scene(S) { points(S, 'n', { x: 60, y: 300, w: 360, titreY: 70 }); points(S, 'e', { x: 490, y: 300, w: 360, titreY: 70 }); } },
+    { titre: 'Le risque β',
+      cours: [
+        { texte: '<p>Si H₁ est vraie, X suit B(100 ; 0,3) : les barres bleues. Le test <b>manque</b> H₁ quand X tombe sous le seuil, X ≤ k − 1 :</p>'
+            + APD.f('β = P(X ≤ k − 1 | H<sub>1</sub>)') + '<p>C\'est l\'aire à gauche : <code>pbinom(k - 1, size=n, prob=p1)</code>, sans <code>lower.tail</code>, avec prob = p1.</p>',
+          faire: 'Montre β pour le seuil 28.', action: { bascule: ['β'] },
+          apres: '<p>Pour le seuil 28 : β = P(X ≤ 27 | H₁) = 0,296. Si H₁ est vraie, ce test la manque presque 3 fois sur 10.</p>',
+          scene: (S, c) => S.dessine(`<g>${deuxLois(28, { a: AB3[28][0], b: c.choix === 0 ? AB3[28][1] : null })}</g>`) },
+        { texte: H.def('Puissance :', 'la probabilité de choisir H₁ quand H₁ est vraie : 1 − β = P(D<sub>1</sub> | H<sub>1</sub>). C\'est la chance de <b>détecter</b> H₁.'),
+          faire: 'Montre la puissance.', action: { bascule: ['1 − β'] },
+          apres: '<p>1 − β = 0,704 : 7 fois sur 10, ce test détecte une proportion de 0,3. Dans R : <code>1 - beta_exact</code>.</p>',
+          scene: (S, c) => S.dessine(`<g>${deuxLois(28, { a: AB3[28][0], b: AB3[28][1], p: c.choix === 0 })}</g>`) }
+      ],
+      q: { p: 'Voici le calcul des deux risques pour un seuil fixé à 0,28. Complète la ligne de β, puis exécute.', r: {
+        depart: 's <- 0.28\nk <- ceiling(n*s)\nalpha_exact <- pbinom(k - 1, size=n, prob=p0, lower.tail=FALSE)\nbeta_exact  <- pbinom(___, size=n, prob=___)\nalpha_exact\nbeta_exact\n1 - beta_exact',
+        choix: [
+          ['k - 1', ['k', 'pbinom(k, …) = P(X ≤ k) compte aussi X = k, où l\'on choisit H₁. Ici R trouve 0,462.'], ['k + 1', 'P(X ≤ k + 1) compte deux valeurs où l\'on choisit H₁ : R trouve 0,549.']],
+          ['p1', ['p0', 'β se calcule si H₁ est vraie. Avec p0, R trouve 0,980 : la probabilité de conserver H₀ quand H₀ est vraie.']]
+        ],
+        indices: ['β : on conserve H₀ (X ≤ k − 1) alors que H₁ est vraie (prob = p1). Aire à gauche.', 'pbinom(k - 1, size=n, prob=p1).'],
+        valeurs: ['k', 'beta_exact'],
+        ex: 'R affiche α = 0,020, β = 0,377 et 1 − β = 0,623 : pas les 0,034 et 0,296 du seuil 28 ! Le code est juste ; c\'est k qui n\'est pas celui qu\'on croit. Étape suivante.' } },
+      scene: (S, r) => S.dessine(`<g>${deuxLois(29, { a: r.repondu ? AB3[29][0] : null, b: r.R.beta_exact ?? (r.repondu ? AB3[29][1] : null), p: true })}</g>`) },
 
-    { titre: 'Pourquoi Shapiro–Wilk ?', source: 'S6 · parties 5-6',
-      texte: 'Le cours le préfère aux deux autres pour la normalité.',
-      lecon: '<p>Une caractéristique du test de Shapiro–Wilk est sa <b>bonne puissance pour les petits échantillons</b> (puissance : la probabilité de détecter H₁ quand elle est vraie, monde 3). '
-        + 'Il peut généralement s\'appliquer dès que l\'effectif de l\'échantillon <b>dépasse 30</b>.</p>'
-        + '<p>Pour tester une hypothèse de normalité, le cours le juge <b>le meilleur des trois</b> : c\'est le seul utilisé dans les cas pratiques de la suite.</p>',
-      q: { p: 'Pourquoi le cours choisit-il Shapiro–Wilk pour vérifier la normalité ?', colonne: true, o: [
-        ['Il est fait pour la loi normale et reste puissant sur de petits échantillons', true, 'C\'est sa qualité : il détecte bien une loi non normale même avec peu de données (dès n &gt; 30 en général). Ici, n = 40.'],
-        ['C\'est le seul des trois tests qui donne une p-valeur', false, 'Les trois tests donnent une p-valeur (chisq.test, ks.test, shapiro.test). Sa qualité est sa bonne puissance sur de petits échantillons.'],
-        ['Il prouve que les données sont normales', false, 'Aucun test ne prouve H₀. Shapiro–Wilk est choisi pour sa bonne puissance, pas pour une preuve.']] },
-      scene(S) {
-        cartes(S, { hl: 'c-sw', r: true });
-      } },
+    { titre: 'Le piège de l\'arrondi',
+      cours: [
+        { texte: '<p>Le seuil est donné en proportion, s = 0,28, et la ligne <code>k <- ceiling(n*s)</code> le convertit en nombre d\'écoles. <code>ceiling</code> arrondit <b>vers le haut</b>. Regarde ce que vaut k :</p>',
+          faire: 'Exécute.', action: { r: 's <- 0.28\nk <- ceiling(n*s)\nk', valeurs: ['k'] },
+          apres: '<p>k = 29, pas 28 ! Un ordinateur calcule en binaire, où 0,28 ne tombe pas juste : n*s vaut 28,000000000000004. <code>ceiling</code> monte alors à 29, et les risques affichés sont ceux du seuil 29 (α = 0,020, β = 0,377). Pour le seuil 28 : α = 0,034, β = 0,296.</p>',
+          scene: (S, c) => S.dessine(`<g>${arrondi(c.fait ? 29 : null)}</g>`) }
+      ],
+      q: { colonne: true, p: 'Pour la règle « choisir H₁ si p̂ ≥ 0,28 », c\'est-à-dire X ≥ 28, que vaut vraiment β ?', o: [
+        ['0,296 : P(X ≤ 27 | H₁)', true, 'La règle X ≥ 28 conserve H₀ pour X ≤ 27. Le 0,377 affiché est le β du seuil 29, créé par ceiling(28,000000000000004).'],
+        ['0,377 : c\'est ce que R affiche', false, 'R a calculé avec k = 29 : ceiling a arrondi 28,000000000000004 vers le haut. C\'est le β de la règle X ≥ 29.'],
+        ['0,704', false, '0,704 est la puissance 1 − β du seuil 28, pas β.']] },
+      scene: (S, r) => S.dessine(`<g>${arrondi(r.repondu ? 28 : null)}</g>`) },
 
-    { titre: 'La sortie de shapiro.test', source: 'S6 · partie 5',
-      texte: 'Premier échantillon, celui qui vient d\'une loi normale.',
-      lecon: APD.r(['set.seed(30)', 'x_normal <- rnorm(40)', 'shapiro.test(x_normal)'], ['\tShapiro-Wilk normality test', '', 'data:  x_normal', 'W = 0.98887, p-value = 0.958'])
-        + '<p>Un seul argument : le vecteur des données. R affiche la statistique du test, <b>W</b>, et la <b>p-valeur</b>. Le cours ne détaille pas le calcul de W : pour décider, on lit la p-valeur.</p>',
-      q: { p: 'Dans cette sortie, quelle valeur compare-t-on à α ? (tu peux cliquer dans la console)', o: [
-        ['p-value = 0.958', true, 'La décision se prend avec la p-valeur : 0,958, à comparer à α = 0,05.', 'z-p'],
-        ['W = 0.98887', false, 'W est la statistique du test ; le cours ne donne pas sa loi, on ne la compare donc pas à α. On lit la p-valeur.', 'z-w'],
-        ['data: x_normal', false, 'Cette ligne dit seulement sur quelles données le test a porté. La valeur à comparer à α est la p-valeur.', 'z-data']] },
-      scene: (S, r) => consoleR(S, { x: 60, y: 40, w: 560, lignes: CONS_SWN }, r.repondu && r.anim, Z_SW, r.repondu ? ['z-p'] : []) },
+    { titre: 'α et β, en sens inverse',
+      cours: [
+        { texte: '<p>Le seuil k fixe les deux risques à la fois. Déplace-le et regarde.</p>',
+          faire: 'Essaie les trois seuils.', action: { bascule: ['k = 26', 'k = 28', 'k = 29'] },
+          apres: '<p>k = 26 : α = 0,087, β = 0,163 ; k = 28 : 0,034 et 0,296 ; k = 29 : 0,020 et 0,377. À n fixé, <b>α et β varient en sens inverse</b> : baisser l\'un fait monter l\'autre.</p>'
+            + '<p>Toujours : 1 − β ≥ α. Ici 0,704 ≥ 0,034 : on choisit H₁ plus souvent quand elle est vraie que quand elle est fausse.</p>',
+          scene: (S, c) => { const k = [26, 28, 29][c.choix ?? 1]; S.dessine(`<g>${deuxLois(k, c.choix == null ? {} : { a: AB3[k][0], b: AB3[k][1] })}</g>`); } }
+      ],
+      q: { colonne: true, p: 'Avec 100 écoles, on veut un risque α encore plus petit : on prend le seuil k = 30. Que devient β ?', o: [
+        ['Il augmente, au-dessus de 0,377', true, 'Monter le seuil retire des barres à droite (α baisse) et en ajoute à gauche (β monte) : β = P(X ≤ 29 | H₁) = 0,462.'],
+        ['Il diminue, comme α', false, 'Les deux risques sont de part et d\'autre du même seuil : quand il monte, α diminue et β augmente.'],
+        ['Il ne change pas : β ne dépend que de H₁', false, 'β dépend de H₁ et du seuil : c\'est la part des barres bleues sous le seuil. Seuil 30 : β = 0,462.']] },
+      scene: (S, r) => S.dessine(`<g>${deuxLois(30, { a: r.repondu ? AB3[30][0] : null, b: r.repondu ? AB3[30][1] : null })}</g>`) },
 
-    { titre: 'La règle au niveau 5 %', source: 'S6 · partie 5',
-      texte: 'Le cours donne la règle de lecture.',
-      lecon: '<p>Au niveau α = 5 % :</p><ul><li>si la p-valeur est <b>inférieure à 0,05</b>, on rejette H₀ ;</li><li>sinon, on <b>ne rejette pas</b> l\'hypothèse de normalité.</li></ul>',
-      q: { p: 'Pour x_normal (p = 0,958), quelle décision ? (tu peux cliquer sur la jauge)', colonne: true, o: [
-        ['On ne rejette pas l\'hypothèse de normalité', true, '0,958 &gt; 0,05 : la p-valeur tombe dans la zone verte. Rien ne contredit la loi normale.', 'zc'],
-        ['On rejette l\'hypothèse de normalité', false, 'Il faudrait une p-valeur inférieure à 0,05, dans la petite zone rouge à gauche. 0,958 en est très loin.', 'zr'],
-        ['On ne peut pas décider : W est trop proche de 1', false, 'On ne décide pas avec W mais avec la p-valeur : 0,958 &gt; 0,05, on ne rejette pas la normalité.']] },
-      async scene(S, r) {
-        points(S, 'n', { x: 270, y: 200, w: 360, titreY: 40, r: 4.5 });
-        jauge(S, 0.958, { label: 'x_normal : p = 0,958' });
-      } },
+    { titre: 'Plus d\'écoles, plus de puissance',
+      cours: [
+        { texte: '<p>Pour chaque nombre n d\'écoles, on cherche le seuil (le premier k de risque ≤ 5 %, comme <code>threshold_for_alpha</code>), puis la puissance. Ici la boucle ne rend pas k : elle le garde dans <code>kcrit</code> et sort avec <code>break</code>, qui arrête la boucle tout de suite.</p>',
+          faire: 'Essaie 25, 100 et 500 écoles.', action: { bascule: ['n = 25', 'n = 100', 'n = 500'] },
+          apres: '<p>n = 25 : seuil 0,36, puissance 0,323 ; n = 100 : seuil 0,28, 0,704 ; n = 500 : seuil 0,232, 0,9997. Le risque α reste sous 5 % ; la puissance, elle, <b>tend vers 1 quand n grandit</b>.</p>',
+          scene: (S, c) => { const n = [25, 100, 500][c.choix ?? 1]; S.dessine(`<g>${grapheN(PUIS3.map(([m, p]) => [m, c.vus?.has([25, 100, 500].indexOf(m)) ? p : null]), c.choix == null ? null : n)}</g>`); } }
+      ],
+      q: { p: 'La fonction <code>compute_power(n)</code> rend la taille, le seuil (en proportion) et la puissance. Complète-la ; la dernière ligne la calcule pour cinq tailles. Regarde la ligne <b>n = 200</b>.', r: {
+        depart: 'compute_power <- function(n, p0=0.2, p1=0.3, alpha=0.05) {\n  kcrit <- NA\n  for (k in 0:n) {\n    a <- ___\n    if (a <= alpha) {\n      kcrit <- k\n      break\n    }\n  }\n  power <- pbinom(___, n, ___, lower.tail=___)\n  c(n=n, seuil=kcrit/n, puissance=power)\n}\n\nt(sapply(c(25, 50, 100, 200, 500), compute_power))',
+        choix: [
+          ['pbinom(k - 1, n, p0, lower.tail=FALSE)', ['pbinom(k, n, p0, lower.tail=FALSE)', 'C\'est P(X ≥ k + 1) : la boucle s\'arrête un cran trop tôt (n = 200 : seuil 0,245 au lieu de 0,25), et le vrai risque dépasse 5 %.'], ['pbinom(k - 1, n, p1, lower.tail=FALSE)', 'Le seuil se fixe avec la loi de H₀ (p0). Avec p1, R trouve pour n = 200 un seuil de 0,36 et une puissance de 0,04.']],
+          ['kcrit - 1', ['kcrit', 'pbinom(kcrit, …, lower.tail=FALSE) = P(X ≥ kcrit + 1) : la valeur kcrit est oubliée. n = 200 : 0,930.'], ['kcrit/n', 'kcrit/n est le seuil en proportion ; pbinom attend un nombre d\'écoles. R trouve 1.']],
+          ['p1', ['p0', 'Avec p0, c\'est le risque α réel (0,049 pour n = 200) : la probabilité de choisir H₁ quand H₀ est vraie.'], ['alpha', 'alpha est un risque, pas une proportion d\'écoles : R trouve une puissance quasi nulle.']],
+          ['FALSE', ['TRUE', 'L\'aire à gauche sous H₁, c\'est β (0,051 pour n = 200), pas la puissance.']]
+        ],
+        indices: ['Dans la boucle : le risque du seuil k sous H₀. Après : la probabilité de choisir H₁ (X ≥ kcrit) quand H₁ est vraie.', 'Les deux s\'écrivent pbinom(… - 1, n, …, lower.tail=FALSE) ; seule la loi change : p0 pour le seuil, p1 pour la puissance.'],
+        valeurs: ['compute_power(200)[3]'],
+        ex: 'n = 200 : seuil 0,25, puissance 0,949. Avec deux fois plus d\'écoles, le test détecte H₁ 95 fois sur 100.' } },
+      scene: (S, r) => { const p = r.R['compute_power(200)[3]'] ?? (r.repondu ? PUIS3[3][1] : null); S.dessine(`<g>${grapheN(PUIS3.map(([m, q]) => [m, m === 200 ? p : r.repondu ? q : null]), 200)}</g>`); } },
 
-    { titre: 'À toi de taper', source: 'S6 · partie 5',
-      texte: 'Deuxième échantillon : <code>x_exp</code> est déjà dans la console.',
-      lecon: '<p>La forme de l\'appel :</p>' + APD.r(['shapiro.test(<données>)']),
-      q: { p: 'Tape l\'appel R qui teste la normalité de x_exp.', saisie: {
-        verifier: APD.codeR(['shapiro.test(x_exp)', 'shapiro.test(x = x_exp)'], 'shapiro.test, avec le vecteur x_exp entre les parenthèses.'),
-        aide: 'shapiro.test(…)', essai: 'shapiro.test(x_exp)',
-        ex: '<code>shapiro.test(x_exp)</code> : R répond W = 0.89165, p-value = 0.001102.' } },
-      async scene(S, r) {
-        if (!r.repondu) { APD.taper(S, { x: 60, y: 40, w: 560, lignes: [CONS_SWE[0], CONS_SWE[1], '> '] }, false); return; }
-        await APD.taper(S, { x: 60, y: 40, w: 560, lignes: CONS_SWE }, r.anim);
-      } },
+    { titre: 'Toutes les tailles d\'un coup',
+      cours: [
+        { texte: '<p>Rappel : <code>sapply(v, f)</code> applique la fonction f à chaque élément de v. Chaque appel de <code>compute_power</code> rend 3 nombres : sapply les range en colonnes, une par n.</p>',
+          faire: 'Compare les deux présentations.', action: { bascule: ['sapply seul', 'avec t()'] },
+          apres: ['<p>Un tableau de 3 lignes (n, seuil, puissance) et 5 colonnes, une par taille.</p>', '<p><code>t()</code> <b>transpose</b> le tableau : une ligne par taille, plus facile à lire. Les tailles se donnent dans un vecteur, la fonction <b>sans parenthèses</b> : sapply l\'appelle lui-même.</p>'],
+          scene: (S, c) => S.dessine(`<g>${grapheN(PUIS3.map(([m, p]) => [m, c.choix != null ? p : null]), null, { titre: c.choix === 1 ? 'une ligne par n : la puissance de chaque taille' : 'puissance 1 − β selon le nombre n d\'écoles (α = 5 %)' })}</g>`) }
+      ],
+      q: { p: 'Écris la ligne qui calcule le tableau des puissances pour n = 25, 50, 100, 200 et 500 écoles, une ligne par taille.', r: {
+        depart: '___',
+        choix: [
+          ['t(sapply(c(25, 50, 100, 200, 500), compute_power))',
+            ['t(sapply(compute_power, c(25, 50, 100, 200, 500)))', 'Les arguments sont inversés : sapply prend d\'abord le vecteur, puis la fonction. R s\'arrête sur une erreur.'],
+            ['t(sapply(c(25, 50, 100, 200, 500), compute_power(n)))', 'compute_power(n) appelle déjà la fonction (avec n = 100) : sapply reçoit 3 nombres au lieu d\'une fonction, et s\'arrête sur une erreur.'],
+            ['t(sapply(25:500, compute_power))', '25:500 donne toutes les tailles de 25 à 500 : 476 lignes, pas les cinq demandées.']]
+        ],
+        indices: ['sapply(vecteur, fonction), le tout transposé par t().'],
+        ex: 'Puissance : 0,323 ; 0,431 ; 0,704 ; 0,949 ; 0,9997. Le seuil, lui, descend vers 0,2 (0,36 ; 0,32 ; 0,28 ; 0,25 ; 0,232).' } },
+      scene: (S, r) => S.dessine(`<g>${grapheN(PUIS3.map(([m, p]) => [m, r.repondu ? p : null]))}</g>`) },
 
-    { titre: 'La décision pour x_exp', source: 'S6 · partie 5',
-      texte: 'La p-valeur vaut 0,001102.',
-      lecon: APD.r(['shapiro.test(x_exp)'], ['\tShapiro-Wilk normality test', '', 'data:  x_exp', 'W = 0.89165, p-value = 0.001102'])
-        + '<p>Même règle : on compare la p-valeur à 0,05.</p>',
-      q: { p: 'Au risque 5 %, que décides-tu pour x_exp ? (tu peux cliquer sur la jauge)', colonne: true, o: [
-        ['On rejette l\'hypothèse de normalité : 0,0011 &lt; 0,05', true, 'La p-valeur tombe dans la zone rouge : une forme aussi éloignée de la loi normale serait très rare si H₀ était vraie. Les points le montrent : beaucoup de petites valeurs, une longue traîne à droite.', 'zr'],
-        ['On ne rejette pas : W = 0,89 est proche de 1', false, 'On ne décide pas avec W, dont le cours ne donne pas la loi, mais avec la p-valeur : 0,0011 &lt; 0,05, on rejette.'],
-        ['On ne rejette pas : 0,0011 est presque nul', false, 'Une p-valeur presque nulle est justement ce qui fait rejeter H₀ : elle est sous 0,05.', 'zc']] },
-      async scene(S, r) {
-        points(S, 'e', { x: 270, y: 200, w: 360, titreY: 40, r: 4.5 });
-        jauge(S, 0.001102, { label: 'x_exp : p = 0,0011' });
-        if (!r.repondu) return;
-        const g = S.dessine(APD.tampon(760, 110, 'NORMALITÉ REJETÉE', ROUGE));
-        if (r.anim) await S.apparait(g, 400);
-      } },
-
-    { titre: 'Ne pas rejeter n\'est pas démontrer', source: 'S6 · partie 5',
-      texte: 'Le point le plus important pour rédiger.',
-      lecon: '<p>Ne pas rejeter H₀ ne signifie pas que la normalité est démontrée. On a seulement échoué à la contredire, avec un risque de seconde espèce β que l\'on ne connaît pas (monde 3). '
-        + 'C\'est pourquoi la <b>puissance</b> du test compte, et pourquoi on demande un effectif suffisant.</p>'
-        + '<p>Conséquence : la conclusion qui arrange (« les données sont normales ») est la moins solide, car son risque β n\'est pas contrôlé, alors que rejeter H₀ se fait avec un risque α fixé.</p>',
-      q: { p: 'Quelle phrase écrire pour x_normal ?', colonne: true, o: [
-        ['Au risque 5 %, on ne rejette pas l\'hypothèse de normalité (p = 0,958)', true, 'C\'est la bonne formulation : on dit ce que les données permettent, sans prétendre avoir démontré la normalité.'],
-        ['x_normal suit une loi normale : c\'est démontré', false, 'Conserver H₀ ne la démontre pas : le risque β de cette décision n\'est pas connu.'],
-        ['x_normal suit une loi normale avec une probabilité de 95,8 %', false, 'La p-valeur n\'est pas la probabilité que H₀ soit vraie : c\'est une probabilité calculée en supposant H₀ vraie.']] },
-      scene(S, r) {
-        points(S, 'n', { x: 60, y: 300, w: 360, titreY: 70 }, { res: true }); points(S, 'e', { x: 490, y: 300, w: 360, titreY: 70 }, { res: true });
-        S.dessine(APD.tampon(240, 128, 'NON REJETÉE', VERT) + APD.tampon(670, 128, 'REJETÉE', ROUGE) + (r.repondu ? APD.tampon(240, 180, '≠ DÉMONTRÉE', ROUGE) : ''));
-      } },
-
-    { titre: 'Les trois tests côte à côte', source: 'S6 · partie 6',
-      texte: 'La synthèse du cours 4.',
-      lecon: H.table(['Test', 'H₀', 'Données', 'Principe', 'En R'], [
-        ['khi-deux', 'distribution spécifiée', 'discrètes ou regroupées', 'effectifs observés contre théoriques', '<code>chisq.test(x = ni, p = pi)</code>'],
-        ['Kolmogorov–Smirnov', 'fonction de répartition spécifiée', 'continues', 'écart maximal entre les fonctions de répartition', '<code>ks.test(x, "pnorm", …)</code>'],
-        ['Shapiro–Wilk', 'normalité', 'quantitatives', 'spécifique à la loi normale', '<code>shapiro.test(x)</code>']])
-        + '<p>Dans la suite du cours, seul Shapiro–Wilk sert à tester la normalité.</p>',
-      q: { p: 'Le même échantillon peut sembler conforme avec 5 classes et pas avec 20. Quel test est concerné ? (tu peux cliquer sur une carte)', o: [
-        ['Le khi-deux', true, 'Lui seul travaille sur des effectifs regroupés en classes : ses effectifs, donc E et ses degrés de liberté, dépendent du découpage.', 'c-khi'],
-        ['Kolmogorov–Smirnov', false, 'Il compare directement les fonctions de répartition, sans classes : aucun découpage n\'intervient.', 'c-ks'],
-        ['Shapiro–Wilk', false, 'Il prend le vecteur des données tel quel : <code>shapiro.test(x)</code>. Pas de classes.', 'c-sw']] },
-      scene(S, r) { cartes(S, { r: true, hl: r.repondu ? 'c-khi' : null }); } },
+    { titre: 'Ajuster la puissance',
+      cours: [
+        { texte: '<p>On fixe α <b>d\'abord</b>, puis on évalue β. Avec 100 écoles et α = 5 %, la puissance n\'est que 0,704. Deux leviers pour l\'augmenter :</p>',
+          faire: 'Compare les deux leviers.', action: { bascule: ['augmenter α', 'augmenter n'] },
+          apres: ['<p>α = 10 % : seuil 26, puissance 0,837. Mais on accepte de rejeter H₀ à tort 8,75 fois sur 100 : on a changé la règle du jeu.</p>',
+            '<p>α reste à 5 % et on interroge 200 écoles : puissance 0,949. Le risque fixé à l\'avance ne bouge pas ; c\'est l\'enquête qui coûte plus.</p>'],
+          scene: (S, c) => S.dessine(`<g>${c.choix === 1 ? grapheN(PUIS3, 200, { cible: 0.9 }) : deuxLois(26, { a: AB3[26][0], b: c.choix === 0 ? AB3[26][1] : null, p: true })}</g>`) }
+      ],
+      q: { colonne: true, p: 'Une association veut une puissance d\'au moins <b>0,99</b>, avec α = 5 %. Quel plan d\'enquête choisir ? (le tableau de l\'étape précédente suffit)', o: [
+        ['Interroger 500 écoles', true, 'n = 500 donne une puissance de 0,9997 ≥ 0,99, avec un risque α toujours sous 5 %.'],
+        ['Interroger 200 écoles', false, 'n = 200 donne 0,949 : c\'est mieux que 0,704, mais sous 0,99.'],
+        ['Garder 100 écoles et prendre le seuil 26', false, 'Le seuil 26 a un risque α de 0,0875 : on ne respecte plus α = 5 %. Et sa puissance (0,837) reste sous 0,99.']] },
+      scene: (S, r) => S.dessine(`<g>${grapheN(PUIS3, r.repondu ? 500 : null, { cible: 0.99 })}</g>`) },
 
     { titre: 'Mission accomplie', fin: true,
-      texte: 'Tu sais vérifier la normalité avant un test gaussien, et tu connais les trois tests d\'adéquation du cours.'
-        + H.cle('le test de <b>Shapiro–Wilk</b> est spécifique à la loi normale : H₀ « X suit une loi normale ». Il a une bonne puissance sur les petits échantillons (dès n &gt; 30) ; c\'est le seul utilisé dans la suite. '
-          + 'En R : <code>shapiro.test(x)</code> ; au niveau 5 %, on rejette la normalité si la p-valeur est inférieure à 0,05. '
-          + 'Ne pas rejeter ne démontre pas la normalité. Khi-deux : effectifs par classe ; Kolmogorov–Smirnov : fonctions de répartition ; Shapiro–Wilk : la loi normale.'),
-      scene(S) { points(S, 'n', { x: 60, y: 300, w: 360, titreY: 70 }, { res: true }); points(S, 'e', { x: 490, y: 300, w: 360, titreY: 70 }, { res: true });
-        S.dessine(APD.tampon(240, 128, 'NON REJETÉE', VERT) + APD.tampon(670, 128, 'REJETÉE', ROUGE)); } }
+      texte: 'Tu sais mesurer le risque de conserver H₀ à tort, et ce qui l\'améliore.'
+        + H.cle('β = P(conserver H₀ | H₁) : <code>beta_exact  &lt;- pbinom(k - 1, size=n, prob=p1)</code>, l\'aire à gauche du seuil <b>sous H₁</b> ; puissance <code>1 - beta_exact</code>. '
+          + 'Seuil 28 : β = 0,296, 1 − β = 0,704. Attention à <code>k &lt;- ceiling(n*s)</code> : avec s = 0.28, n*s vaut 28,000000000000004 et k devient 29 (β affiché 0,377). '
+          + 'À n fixé, α et β varient en sens inverse, et 1 − β ≥ α. Quand n grandit, la puissance tend vers 1 : <code>t(sapply(c(25, 50, 100, 200, 500), compute_power))</code>. On fixe α d\'abord ; pour plus de puissance, on augmente n.'),
+      scene: (S) => S.dessine(`<g>${grapheN(PUIS3, 100)}</g>`) }
+  ]
+});
+
+/* =====================================================================
+   m4-n4 · La p-valeur. Source : S5a, partie 6 (p-valeur unilatérale P(t(X) >= t* | H0) ou P(t(X) <= t* | H0) selon le sens ;
+   bilatérale symétrique 2 min{P(t(X) <= t*), P(t(X) >= t*)} ; D1 si p-valeur < alpha ; code : set.seed(42),
+   x <- rnorm(30, mean=0.5, sd=1), res <- t.test(x, mu=0, alternative="two.sided") : t = 2.4814, df = 29, p-value = 0.01913 ;
+   alpha <- 0.05 ; if (res$p.value < alpha) "Rejet de H0" else "H0 n'est pas rejetée"), partie 8 (interprétation).
+   Code : uniquement celui de la source. t.test (détaillé en m5-n2) n'est ici qu'exécuté, pour lire sa p-valeur.
+   Les p-valeurs binomiales et la formule 2 min n'ont pas de code dans la source : montrées sur la scène (valeurs de R).
+   R : P(X >= 25 | H0) = 0,1313532 ; 28 / 31 / 22 : 0,0342 / 0,0061 / 0,346 ; P(X <= 14) = 0,0804 ; P(X <= 12) = 0,0253 ;
+   P(X >= 12) = 0,9874 ; pt(2.4814, 29) = 0,9904357, queue droite 0,009564 ; 2 min = 0,0191 ; res$p.value = 0,01912687 ;
+   t* = -1,9 : 0,0337 / 0,9663, 2 min = 0,0674.
+   ===================================================================== */
+const PRELUDE4 = 'n <- 100\np0 <- 0.2\np1 <- 0.3\nset.seed(42)\nx <- rnorm(30, mean=0.5, sd=1)\nres <- t.test(x, mu=0, alternative="two.sided")';
+const RT = APD.repere({ x: 60, y: 62, w: 780, h: 250, de: -4.2, a: 4.2, ymax: 0.42, grad: [-4, -3, -2, -1, 0, 1, 2, 3, 4], titre: 't : loi de Student à 29 ddl si H₀ est vraie' });
+const fT = x => APD.loi.dt(x, 29);
+
+/* queue de la loi de X sous H0 : sens > 0 : X ≥ x ; sens < 0 : X ≤ x */
+function queue(x, sens, val, o = {}) {
+  const dedans = j => sens > 0 ? j >= x : j <= x;
+  return serie(0.2, j => dedans(j) ? ROUGE : VERT_C) + nomLoi(0.2, VERT, 20) + marqueObs(x, o.label || `x_obs = ${x}`)
+    + boite(sens > 0 ? 630 : 40, 70, 230, [[o.titre || (sens > 0 ? `p = P(X ≥ ${x} | H₀)` : `p = P(X ≤ ${x} | H₀)`)], [nb(val) ? `= ${virg(val, 4)}` : '= ?', ROUGE]], { t: 14 });
+}
+/* loi de Student à 29 ddl ; mode : 'droite', 'gauche', 'deux' */
+function student(t, mode, val, o = {}) {
+  const a = Math.abs(t), op = { couleur: ROUGE, opacite: 0.55 };
+  let h = RT.svg;
+  if (mode === 'droite') h += RT.aire(fT, t, 4.2, op);
+  if (mode === 'gauche') h += RT.aire(fT, -4.2, t, op);
+  if (mode === 'deux') h += RT.aire(fT, -4.2, -a, op) + RT.aire(fT, a, 4.2, op);
+  h += RT.courbe(fT) + RT.marque(t, { label: `t* = ${virg(t, 4)}`, couleur: ROUGE, haut: 150 });
+  if (mode === 'deux') h += RT.marque(-t, { label: virg(-t, 4), couleur: GRIS, haut: 110 });
+  return h + boite(t > 0 ? 40 : 630, 70, 230, [[o.titre || 'p-valeur'], [nb(val) ? `= ${virg(val, 4)}` : '= ?', ROUGE]], { t: 14 });
+}
+/* le sens de H1 : à droite (hausse) ou à gauche (baisse) de H0 */
+function sensH1(cas) {
+  const x = cas === 1 ? 12 : 31, s = cas === 1 ? -1 : 1;
+  return (cas == null ? serie(0.2, () => VERT_C) + nomLoi(0.2, VERT, 20) : queue(x, s, null, { titre: cas === 1 ? 'extrême : X petit' : 'extrême : X grand', label: cas === 1 ? 'vers H₁ : p = 0,1' : 'vers H₁ : p = 0,3' }))
+    + `<path d="M${RB.X(20)} ${RB.base + 44}H${RB.X(cas === 1 ? 10 : 30)}" stroke="${cas == null ? 'none' : BLEU}" stroke-width="3"/>`
+    + tx(RB.X(20), RB.base + 62, 'H₀ : p = 0,2', { t: 14, c: VERT });
+}
+
+const SCRIPT4 = [
+  [-1, '# Les hypothèses (déjà connu)'], [-1, 'n <- 100'], [-1, 'p0 <- 0.2'], [-1, 'p1 <- 0.3'],
+  [3, '# Un test bilatéral fait par R'], [3, 'set.seed(42)'], [3, 'x <- rnorm(30, mean=0.5, sd=1)'], [3, 'res <- t.test(x, mu=0, alternative="two.sided")'],
+  [4, '# Décision explicite au seuil alpha = 5 %'], [4, 'alpha <- 0.05'], [4, 'if (res$p.value < alpha) {'], [4, '  "Rejet de H0"'], [4, '} else {'], [4, '  "H0 n\'est pas rejetée"'], [4, '}']
+];
+const CHAMPS4 = [[-1, 'H₀, x_obs', 'p = 0,2 ; 25 écoles'], [1, 'p-valeur (X ≥ 25)', '0,1314'], [2, 'p-valeur (X ≤ 12)', '0,0253'], [3, 'p bilatérale (t* = 2,4814)', '0,0191'],
+  [4, 'Décision à 5 %', '0,0191 &lt; 0,05 : rejet de H₀'], [5, 'Sens de H₁', 'choisi avant de voir les données'], [6, 'p = 0,131', 'pas surprenant si H₀ : conservée']];
+
+JEU.niveau('m4-n4', {
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRELUDE4 },
+  description: 'La loi binomiale du nombre d\'écoles concernées si H0 est vraie, avec en rouge les valeurs au moins aussi extrêmes que l\'observation (la p-valeur), puis la courbe de Student à 29 degrés de liberté avec une ou deux queues coloriées',
+  astuce: 'En rouge : les valeurs au moins aussi éloignées de H₀, du côté de H₁, que ce qu\'on a observé. Leur probabilité sous H₀ est la p-valeur.',
+  panneau: fabriqueScript(SCRIPT4, CHAMPS4, 'Le test', 'H₀ : p = 0,2 · α = 5 %'),
+  etapes: [
+    { titre: 'La mission', anim: true,
+      texte: `Au niveau 2, il fallait un seuil par risque : 0,28 pour α = 5 %, 0,26 pour 10 %. Il y a plus simple : un <b>seul nombre</b>, calculé à partir de l'observation, que l'on compare directement à α. C'est la <b>p-valeur</b>.
+        <p>Ta mission : comprendre la p-valeur des 25 écoles, dans un sens puis dans l'autre, lire la p-valeur <b>bilatérale</b> d'un test fait par R, puis <b>décider avec <code>if</code></b>.</p>`,
+      async scene(S, r) {
+        const g = S.dessine(`<g>${queue(25, 1, null)}</g>`);
+        if (r.anim) await S.apparait(g, 600);
+      } },
+
+    { titre: 'Au moins aussi loin',
+      cours: [
+        { texte: H.def('p-valeur :', 'la probabilité, <b>si H₀ est vraie</b>, d\'obtenir une valeur de la statistique au moins aussi éloignée de H₀, <b>dans la direction de H₁</b>, que celle observée.')
+            + '<p>Ici H₁ (p = 0,3) est à droite de H₀ : « plus loin » veut dire « plus grand ».</p>' + APD.f('p-valeur = P(X ≥ x<sub>obs</sub> | H<sub>0</sub>)'),
+          faire: 'Essaie 28, 31 et 22 écoles.', action: { bascule: ['28', '31', '22'] },
+          apres: '<p>28 : 0,034 ; 31 : 0,006 ; 22 : 0,346. Plus l\'observation s\'éloigne de H₀ vers H₁, plus la p-valeur est petite. Pour 28, on retrouve α(28) : la p-valeur est le risque du seuil placé <b>pile sur l\'observation</b>.</p>',
+          scene: (S, c) => { const x = [28, 31, 22][c.choix ?? 0]; S.dessine(`<g>${queue(x, 1, c.choix == null ? null : { 28: 0.0342, 31: 0.0061, 22: 0.3460 }[x])}</g>`); } }
+      ],
+      q: { colonne: true, p: 'Quelle est la p-valeur des <b>25 écoles</b> concernées sur 100 (H₁ : p = 0,3) ?', o: [
+        ['P(X ≥ 25 | H₀) = 0,131', true, 'Au moins aussi loin que 25, du côté de H₁, avec la loi de H₀ : 0,131. Si H₀ est vraie, 13 enquêtes sur 100 donneraient au moins 25 écoles.'],
+        ['P(X ≥ 25 | H₁) = 0,886', false, 'La p-valeur se calcule <b>si H₀ est vraie</b> (p = 0,2), pas sous H₁.'],
+        ['P(X ≥ 26 | H₀) = 0,0875', false, '« Au moins aussi loin » inclut la valeur observée 25 elle-même.']] },
+      scene: (S, r) => S.dessine(`<g>${queue(25, 1, r.repondu ? 0.1313532 : null)}</g>`) },
+
+    { titre: 'Dans l\'autre sens',
+      cours: [
+        { texte: '<p>Le sens de « plus loin » dépend de H₁. Une autre association pense que la proportion a <b>baissé</b> : H₁ : p = 0,1, à gauche de H₀.</p>',
+          faire: 'Compare les deux alternatives.', action: { bascule: ['H₁ : p = 0,3', 'H₁ : p = 0,1'] },
+          apres: ['<p>H₁ à droite : les valeurs extrêmes sont les <b>grandes</b> valeurs de X. p-valeur = P(X ≥ x<sub>obs</sub> | H₀).</p>',
+            '<p>H₁ à gauche : les valeurs extrêmes sont les <b>petites</b> valeurs de X. p-valeur = P(X ≤ x<sub>obs</sub> | H₀).</p>'],
+          scene: (S, c) => S.dessine(`<g>${sensH1(c.choix)}</g>`) },
+        { texte: '<p>Exemple : H₁ à gauche, 14 écoles sur 100.</p>',
+          faire: 'Affiche la p-valeur.', action: { bouton: 'Calculer' },
+          apres: '<p>P(X ≤ 14 | H₀) = 0,080 : si H₀ est vraie, 8 enquêtes sur 100 donneraient 14 écoles ou moins.</p>',
+          async scene(S, c) { const g = S.dessine(`<g>${queue(14, -1, c.anim || c.fait ? 0.0804 : null)}</g>`); if (c.anim) await S.apparait(g, 400); } }
+      ],
+      q: { colonne: true, p: 'H₁ : p = 0,1. L\'enquête trouve <b>12 écoles</b> concernées sur 100. Quelle est la p-valeur ?', o: [
+        ['P(X ≤ 12 | H₀) = 0,025', true, 'H₁ est à gauche : au moins aussi loin, c\'est X ≤ 12, sous H₀. 12 écoles seraient rares si H₀ était vraie.'],
+        ['P(X ≥ 12 | H₀) = 0,987', false, 'C\'est le côté opposé à H₁. Ici les valeurs extrêmes sont les petites.'],
+        ['P(X ≤ 11 | H₀) = 0,013', false, '« Au moins aussi loin » inclut la valeur observée 12.']] },
+      scene: (S, r) => S.dessine(`<g>${queue(12, -1, r.repondu ? 0.02532875 : null)}</g>`) },
+
+    { titre: 'Des deux côtés',
+      cours: [
+        { texte: '<p>Une mesure sur 30 objets ; H₀ : moyenne = 0, contre H₁ : <b>moyenne ≠ 0</b>. H₁ est des deux côtés : une statistique très grande <b>ou</b> très petite l\'appuie. R a une fonction qui fait tout le test, <code>t.test</code> (tu la détailleras au monde 5) : lis seulement <code>t</code> et <code>p-value</code>.</p>',
+          faire: 'Exécute.', action: { r: 'set.seed(42)\nx <- rnorm(30, mean=0.5, sd=1)\nres <- t.test(x, mu=0, alternative="two.sided")\nres', valeurs: ['res$p.value', 'res$statistic'] },
+          apres: '<p>t = 2,4814 et p-value = 0,01913. Si H₀ est vraie, la statistique suit une loi de Student à 29 degrés de liberté (df), symétrique autour de 0. La p-valeur bilatérale compte les deux côtés :</p>'
+            + APD.f('p-valeur = 2 min { P(T ≤ t*), P(T ≥ t*) }')
+            + '<p>Queue gauche 0,990, queue droite 0,0096 : on prend la plus petite et on la <b>double</b>, 0,0191.</p>',
+          scene: (S, c) => S.dessine(`<g>${student(2.4814, 'deux', c.fait ? (c.R['res$p.value'] ?? 0.01912687) : null, { titre: 'p-valeur bilatérale' })}</g>`) },
+        { texte: '<p>La loi est symétrique : changer le signe de t* ne change pas la p-valeur bilatérale.</p>',
+          faire: 'Compare 2,4814 et −2,4814.', action: { bascule: ['t* = 2,4814', 't* = −2,4814'] },
+          apres: '<p>0,0191 dans les deux cas : seule la distance à 0 compte.</p>',
+          scene: (S, c) => S.dessine(`<g>${student(c.choix === 1 ? -2.4814 : 2.4814, 'deux', c.choix == null ? null : 0.01912869, { titre: 'p-valeur bilatérale' })}</g>`) }
+      ],
+      q: { colonne: true, p: 'Une autre mesure donne <b>t* = −1,9</b>, même loi, H₁ : moyenne ≠ 0. Les deux queues valent P(T ≤ −1,9) = 0,0337 et P(T ≥ −1,9) = 0,9663. Quelle est la p-valeur bilatérale ?', o: [
+        ['0,0674', true, 'Deux fois la plus petite queue : 2 × 0,0337 = 0,0674 &gt; 0,05, H₀ n\'est pas rejetée.'],
+        ['0,0337', false, 'C\'est une seule queue : la p-valeur unilatérale. En bilatéral, l\'autre côté compte autant : on double.'],
+        ['1,93', false, 'Deux fois la plus grande queue dépasse 1 : impossible pour une probabilité. On double la plus petite.']] },
+      scene: (S, r) => S.dessine(`<g>${student(-1.9, 'deux', r.repondu ? 0.06741778 : null, { titre: 'p-valeur bilatérale' })}</g>`) },
+
+    { titre: 'Décider avec if',
+      cours: [
+        { texte: '<p>La règle tient en une ligne :</p>' + APD.f('D<sub>1</sub> si p-valeur &lt; α') + '<p>La p-valeur place la décision directement sur l\'échelle de α : un seul calcul, puis on compare au risque fixé à l\'avance. Avec p = 0,0191 :</p>',
+          faire: 'Essaie α = 5 % et α = 1 %.', action: { bascule: ['α = 5 %', 'α = 1 %'] },
+          apres: ['<p>0,0191 &lt; 0,05 : rejet de H₀.</p>', '<p>0,0191 ≥ 0,01 : H₀ n\'est pas rejetée. D\'où l\'importance de fixer α <b>avant</b> de calculer.</p>'],
+          scene: (S, c) => S.dessine(`<g>${student(2.4814, 'deux', 0.01912869, { titre: 'p-valeur bilatérale' })}${c.choix == null ? '' : APD.tampon(640, 220, c.choix === 0 ? 'REJET DE H₀' : 'H₀ CONSERVÉE', c.choix === 0 ? ROUGE : VERT)}</g>`) }
+      ],
+      q: { p: 'Écris la décision au seuil <b>α = 5 %</b>, avec la p-valeur rangée dans <code>res$p.value</code>. (Rappel : <code>if (condition) { … } else { … }</code>.)', r: {
+        depart: 'alpha <- 0.05\nif (res$p.value ___ ___) {\n  "Rejet de H0"\n} else {\n  "H0 n\'est pas rejetée"\n}',
+        choix: [
+          ['<', ['>', 'C\'est l\'inverse : une petite p-valeur fait rejeter H₀. Ici 0,0191 &gt; 0,05 est faux : tu conserverais H₀.'], ['>=', 'On rejette quand la p-valeur est <b>sous</b> α. Avec >=, R conserverait H₀.']],
+          ['alpha', ['0.01', 'α est fixé à 5 % : le changer pour 1 % après avoir vu la p-valeur fausse le risque annoncé. Ici, R conserverait H₀.']]
+        ],
+        indices: ['D₁ si la p-valeur est strictement plus petite que α.', 'Comparer res$p.value au risque alpha fixé à l\'avance.'],
+        valeurs: ['res$p.value'],
+        ex: '« Rejet de H0 » : 0,0191 &lt; 0,05. La moyenne n\'est pas nulle, au risque 5 %.' } },
+      async scene(S, r) {
+        S.dessine(`<g>${student(2.4814, 'deux', 0.01912869, { titre: 'p-valeur bilatérale' })}</g>`);
+        if (!r.repondu) return;
+        const t = S.dessine(APD.tampon(640, 220, 'REJET DE H₀', ROUGE));
+        if (r.anim) await S.apparait(t, 400);
+      } },
+
+    { titre: 'Un côté ou deux ?',
+      cours: [
+        { texte: '<p>Même t* = 2,4814, mais deux alternatives possibles. Le choix de H₁ se fait <b>avant</b> de regarder les données, comme celui de α.</p>',
+          faire: 'Compare.', action: { bascule: ['H₁ : moyenne &gt; 0', 'H₁ : moyenne ≠ 0'] },
+          apres: ['<p>Unilatéral à droite : p = P(T ≥ 2,4814) = 0,0096.</p>', '<p>Bilatéral : p = 2 × 0,0096 = 0,0191. Deux fois plus grande : la même observation est moins surprenante quand H₁ admet les deux côtés.</p>'],
+          scene: (S, c) => S.dessine(`<g>${c.choix === 0 ? student(2.4814, 'droite', 0.009564344, { titre: 'unilatérale' }) : c.choix === 1 ? student(2.4814, 'deux', 0.01912869, { titre: 'bilatérale' }) : student(2.4814, null, null)}</g>`) }
+      ],
+      q: { colonne: true, p: 'Avec <b>t* = −1,9</b> (Student à 29 ddl) et α = 5 %, que conclut-on selon H₁ ?', o: [
+        ['Si H₁ : moyenne &lt; 0, p = 0,034 : rejet de H₀. Si H₁ : moyenne ≠ 0, p = 0,067 : H₀ conservée.', true, 'Unilatéral à gauche : P(T ≤ −1,9) = 0,0337 &lt; 0,05. Bilatéral : 2 × 0,0337 = 0,0674 &gt; 0,05. Le choix de H₁ change la décision : il se fait avant.'],
+        ['La même décision dans les deux cas : c\'est la même statistique', false, 'La statistique est la même, pas la p-valeur : 0,0337 en unilatéral, 0,0674 en bilatéral. L\'une passe sous 5 %, l\'autre non.'],
+        ['Si H₁ : moyenne &lt; 0, p = 0,966 : H₀ conservée', false, '0,966 est P(T ≥ −1,9), la queue du mauvais côté. Pour H₁ : moyenne &lt; 0, les valeurs extrêmes sont à gauche : P(T ≤ −1,9) = 0,0337.']] },
+      scene: (S, r) => S.dessine(`<g>${student(-1.9, r.repondu ? 'gauche' : null, r.repondu ? 0.03370889 : null, { titre: 'H₁ : moyenne &lt; 0' })}</g>`) },
+
+    { titre: 'Ce que dit une p-valeur',
+      cours: [
+        { texte: '<p>p = 0,131 pour les écoles : si H₀ est vraie, environ 13 enquêtes sur 100 donneraient au moins 25 écoles concernées. Observer 25 n\'a donc rien de surprenant.</p>',
+          faire: 'Compare une petite et une grande p-valeur.', action: { bascule: ['p = 0,019', 'p = 0,131'] },
+          apres: ['<p>Une p-valeur <b>petite</b> signale que H₀ explique mal l\'observation : on la rejette.</p>',
+            '<p>Une p-valeur <b>grande</b> ne prouve pas H₀ : seules les petites valeurs s\'interprètent. Et ce n\'est jamais la probabilité que H₀ soit vraie.</p>'],
+          scene: (S, c) => S.dessine(`<g>${c.choix === 0 ? student(2.4814, 'deux', 0.01912869, { titre: 'p-valeur bilatérale' }) : queue(25, 1, c.choix === 1 ? 0.1313532 : null)}</g>`) }
+      ],
+      q: { colonne: true, p: 'Une autre enquête donne une p-valeur de <b>0,62</b>. Que conclure ?', o: [
+        ['L\'observation est banale si H₀ est vraie : on conserve H₀, sans l\'avoir prouvée', true, 'Une grande p-valeur dit seulement que les données ne contredisent pas H₀. Conserver n\'est pas prouver ; le risque est alors β.'],
+        ['H₀ est vraie avec une probabilité de 0,62', false, 'La p-valeur se calcule <b>en supposant</b> H₀ vraie : ce n\'est pas la probabilité de H₀.'],
+        ['H₀ est prouvée, car la p-valeur est grande', false, 'Seules les petites p-valeurs s\'interprètent (contre H₀). Une grande valeur ne prouve rien.']] },
+      scene: (S) => S.dessine(`<g>${queue(25, 1, 0.1313532)}${APD.tampon(300, 200, '≠ H₀ PROUVÉE', GRIS)}</g>`) },
+
+    { titre: 'Mission accomplie', fin: true,
+      texte: 'Tu sais lire une p-valeur et décider avec, d\'un côté ou des deux.'
+        + H.cle('p-valeur = P(valeur au moins aussi loin de H₀, vers H₁ | H₀). H₁ à droite : P(X ≥ x_obs | H₀) ; H₁ à gauche : P(X ≤ x_obs | H₀). '
+          + 'Bilatéral : deux fois la plus petite queue (t = 2,4814 : 0,0191, lu dans <code>res &lt;- t.test(x, mu=0, alternative="two.sided")</code>). '
+          + 'Décision : <code>if (res$p.value &lt; alpha) { "Rejet de H0" } else { "H0 n\'est pas rejetée" }</code>, α et H₁ fixés avant. '
+          + 'Une grande p-valeur ne prouve pas H₀ ; ce n\'est jamais la probabilité que H₀ soit vraie.'),
+      scene: (S) => S.dessine(`<g>${student(2.4814, 'deux', 0.01912869, { titre: 'p-valeur bilatérale' })}</g>`) }
+  ]
+});
+
+/* =====================================================================
+   m4-n5 · L'excès de sel. Source : S5a, partie 8 (exercice « Excès de sel », questions 1 à 7, 9, 10), partie 5 (HS / HC,
+   familles de tests), partie 4 (étapes d'un test, ici en cinq temps).
+   Code : uniquement celui de la source : pnorm((1.67-1.80)/.5*sqrt(25)) = 0,09680048 ; 1.8+qnorm(0.05)*.5/sqrt(25) = 1,635515 ;
+   1-pnorm((1.80-1.52)/.5*sqrt(25)+qnorm(.05)) = 0,1240152 ; 1-pnorm((1.67-1.52)/.5*sqrt(25)) = 0,0668072 ;
+   1.52+qnorm(0.95)*.5/sqrt(25) = 1,684485 ; cellule de la figure : m1 <- 1.80 (H0), sd1 <- .5/sqrt(25), m2 <- 1.52 (HA),
+   mobs=1.67, z_crit <- qnorm(0.05, m1, sd1) = 1,635515.
+   Pièges : .5^2/sqrt(25) = 0,05 ; .5/25 = 0,02 ; .5/sqrt(24) = 0,102 ; qnorm(0.95, …) = 1,964 ; qnorm(0.025, …) = 1,604 ;
+   qnorm(0.05, m2, sd1) = 1,356 ; 1-pnorm((1.67-1.80)/.5*sqrt(25)) = 0,903 ; pnorm((1.67-1.80)/.5) = 0,397 ;
+   pnorm((1.67-1.80)/.5/sqrt(25)) = 0,479 ; beta : pnorm(…) = 0,876 ; qnorm(.95) → 4,4e-6 ; sans sqrt(25) → 0,861 ;
+   p* : pnorm((1.67-1.52)/.5*sqrt(25)) = 0,933 ; 1-pnorm((1.67-1.80)/.5*sqrt(25)) = 0,903 ; s* : 1,356 ; 1,964.
+   Sans code dans la source (enseigné sur la scène) : seuil commun (m0 + m1)/2 = 1,66 avec alpha = beta = 0,0808 (la source
+   écrit à tort (m0 − m1)/2) ; beta pour n = 25 / 34 / 35 : 0,124 / 0,0526 / 0,0476 ; u_alpha = −1,28 ; −1,64 ; −2,33.
+   ===================================================================== */
+const PRELUDE5 = 'm1 <- 1.80  # mu H0\nsd1 <- .5/sqrt(25) # sigma H0\nm2 <- 1.52 # mu HA\nsd2 <- .5/sqrt(25) # sigma HA\nmobs=1.67';
+const RN = APD.repere({ x: 60, y: 62, w: 780, h: 250, de: 1.15, a: 2.2, ymax: 4.4, grad: [1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1].map(v => [v, virg(v, 1)]), titre: 'm̂ : teneur moyenne en sel sur 25 pizzas (g/100 g)' });
+const fS0 = x => APD.loi.dnorm(x, 1.8, 0.1), fS1 = x => APD.loi.dnorm(x, 1.52, 0.1), fX = x => APD.loi.dnorm(x, 1.8, 0.5);
+const SEL = { s: 1.635515, s10: 1.671845, p: 0.09680048, b: 0.1240152, sE: 1.684485, pE: 0.0668072, mil: 1.66, am: 0.08075666 };
+
+/* les deux lois de la moyenne : sous 1,80 (vert) et sous 1,52 (bleu) ; o.fab : point de vue du fabricant (H0* = 1,52) */
+function sel(o = {}) {
+  const op = c => ({ couleur: c, opacite: 0.5 });
+  let h = RN.svg;
+  if (nb(o.zA)) h += o.fab ? RN.aire(fS1, o.zA, 2.2, op(ROUGE)) : RN.aire(fS0, 1.15, o.zA, op(ROUGE));
+  if (nb(o.zB)) h += o.fab ? RN.aire(fS0, 1.15, o.zB, op(JAUNE)) : RN.aire(fS1, o.zB, 2.2, op(JAUNE));
+  if (nb(o.zP)) h += o.fab ? RN.aire(fS1, o.zP, 2.2, op(VIOLET)) : RN.aire(fS0, 1.15, o.zP, op(VIOLET));
+  if (o.h1 !== false) h += RN.courbe(fS1, { couleur: BLEU }) + tx(RN.X(1.52), RN.Y(3.99) - 10, o.fab ? 'H₀* : m = 1,52' : 'H₁ : m = 1,52', { t: 14, c: BLEU, a: HALO });
+  h += RN.courbe(fS0, { couleur: VERT }) + tx(RN.X(1.8), RN.Y(3.99) - 10, o.fab ? 'H₁* : m = 1,80' : 'H₀ : m = 1,80', { t: 14, c: VERT, a: HALO });
+  if (nb(o.s)) h += RN.marque(o.s, { label: o.sLab || `seuil ${virg(o.s, 3)}`, couleur: ENCRE, haut: 270 });
+  if (nb(o.obs)) h += RN.marque(o.obs, { label: `m̂ = ${virg(o.obs, 2)}`, couleur: ROUGE, haut: 236, pointille: false });
+  if (o.g) h += boite(40, 70, 220, o.g, { t: 14 });
+  if (o.d) h += boite(650, 70, 210, o.d, { t: 14 });
+  return h;
+}
+/* l'axe des teneurs : l'étiquette, 3APA, la mesure ; o.zone : [de, a] d'une hypothèse composite */
+function axeSel(o = {}) {
+  const X = v => 90 + (v - 1.4) / 0.5 * 720, y = 230;
+  let h = `<path d="M70 ${y}H830" stroke="${GRIS}" stroke-width="2.5"/>`;
+  for (let v = 1.4; v <= 1.901; v += 0.1) h += `<path d="M${X(v)} ${y}v8" stroke="${GRIS}" stroke-width="2"/>` + tx(X(v), y + 28, virg(v, 1), { t: 14, g: 500, c: '#33415f' });
+  h += tx(450, y + 56, 'm : teneur moyenne en sel (g/100 g)', { t: 14, c: GRIS });
+  if (o.zone) h += `<rect x="${X(o.zone[0])}" y="${y - 14}" width="${X(o.zone[1]) - X(o.zone[0])}" height="14" fill="${JAUNE}" opacity="0.6"/>` + tx((X(o.zone[0]) + X(o.zone[1])) / 2, y - 22, o.zoneLab || '', { t: 14, c: '#b45309' });
+  const drap = (v, l1, l2, c, hh) => `<path d="M${X(v)} ${y}V${y - hh}" stroke="${c}" stroke-width="3"/><path d="M${X(v)} ${y - hh}h${v > 1.7 ? 70 : -70}v26h${v > 1.7 ? -70 : 70}z" fill="${c}" opacity="0.18" stroke="${c}" stroke-width="2"/>`
+    + tx(X(v) + (v > 1.7 ? 35 : -35), y - hh + 18, l1, { t: 14, c }) + tx(X(v), y - hh - 10, l2, { t: 14, c });
+  if (o.etiq !== false) h += drap(1.52, '1,52', o.l52 || 'l\'étiquette', BLEU, 120);
+  if (o.apa !== false) h += drap(1.8, '1,80', o.l80 || '3APA', VERT, 120);
+  if (o.obs) h += `<path d="M${X(1.67)} ${y - 4}l-8 -14h16z" fill="${ROUGE}"/>` + tx(X(1.67), y - 26, 'labo : 1,67', { t: 14, c: ROUGE });
+  return h;
+}
+/* trois familles de tests */
+function familles(i) {
+  const F = [['Paramétrique', 'un modèle connu, f(x | θ) :', 'on teste le paramètre θ'], ['Non paramétrique', 'pas de modèle explicite :', 'on compare des populations'], ['D\'adéquation', 'le modèle colle-t-il aux données ?', 'ex. : la loi normale']];
+  return F.map(([t, a, b], k) => `<g opacity="${i == null || i === k ? 1 : 0.35}">${boite(40 + k * 280, 120, 260, [[t, k === i ? BLEU : ENCRE], [a, GRIS], [b, GRIS]], { t: 15, bord: k === i ? BLEU : '#c9d2e3' })}</g>`).join('')
+    + tx(450, 80, 'trois grandes familles de tests', { t: 16 });
+}
+
+const SCRIPT5 = [
+  [-1, '# Les deux lois de la moyenne (déjà dans ton script)'], [-1, 'm1 <- 1.80  # mu H0'], [-1, 'm2 <- 1.52 # mu HA'], [-1, 'mobs=1.67'],
+  [3, 'sd1 <- .5/sqrt(25) # sigma H0'],
+  [4, '# Temps 4 : la valeur critique'], [4, 'z_crit <- qnorm(0.05, m1, sd1)'],
+  [5, '# La p-valeur'], [5, 'pnorm((1.67-1.80)/.5*sqrt(25))'],
+  [6, '# Temps 5 : le risque beta'], [6, '1-pnorm((1.80-1.52)/.5*sqrt(25)+qnorm(.05))'],
+  [7, '# Hypothèses permutées : le fabricant'], [7, '1-pnorm((1.67-1.52)/.5*sqrt(25))'], [7, '1.52+qnorm(0.95)*.5/sqrt(25)']
+];
+const CHAMPS5 = [[-1, 'Énoncé', 'σ = 0,5 ; n = 25 ; m̂ = 1,67 ; α = 5 %'], [1, 'H₀ / H₁', 'm = 1,80 / m = 1,52'], [2, 'Type', 'HS-HS (σ connu)'], [3, 'sd1', '0,1'],
+  [4, 'Seuil z_crit', '1,636'], [5, 'p-valeur', '0,0968'], [6, 'Décision ; β', 'H₀ conservée ; β = 0,124'], [7, 'Fabricant : p*, s*', '0,0668 ; 1,684 : H₀* conservée'], [8, 'Seuil 1,66', 'α = β = 0,081']];
+
+JEU.niveau('m4-n5', {
+  panneauTitre: 'Ton script',
+  large: true,
+  r: { prelude: PRELUDE5 },
+  description: 'Les deux courbes en cloche de la teneur moyenne en sel de 25 pizzas, centrées sur 1,80 (hypothèse de 3APA, en vert) et sur 1,52 (l\'étiquette, en bleu), avec le seuil, la moyenne mesurée 1,67 et les aires des risques',
+  astuce: 'Courbe verte : la moyenne si 3APA a raison (1,80) ; courbe bleue : si l\'étiquette dit vrai (1,52). Les aires coloriées sont des probabilités calculées par R.',
+  panneau: fabriqueScript(SCRIPT5, CHAMPS5, 'Le test du sel', 'H₀ : m = 1,80 · H₁ : m = 1,52 · σ connu'),
+  etapes: [
+    { titre: 'La mission', anim: true,
+      texte: `L'OMS recommande au plus 5 g de sel par jour. Une nouvelle pizza affiche sur son emballage <b>1,52 g de sel pour 100 g</b>. Les membres de 3APA (Association amicale des amateurs de pizza authentique) la trouvent plus salée : pour eux, la teneur est plutôt de <b>1,80 g/100 g</b>.
+        <p>Un laboratoire indépendant mesure <b>n = 25 pizzas</b> prises au hasard dans différents points de vente. On note X la teneur en sel (g/100 g) d'une pizza, et on admet X ~ N(m ; σ²) avec <b>σ = 0,50 connu</b>. Le laboratoire trouve une moyenne de <b>1,67 g/100 g</b>.</p>
+        <p>Ta mission : mener le test complet, au risque α = 5 %, en <b>cinq temps</b> : les hypothèses, la statistique, sa loi sous H₀, la règle (seuil et p-valeur), la conclusion. Tout se calcule avec <code>qnorm</code> et <code>pnorm</code>. Puis refaire le test du point de vue du fabricant, et rendre la décision indépendante de celui qui choisit H₀.</p>`,
+      async scene(S, r) {
+        const g = S.dessine(`<g>${tx(450, 60, 'qui est le plus proche de la réalité ?', { t: 17 })}${axeSel({ obs: true })}</g>`);
+        if (r.anim) await S.apparait(g, 600);
+      } },
+
+    { titre: 'Temps 1 : les hypothèses',
+      cours: [
+        { texte: '<p>Rappel : H₀ est l\'hypothèse de référence, celle à laquelle on tient, ou qu\'on ne veut abandonner que sur preuve. On ne la rejette que si les données la contredisent nettement ; l\'autre valeur devient H₁.</p>',
+          faire: 'Regarde le point de vue du fabricant.', action: { bouton: 'Le point de vue du fabricant' },
+          apres: '<p>Le fabricant tient à son étiquette : pour lui, H₀ : m = 1,52, contre H₁ : m = 1,80. Il ne changera d\'avis que si les mesures le contredisent nettement.</p>',
+          async scene(S, c) {
+            const vu = c.anim || c.fait, g = S.dessine(`<g>${axeSel({ l52: vu ? 'H₀ du fabricant' : 'l\'étiquette', l80: vu ? 'son H₁' : '3APA' })}</g>`);
+            if (c.anim) await S.apparait(g, 500);
+          } }
+      ],
+      q: { colonne: true, p: 'Tu es membre de 3APA. Quelles hypothèses poses-tu ?', o: [
+        ['H₀ : m = 1,80 contre H₁ : m = 1,52', true, '3APA affirme 1,80 : c\'est son hypothèse de travail, H₀. La valeur du fabricant devient l\'alternative.'],
+        ['H₀ : m = 1,52 contre H₁ : m = 1,80', false, 'Ce sont les hypothèses du fabricant, qui tient à son étiquette. Pour 3APA, la référence est 1,80.'],
+        ['H₀ : m = 1,67 contre H₁ : m ≠ 1,67', false, '1,67 est la mesure du laboratoire : les hypothèses se posent avant de voir les données, à partir de ce que chacun affirme.']] },
+      scene: (S, r) => S.dessine(`<g>${axeSel({ l80: r.repondu ? 'H₀ de 3APA' : '3APA', l52: r.repondu ? 'H₁' : 'l\'étiquette' })}</g>`) },
+
+    { titre: 'Simple ou composite',
+      cours: [
+        { texte: H.def('Hypothèse simple (HS) :', 'elle fixe complètement le modèle (tous ses paramètres).') + H.def('Hypothèse composite (HC) :', 'elle ne le fixe pas complètement.')
+            + '<p>Pour une loi de Poisson 𝒫(λ) : λ = λ₀ est simple, λ &gt; λ₀ est composite. Pour une loi normale :</p>',
+          faire: 'Essaie les trois cas.', action: { bascule: ['m = 1,80, σ connu', 'm &lt; 1,80', 'm = 1,80, σ inconnu'] },
+          apres: ['<p><b>Simple</b> : m et σ sont fixés. Nos deux hypothèses sont de ce type : le test est HS-HS.</p>',
+            '<p><b>Composite</b> : m peut prendre toute une plage de valeurs.</p>',
+            '<p><b>Composite</b> : m est fixé, mais σ reste inconnu.</p>'],
+          scene: (S, c) => S.dessine(`<g>${axeSel({ etiq: c.choix !== 1, apa: c.choix !== 1, zone: c.choix === 1 ? [1.4, 1.8] : null, zoneLab: 'm < 1,80 : toute une plage', l80: c.choix === 2 ? 'm = 1,80, σ = ?' : '3APA' })}</g>`) },
+        { texte: '<p>Ces tests sur un paramètre d\'un modèle connu sont des tests <b>paramétriques</b>. Il en existe d\'autres familles.</p>',
+          faire: 'Ouvre les trois familles.', action: { bascule: ['paramétrique', 'non paramétrique', 'adéquation'] },
+          apres: ['<p>Un modèle f(x | θ) est supposé connu ; les hypothèses portent sur θ (ici, la moyenne m).</p>', '<p>Pas de modèle explicite ; on compare souvent deux populations ou plus.</p>',
+            '<p>On teste si les données peuvent venir d\'une loi donnée, par exemple normale : c\'est ce qui permet ensuite d\'utiliser un test paramétrique.</p>'],
+          scene: (S, c) => S.dessine(`<g>${familles(c.choix)}</g>`) }
+      ],
+      q: { colonne: true, p: 'Si 3APA disait seulement « la teneur dépasse celle de l\'étiquette », on testerait H₀ : m = 1,52 contre H₁ : m &gt; 1,52 (σ connu). Quel type de test ?', o: [
+        ['HS-HC', true, 'H₀ fixe m (et σ est connu) : simple. H₁ : m &gt; 1,52 laisse m libre au-dessus de 1,52 : composite.'],
+        ['HS-HS', false, 'H₁ : m &gt; 1,52 ne donne pas une valeur de m mais une plage : elle est composite.'],
+        ['HC-HC', false, 'H₀ : m = 1,52 avec σ connu fixe tout le modèle : elle est simple.']] },
+      scene: (S, r) => S.dessine(`<g>${axeSel({ apa: false, zone: [1.52, 1.9], zoneLab: r.repondu ? 'H₁ : m > 1,52 (composite)' : 'H₁ : m > 1,52', l52: 'H₀ : m = 1,52' })}</g>`) },
+
+    { titre: 'Temps 2 et 3 : la statistique et sa loi',
+      cours: [
+        { texte: '<p>Temps 2 : la statistique décisionnelle est la <b>moyenne m̂</b> des 25 mesures. Temps 3 : sa loi si H₀ est vraie. Une moyenne varie moins qu\'une pizza seule :</p>'
+            + APD.f('m̂ ~ N(m ; σ² / n) : écart-type σ / √n'),
+          faire: 'Compare une pizza et la moyenne de 25.', action: { bascule: ['une pizza', 'la moyenne de 25'] },
+          apres: ['<p>Une pizza : écart-type σ = 0,5, une cloche large.</p>', '<p>La moyenne de 25 pizzas : écart-type 0,5 / √25 = 0,1, cinq fois moins. Si H₀ est vraie, m̂ suit N(1,80 ; 0,1²).</p>'],
+          scene: (S, c) => S.dessine(`<g>${RN.svg}${RN.courbe(fX, { couleur: GRIS, pointille: c.choix === 1 })}${tx(RN.X(2.05), RN.Y(0.75) - 12, 'une pizza : σ = 0,5', { t: 14, c: GRIS, a: HALO })}${c.choix === 1 ? RN.courbe(fS0, { couleur: VERT }) + tx(RN.X(1.8), RN.Y(3.99) - 10, 'moyenne de 25 : écart-type 0,1', { t: 14, c: VERT, a: HALO }) : ''}</g>`) }
+      ],
+      q: { p: 'Dans le script, <code>m1</code> est la moyenne de H₀ (1,80) et <code>m2</code> celle de H₁ (1,52). Écris <code>sd1</code>, l\'écart-type de la moyenne des 25 pizzas sous H₀.', r: {
+        depart: 'sd1 <- ___/___ # sigma H0\nsd1',
+        choix: [
+          ['.5', ['.5^2', '.5^2 est la variance d\'une pizza : la variance de m̂ est σ² / n, mais son écart-type est σ / √n. R trouve 0,05.']],
+          ['sqrt(25)', ['25', 'σ / n = 0,02 : on divise la variance par n, donc l\'écart-type par √n.'], ['sqrt(24)', 'n − 1 n\'a rien à faire ici : σ est connu. R trouve 0,102.']]
+        ],
+        indices: ['La variance de la moyenne est σ² / n.', 'L\'écart-type est la racine de la variance : σ / √n = .5/sqrt(25).'],
+        valeurs: ['sd1'],
+        ex: 'sd1 = 0,1. Si H₀ est vraie, m̂ suit N(1,80 ; 0,1²) : c\'est la courbe verte.' } },
+      scene: (S, r) => S.dessine(`<g>${sel({ h1: false, d: r.repondu ? [['si H₀ : N(1,80 ; 0,1²)'], [`sd1 = ${virg(r.R.sd1 ?? 0.1, 3)}`, VERT]] : null })}</g>`) },
+
+    { titre: 'Temps 4 : le seuil',
+      cours: [
+        { texte: '<p>H₁ (1,52) est à gauche de H₀ (1,80) : on choisit H₁ si m̂ est <b>assez petite</b>, m̂ ≤ s. Le seuil laisse une aire α à gauche sous H₀ :</p>'
+            + APD.f('s = m<sub>0</sub> + u<sub>α</sub> σ / √n') + '<p>où u<sub>α</sub> est le quantile d\'ordre α de N(0 ; 1).</p>',
+          faire: 'Regarde u_α pour 10 %, 5 % et 1 %.', action: { bascule: ['α = 10 %', 'α = 5 %', 'α = 1 %'] },
+          apres: c => `<p>u<sub>α</sub> = ${['−1,28', '−1,64', '−2,33'][c.choix]} : pour les valeurs usuelles de α, u<sub>α</sub> est <b>négatif</b>, et le seuil tombe à gauche de m₀, du bon côté, vers H₁.</p>`,
+          scene: (S, c) => { const s = [1.671845, SEL.s, 1.567365][c.choix ?? 1]; S.dessine(`<g>${sel({ zA: c.choix == null ? null : s, s: c.choix == null ? null : s, sLab: 'seuil < 1,80' })}</g>`); } },
+        { texte: '<p>Avec la formule, pour α = 5 % :</p>',
+          faire: 'Exécute.', action: { r: '1.8+qnorm(0.05)*.5/sqrt(25)', valeurs: [] },
+          apres: '<p>s = 1,6355 : on choisit H₁ (l\'étiquette) si la moyenne mesurée est au plus 1,636.</p>',
+          scene: (S, c) => S.dessine(`<g>${sel({ zA: c.fait ? SEL.s : null, s: c.fait ? SEL.s : null, g: c.fait ? [['α = 5 %'], ['s = 1,636', ROUGE]] : null })}</g>`) }
+      ],
+      q: { p: 'Autre écriture : le quantile d\'ordre α de N(m1 ; sd1²), directement. Complète la valeur critique <code>z_crit</code> pour α = 5 %.', r: {
+        depart: 'z_crit <- qnorm(___, ___, sd1)\nz_crit',
+        choix: [
+          ['0.05', ['0.95', 'qnorm(0,95, …) = 1,964 : un seuil à droite de 1,80, du côté opposé à H₁.'], ['0.025', '0,025 = α / 2 sert aux tests bilatéraux. Ici H₁ est d\'un seul côté : R trouve 1,604, un seuil trop sévère.']],
+          ['m1', ['m2', 'Le seuil se calcule sous H₀ (m1 = 1,80) : c\'est elle qui fixe le risque α. Avec m2, R trouve 1,356.'], ['mobs', 'Le seuil se fixe avant de voir les données, sous H₀ : jamais avec la mesure.']]
+        ],
+        indices: ['Une aire α à gauche, sous la loi de H₀.', 'qnorm(0.05, m1, sd1) : la moyenne m1 de H₀, l\'écart-type sd1.'],
+        valeurs: ['z_crit'],
+        ex: 'z_crit = 1,6355, comme avec la formule : deux écritures du même seuil.' } },
+      scene: (S, r) => { const s = r.R.z_crit ?? (r.repondu ? SEL.s : null); const ok = nb(s) && s > 1.15 && s < 2.2; S.dessine(`<g>${sel({ zA: ok ? s : null, s: ok ? s : null, g: [['α : à gauche de s, sous H₀'], [nb(s) ? `s = ${virg(s, 3)}` : 's = ?', ROUGE]] })}</g>`); } },
+
+    { titre: 'Temps 4 : la p-valeur',
+      cours: [
+        { texte: '<p>Autre façon de décider : la p-valeur. H₁ est à gauche : « au moins aussi loin de H₀ », c\'est une moyenne <b>au plus</b> égale à celle observée, sous H₀.</p>' + APD.f('p-valeur = P(m̂ ≤ m̂<sub>obs</sub> | H<sub>0</sub>)'),
+          faire: 'Essaie 1,62 et 1,75.', action: { bascule: ['m̂ = 1,62', 'm̂ = 1,75'] },
+          apres: '<p>1,62 : 0,036 ; 1,75 : 0,309. Plus la moyenne s\'éloigne de 1,80 vers 1,52, plus la p-valeur est petite.</p>',
+          scene: (S, c) => { const m = c.choix === 1 ? 1.75 : 1.62; S.dessine(`<g>${sel({ zP: c.choix == null ? null : m, obs: m, g: [['p-valeur'], [c.choix == null ? '= ?' : `= ${virg(m === 1.75 ? 0.3085375 : 0.03593032, 4)}`, VIOLET]] })}</g>`); } },
+        { texte: '<p>Pour la calculer, on <b>centre et réduit</b> : si H₀ est vraie, (m̂ − 1,80) / (0,5 / √25) suit N(0 ; 1). Diviser par 0,5 / √25, c\'est diviser par 0,5 puis multiplier par √25. On lit ensuite la probabilité avec <code>pnorm</code>, l\'aire à gauche de N(0 ; 1).</p>',
+          faire: 'Compare la moyenne et sa version centrée réduite.', action: { bascule: ['m̂ = 1,67', '(1,67 − 1,80) / 0,1'] },
+          apres: ['<p>m̂ = 1,67 est à 0,13 sous 1,80.</p>', '<p>−0,13 / 0,1 = −1,3 : la moyenne est à 1,3 écart-type sous H₀.</p>'],
+          scene: (S, c) => S.dessine(`<g>${sel({ h1: false, obs: 1.67, g: c.choix === 1 ? [['centrée réduite'], ['(1,67 − 1,80)/0,1 = −1,3', VIOLET]] : null })}</g>`) }
+      ],
+      q: { p: 'Calcule la p-valeur de la mesure du laboratoire, m̂ = 1,67.', r: {
+        depart: '___',
+        choix: [
+          ['pnorm((1.67-1.80)/.5*sqrt(25))',
+            ['1-pnorm((1.67-1.80)/.5*sqrt(25))', 'L\'aire à droite (0,903) regarde du côté opposé à H₁. H₁ = 1,52 est à gauche.'],
+            ['pnorm((1.67-1.80)/.5)', 'Sans √25, tu réduis par l\'écart-type d\'une pizza (0,5) au lieu de celui de la moyenne (0,1) : R trouve 0,397.'],
+            ['pnorm((1.67-1.80)/.5/sqrt(25))', 'Diviser par 0,5 / √25, c\'est multiplier par √25, pas diviser encore : R trouve 0,479.']]
+        ],
+        indices: ['Centrer (− 1,80), réduire (÷ 0,5, × √25), puis l\'aire à gauche avec pnorm.'],
+        ex: 'p-valeur = 0,0968 : si 3APA a raison, une moyenne aussi basse arrive presque une fois sur dix.' } },
+      scene: (S, r) => S.dessine(`<g>${sel({ zP: r.repondu ? 1.67 : null, obs: 1.67, g: [['p-valeur'], [r.repondu ? `= ${virg(SEL.p, 4)}` : '= ?', VIOLET]] })}</g>`) },
+
+    { titre: 'Temps 5 : conclure',
+      cours: [
+        { texte: '<p>Les deux règles donnent toujours la même décision : <b>D₁ si m̂ ≤ s</b>, ou <b>D₁ si p-valeur &lt; α</b>. Au risque α = 5 % :</p>',
+          faire: 'Décide des deux façons.', action: { bascule: ['avec le seuil', 'avec la p-valeur'] },
+          apres: ['<p>1,67 &gt; 1,636 : m̂ n\'est pas dans la région critique.</p>', '<p>0,0968 ≥ 0,05 : le test n\'est pas significatif.</p><p>Dans les deux cas, D̄₁ : <b>H₀ est conservée</b>, m = 1,80 pour 3APA.</p>'],
+          scene: (S, c) => S.dessine(`<g>${c.choix === 1 ? sel({ zP: 1.67, obs: 1.67, g: [['p = 0,0968'], ['≥ α = 0,05', VERT]] }) : sel({ zA: SEL.s, s: SEL.s, obs: 1.67, g: c.choix === 0 ? [['m̂ = 1,67'], ['&gt; s = 1,636', VERT]] : null })}</g>`) },
+        { texte: '<p>H₀ est conservée : on doit évaluer β, la probabilité de la conserver alors que H₁ est vraie, c\'est-à-dire m̂ &gt; s sous H₁. En centrant et réduisant sous H₁ :</p>'
+            + APD.f('β = 1 − F(√n (m<sub>0</sub> − m<sub>1</sub>) / σ + u<sub>α</sub>)') + '<p>où F est la fonction de répartition de N(0 ; 1), <code>pnorm</code> dans R.</p>',
+          faire: 'Montre β sur la scène.', action: { bouton: 'Montrer β' },
+          apres: '<p>L\'aire jaune : à droite du seuil, sous la courbe bleue de H₁.</p>',
+          async scene(S, c) { const g = S.dessine(`<g>${sel({ zA: SEL.s, zB: c.anim || c.fait ? SEL.s : null, s: SEL.s })}</g>`); if (c.anim) await S.apparait(g, 400); } }
+      ],
+      q: { p: 'Calcule β pour α = 5 %.', r: {
+        depart: '___',
+        choix: [
+          ['1-pnorm((1.80-1.52)/.5*sqrt(25)+qnorm(.05))',
+            ['pnorm((1.80-1.52)/.5*sqrt(25)+qnorm(.05))', 'Sans le « 1 − », c\'est la puissance 1 − β (0,876) : la probabilité de choisir H₁ quand elle est vraie.'],
+            ['1-pnorm((1.80-1.52)/.5*sqrt(25)+qnorm(.95))', 'u<sub>α</sub> est le quantile d\'ordre α = 0,05 (négatif), pas 0,95 : R trouve un β quasi nul.'],
+            ['1-pnorm((1.80-1.52)/.5+qnorm(.05))', 'Il manque √n : la moyenne de 25 pizzas a un écart-type 0,5 / √25. R trouve 0,861.']]
+        ],
+        indices: ['β = 1 − F(√n (m₀ − m₁)/σ + u_α), avec F = pnorm et u_α = qnorm(.05).'],
+        ex: 'β = 0,124 : H₀ est conservée avec un risque de seconde espèce plus grand que α = 0,05.' } },
+      async scene(S, r) {
+        S.dessine(`<g>${sel({ zA: SEL.s, zB: SEL.s, s: SEL.s, obs: 1.67, d: r.repondu ? [['β = 0,124', '#b45309'], ['α = 0,05', ROUGE]] : null })}</g>`);
+        if (!r.repondu) return;
+        const t = S.dessine(APD.tampon(240, 210, 'H₀ CONSERVÉE', VERT));
+        if (r.anim) await S.apparait(t, 400);
+      } },
+
+    { titre: 'L\'autre point de vue',
+      cours: [
+        { texte: '<p>Refaisons le test avec les hypothèses du fabricant : H₀* : m = 1,52 contre H₁* : m = 1,80. Cette fois, H₁* est <b>à droite</b> de H₀*.</p>',
+          faire: 'Compare les deux points de vue.', action: { bascule: ['3APA', 'le fabricant'] },
+          apres: ['<p>3APA : région critique à gauche (m̂ ≤ s), p-valeur = aire à gauche de m̂ sous 1,80.</p>',
+            '<p>Fabricant : région critique à droite (m̂ ≥ s*), avec s* = m₀* + u<sub>1−α</sub> σ/√n ; p-valeur = aire à <b>droite</b> de m̂ sous 1,52, soit 1 − F(…).</p>'],
+          scene: (S, c) => S.dessine(`<g>${c.choix === 1 ? sel({ fab: true, obs: 1.67 }) : sel({ zA: SEL.s, s: SEL.s, obs: 1.67 })}</g>`) }
+      ],
+      q: { p: 'Point de vue du fabricant (H₀* : m = 1,52 ; H₁* : m = 1,80). Calcule la p-valeur p*, puis le seuil s*, à α = 5 %.', r: {
+        depart: '___\n___',
+        choix: [
+          ['1-pnorm((1.67-1.52)/.5*sqrt(25))',
+            ['pnorm((1.67-1.52)/.5*sqrt(25))', 'H₁* est à droite : au moins aussi loin, c\'est m̂ ≥ 1,67. L\'aire à gauche (0,933) est du mauvais côté.'],
+            ['1-pnorm((1.67-1.80)/.5*sqrt(25))', 'Sous H₀*, la moyenne vaut 1,52 : 1,80 est maintenant l\'alternative. R trouve 0,903.']],
+          ['1.52+qnorm(0.95)*.5/sqrt(25)',
+            ['1.52+qnorm(0.05)*.5/sqrt(25)', 'Le quantile α (1,356) est à gauche de 1,52 ; la région critique est maintenant à droite : quantile 1 − α.'],
+            ['1.8+qnorm(0.95)*.5/sqrt(25)', 'Le seuil se calcule sous H₀*, centrée sur 1,52 : R trouve 1,964 avec 1,8.']]
+        ],
+        indices: ['Tout se calcule sous H₀* (1,52), du côté droit : 1 − pnorm pour la p-valeur, qnorm(0.95) pour le seuil.'],
+        ex: 'p* = 0,0668 ≥ 0,05 et 1,67 &lt; s* = 1,684 : H₀* conservée. Sur les mêmes données, 3APA garde 1,80 et le fabricant garde 1,52 ! Chacun a intérêt à poser sa propre valeur en H₀. Et β* = 0,124, comme β.' } },
+      scene: (S, r) => S.dessine(`<g>${sel({ fab: true, zA: r.repondu ? SEL.sE : null, zP: r.repondu ? 1.67 : null, s: r.repondu ? SEL.sE : null, sLab: 's* = 1,684', obs: 1.67, d: r.repondu ? [['p* = 0,0668', VIOLET], ['H₀* conservée', VERT]] : null })}</g>`) },
+
+    { titre: 'Une décision qui ne dépend plus de H₀',
+      cours: [
+        { texte: '<p>Le choix de H₀ ne pèse plus si les deux risques α et β sont égaux. Première solution : augmenter le nombre de pizzas, jusqu\'à la première taille où β passe sous α = 5 %.</p>',
+          faire: 'Essaie 25, 34 et 35 pizzas.', action: { bascule: ['n = 25', 'n = 34', 'n = 35'] },
+          apres: '<p>β = 0,124 pour 25 pizzas, 0,0526 pour 34, 0,0476 pour 35 : il faut <b>35 pizzas</b> pour que β passe sous 5 %.</p>',
+          scene: (S, c) => { const n = [25, 34, 35][c.choix ?? 0], b = { 25: 0.1240152, 34: 0.05256466, 35: 0.04764287 }[n]; S.dessine(`<g>${grapheN([[25, 1 - 0.1240152], [34, c.vus?.has(1) ? 1 - 0.05256466 : null], [35, c.vus?.has(2) ? 1 - 0.04764287 : null]], n, { titre: 'puissance 1 − β du test de 3APA (α = 5 %)', cible: 0.95 })}${boite(600, 170, 210, [[`n = ${n}`], [c.choix == null ? 'β = ?' : `β = ${virg(b, 4)}`, '#b45309']], { t: 14 })}</g>`); } },
+        { texte: '<p>Seconde solution, sans nouvelles mesures : prendre comme seuil le <b>milieu</b> des deux seuils s (3APA) et s* (fabricant).</p>',
+          faire: 'Place les deux seuils, puis leur milieu.', action: { bascule: ['s et s*', 'le milieu'] },
+          apres: ['<p>s = 1,636 et s* = 1,684.</p>', '<p>(1,636 + 1,684) / 2 = 1,66 : les termes en u<sub>α</sub> se compensent (u<sub>1−α</sub> = −u<sub>α</sub>), et il reste le milieu des deux moyennes.</p>'],
+          scene: (S, c) => S.dessine(`<g>${sel({ s: c.choix === 1 ? SEL.mil : null, sLab: 'milieu : 1,66' })}${c.choix != null ? RN.marque(SEL.s, { label: 's', couleur: GRIS, haut: 200 }) + RN.marque(SEL.sE, { label: 's*', couleur: GRIS, haut: 200 }) : ''}</g>`) }
+      ],
+      q: { colonne: true, p: 'Quel seuil commun rend α et β égaux, quelle que soit l\'hypothèse posée en H₀ ?', o: [
+        ['(m₀ + m₁) / 2 = 1,66', true, 'Le milieu des deux moyennes : avec ce seuil, α = β = 0,0808. Et 1,67 &gt; 1,66 : on conclut m = 1,80, quel que soit le choix de H₀.'],
+        ['(m₀ − m₁) / 2 = 0,14', false, '0,14 est la demi-distance entre les deux moyennes, pas leur milieu : une erreur de signe fréquente. Un seuil à 0,14 ne choisirait jamais H₁.'],
+        ['m₀ + m₁ / 2 = 2,56', false, 'Sans parenthèses, on divise m₁ seul : 1,80 + 0,76 = 2,56. Le milieu est (m₀ + m₁) / 2.']] },
+      scene: (S, r) => S.dessine(`<g>${sel({ zA: r.repondu ? SEL.mil : null, zB: r.repondu ? SEL.mil : null, s: SEL.mil, sLab: 's = 1,66', obs: 1.67, d: r.repondu ? [['α = 0,0808', ROUGE], ['β = 0,0808', '#b45309']] : null })}</g>`) },
+
+    { titre: 'Mission accomplie', fin: true,
+      texte: 'Tu as mené un test complet, de bout en bout, avec R.'
+        + H.cle('les cinq temps : <b>1.</b> hypothèses (H₀ = la valeur qu\'on défend ; HS : modèle entièrement fixé, HC : non) ; <b>2.</b> statistique (la moyenne m̂) ; '
+          + '<b>3.</b> sa loi sous H₀ : N(m₀ ; σ²/n), écart-type <code>.5/sqrt(25)</code> ; <b>4.</b> la règle : seuil <code>1.8+qnorm(0.05)*.5/sqrt(25)</code> = <code>qnorm(0.05, m1, sd1)</code> '
+          + '(H₁ à gauche ; <code>qnorm(0.95)</code> si H₁ est à droite) ou p-valeur <code>pnorm((1.67-1.80)/.5*sqrt(25))</code> (centrer, réduire, aire du côté de H₁) ; '
+          + '<b>5.</b> conclure (D₁ si m̂ ≤ s, ou p &lt; α), et si H₀ est conservée, évaluer β <code>1-pnorm((1.80-1.52)/.5*sqrt(25)+qnorm(.05))</code>. '
+          + 'Sel : s = 1,636, p = 0,0968, H₀ conservée, β = 0,124. Chacun garde sa H₀ : pour une décision neutre, seuil (m₀ + m₁)/2 = 1,66 (α = β = 0,081) ou n = 35 pizzas.'),
+      scene: (S) => S.dessine(`<g>${sel({ zA: SEL.mil, zB: SEL.mil, s: SEL.mil, sLab: 's = 1,66', obs: 1.67 })}</g>`) }
   ]
 });
 })();
